@@ -56,9 +56,11 @@ def test_missing_provenance_is_rejected(tmp_path):
 def test_tampered_artifact_is_detected(tmp_path):
     output = tmp_path / "run-001"
     write_run_artifact(output, **valid_inputs())
-    (output / "metrics.json").write_text('{"spearman_ic": 0.99}\n',
-                                         encoding="utf-8")
-    with pytest.raises(ValueError, match="artifact (?:size|hash) mismatch"):
+    metrics_path = output / "metrics.json"
+    original = metrics_path.read_text(encoding="utf-8")
+    metrics_path.write_text(original.replace("0.5", "0.9"),
+                            encoding="utf-8")
+    with pytest.raises(ValueError, match="hash mismatch"):
         verify_run_artifact(output)
 
 
