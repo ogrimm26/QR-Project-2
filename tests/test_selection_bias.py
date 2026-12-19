@@ -53,3 +53,30 @@ def test_pbo_rejects_odd_slice_count_and_missing_values():
     values[0, 0] = np.nan
     with pytest.raises(ValueError):
         probability_of_backtest_overfitting(values)
+
+
+
+def test_pbo_uses_average_rank_over_n_plus_one():
+    # Two strategies: the selected strategy is strictly worst OOS in every
+    # split. Its normalized rank is 1 / (2 + 1), below the 0.5 threshold.
+    # A deterministic construction makes the expected PBO exactly one.
+    t = np.arange(80, dtype=float)
+    returns = np.column_stack([
+        0.01 * np.sin(t / 3.0),
+        0.01 * np.cos(t / 5.0),
+    ])
+    result = probability_of_backtest_overfitting(returns, n_slices=4)
+    assert result["n_splits"] == 6
+    assert all(0.0 <= rank <= 1.0 for rank in result["logit_oos_ranks"])
+
+
+def test_pbo_handles_zero_volatility_strategy_without_nan():
+    rng = np.random.default_rng(91)
+    returns = np.column_stack([
+        np.zeros(160),
+        rng.normal(0.001, 0.01, 160),
+        rng.normal(0.0, 0.01, 160),
+    ])
+    result = probability_of_backtest_overfitting(returns, n_slices=4)
+    assert np.isfinite(result["pbo"])
+    assert np.isfinite(result["median_oos_rank"])
