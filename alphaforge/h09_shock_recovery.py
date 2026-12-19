@@ -40,7 +40,7 @@ def build_recovery_half_life_features(
             continue
         signed_displacement = current_sign * np.log(
             prices[i] / prices[current_shock])
-        if abs(initial_move) > 1e-10:
+        if initial_move > 1e-10:
             recovery_fraction = 1.0 - signed_displacement / initial_move
             progress[i] = recovery_fraction
             if not np.isfinite(first_half_life) and recovery_fraction >= 0.5:
@@ -63,6 +63,8 @@ def run_shock_recovery_experiment(
     trades: pd.DataFrame, bar_seconds: int = 60, horizon: int = 1,
     n_splits: int = 5, min_train_bars: int = 60,
 ) -> tuple[pd.DataFrame, dict]:
+    if horizon < 1 or n_splits < 1 or min_train_bars < 1:
+        raise ValueError("invalid experiment parameters")
     bars = build_recovery_half_life_features(trades, bar_seconds)
     bars["target"] = np.log(bars["close"].shift(-horizon) / bars["close"])
     families = {"baseline": ["momentum_5", "volatility_20"],
