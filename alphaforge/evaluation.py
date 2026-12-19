@@ -6,7 +6,12 @@ import pandas as pd
 def purged_walk_forward_splits(n_samples: int, n_splits: int = 5,
                                test_size: int | None = None,
                                embargo: int = 0):
-    """Yield expanding train/test index arrays with a post-test embargo."""
+    """Yield expanding splits with a pre-test purge gap.
+
+    The final embargo training observations immediately before each test
+    block are excluded. For forward labels of horizon H, set embargo >= H so
+    no training label reaches into the first test timestamp.
+    """
     if n_samples < 10 or n_splits < 1 or embargo < 0:
         raise ValueError("invalid split configuration")
     if test_size is None:
