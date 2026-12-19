@@ -305,3 +305,28 @@ def test_trial_preregistration_requires_timezone_aware_timestamp(tmp_path):
             primary_metric="incremental_ic",
             preregistered_at="2026-12-19T10:00:00",
         )
+
+
+
+def test_trial_events_must_follow_preregistration_chronologically(tmp_path):
+    path = tmp_path / "research.sqlite"
+    trial = preregister_trial(
+        path, "H09", "H09-FAMILY", {"horizon": 2},
+        rationale="Predeclared shock recovery horizon.",
+        primary_metric="incremental_ic",
+        preregistered_at="2026-12-19T10:00:00+00:00",
+    )
+    with pytest.raises(ValueError, match="after preregistration"):
+        record_trial_event(
+            path, trial["trial_id"], "started",
+            occurred_at="2026-12-19T10:00:00+00:00",
+        )
+    record_trial_event(
+        path, trial["trial_id"], "started",
+        occurred_at="2026-12-19T10:01:00+00:00",
+    )
+    with pytest.raises(ValueError, match="chronological"):
+        record_trial_event(
+            path, trial["trial_id"], "failed",
+            occurred_at="2026-12-19T10:00:30+00:00",
+        )
