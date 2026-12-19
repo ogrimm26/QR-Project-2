@@ -41,3 +41,15 @@ The trial list must include all attempted comparable variants, not only successf
 - DSR does not replace untouched chronological confirmation, paired OOS comparison, capacity analysis or forward monitoring.
 
 PBO and Reality Check / SPA are separate procedures and are not implemented by this module. Do not present DSR as a substitute for them.
+
+
+## Sampling assumptions
+
+The current PSR/DSR calculation uses the standard IID-return sampling
+approximation. It does not adjust the effective sample size or Sharpe variance
+for serial correlation, volatility clustering, overlapping forward returns,
+or cross-sectional dependence. These effects can make the reported probability
+too optimistic. Use non-overlapping evaluation returns where appropriate and
+treat PSR/DSR as descriptive until dependence-aware inference is added. The
+functions require one-dimensional return and trial-Sharpe arrays; they reject
+flattened panels rather than treating multiple assets as one time series.
