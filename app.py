@@ -459,7 +459,7 @@ if h19_flow_file is not None and h19_crypto_file is not None and st.button("Buil
         h19_flows = read_uploaded_frame(h19_flow_file.getvalue(), h19_flow_file.name)
         h19_crypto = read_uploaded_frame(h19_crypto_file.getvalue(), h19_crypto_file.name)
         h19_features = build_world_order_flow_features(h19_flows, h19_crypto)
-        st.caption("Currency flow SHA-256: " + hashlib.sha256(h19_flow_file.getvalue()).hexdigest())
+        st.caption("Currency flow SHA-256: " + hashlib.sha256(h19_flow_file.getvalue()).hexdigest() + " · Crypto panel SHA-256: " + hashlib.sha256(h19_crypto_file.getvalue()).hexdigest())
         st.dataframe(h19_features.tail(100), use_container_width=True, hide_index=True)
         st.download_button("Download H19 features", h19_features.to_csv(index=False),
             file_name="h19_world_order_flow_features.csv", mime="text/csv")
