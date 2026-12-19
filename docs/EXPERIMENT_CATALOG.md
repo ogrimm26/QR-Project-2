@@ -1,0 +1,45 @@
+# ALPHAFORGE experiment catalogue
+
+This catalogue distinguishes executable prototypes from feature-only data-gated work. A prototype is an implementation milestone, not an empirical finding.
+
+| ID | Research question | Current implementation | Data / status |
+|---|---|---|---|
+| H01 | Asymmetric recovery after downside/upside liquidity shocks | Trade-price recovery asymmetry features and walk-forward comparison | Trades; proxy only, order-book validation needed |
+| H02 | Trade-sign entropy innovation | Entropy, OFI and interaction model comparison | Trades; prototype |
+| H03 | Event clustering conditional on resilience | Hawkes-style decayed event intensity × trade-impact resilience proxy | Trades; prototype |
+| H04 | Nonlinear impact convexity | Trailing quadratic impact coefficient and OOS comparison | Trades; prototype |
+| H05 | Fragmentation-conditioned venue lead-lag | Synchronised multi-venue dispersion and lagged return feature builder | Multi-venue; data-gated |
+| H06 | Liquidity volatility forecasts future risk | Daily Amihud-proxy volatility vs price/range baseline | Daily OHLCV; prototype |
+| H07 | Response-kernel term structure | Rolling distributed-lag OFI innovation response coefficients | Trades; prototype |
+| H08 | Entropy-conditioned order-flow imbalance | Queue imbalance × trade-sign entropy feature builder | Order book + trade entropy; data-gated |
+| H09 | Shock recovery half-life predicts reversal | Observed trade-price half-recovery crossing proxy and OOS comparison | Trades; proxy only, order-book validation needed |
+| H10 | State transitions create alpha discontinuities | Online eight-state classifier and transition-surprise ablation | Trades; prototype |
+| H11 | Complexity-constrained symbolic discovery | Finite interpretable expression grammar, complexity-penalised fold-local selection | Daily OHLCV; exploratory prototype |
+| H12 | Transfer depends on market similarity | Target-only vs pooled-source daily OHLCV transfer baseline | Multi-asset daily bars; prototype, not true microstructure transfer |
+| H13 | Liquidity replenishment after aggressive flow | Opposite-side depth-change / replenishment feature builder | Order book + aggressive flow; data-gated |
+| H14 | Forecast disagreement helps timing | Ridge / gradient-boosting ensemble disagreement and confidence weighting | Daily OHLCV; prototype |
+| H15 | Mechanism-diverse ensembles improve robustness | Separate trend, range-risk and liquidity models with equal-weight aggregation | Daily OHLCV; prototype |
+
+## Shared evaluation contract
+
+- Chronological expanding folds; no random split.
+- Forward labels purged by the forecast horizon.
+- Preprocessing and model fitting isolated to each training fold.
+- Synthetic data is used only for unit tests.
+- All features must be available at the stated decision timestamp.
+- Multiple-testing adjustment and serial-dependence-aware null diagnostics are required before making discovery claims.
+- A forecast result is not a trading result. Turnover, spread, fees, market impact, capacity and latency must be modelled separately.
+
+## Explicit remaining research gaps
+
+1. Integrate a common execution simulator and cost model across experiments.
+2. Add nested model/feature selection and a global experiment registry to account for researcher degrees of freedom across all 15 hypotheses.
+3. Add block-bootstrap confidence intervals and stability analysis by asset, period and regime.
+4. Replace trade-derived resilience proxies with message-level order-book measurements for H01/H03/H09.
+5. Build label-aligned forecasting/evaluation harnesses for H05/H08/H13 once suitable data is connected.
+6. Upgrade H11's finite grammar to a nested evolutionary / quality-diversity search, with strict search-budget accounting.
+7. Upgrade H12 from daily OHLCV pooling to learned, training-only microstructure representations and leave-one-asset-out tests.
+8. Calibrate H14 disagreement using a larger ensemble and proper predictive scoring rules.
+9. Test H15's mechanism redundancy and conditional weights only inside training folds.
+
+The suite is considered structurally implemented when every hypothesis has either an executable experiment or an explicit, schema-validated data gate. It is not considered empirically validated until the above gaps are addressed and real datasets are evaluated.
