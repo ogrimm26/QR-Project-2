@@ -21,6 +21,8 @@ def _json_safe(value: Any) -> Any:
         return {str(key): _json_safe(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [_json_safe(item) for item in value]
+    if hasattr(value, "isoformat") and callable(value.isoformat):
+        return value.isoformat()
     if hasattr(value, "item"):
         return _json_safe(value.item())
     if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
