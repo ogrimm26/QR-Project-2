@@ -31,7 +31,7 @@ from alphaforge.h19_world_order_flow import build_world_order_flow_features
 from alphaforge.public_data import fetch_fred_series, fetch_yahoo_history, metadata_json
 from alphaforge.macro_features import build_macro_market_panel
 from alphaforge.macro_experiment import run_macro_financial_experiment
-from alphaforge.robustness import regime_stability_report
+from alphaforge.robustness import quantile_spread_report, regime_stability_report
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
 
@@ -517,7 +517,14 @@ if regime_file is not None:
                     group_columns=group_columns,
                     min_observations=int(minimum_regime_n),
                 )
+                quantile_results = quantile_spread_report(
+                    regime_frame,
+                    group_columns=group_columns,
+                    n_quantiles=5,
+                    min_observations=max(50, int(minimum_regime_n)),
+                )
                 st.session_state["regime_stability_results"] = regime_results
+                st.session_state["regime_quantile_results"] = quantile_results
                 st.session_state["regime_stability_hash"] = regime_hash
                 st.session_state["regime_stability_config"] = {
                     "experiment": "regime_stability_diagnostic",
@@ -563,10 +570,26 @@ if regime_file is not None:
                         )
                     st.dataframe(regime_results, use_container_width=True,
                                  hide_index=True)
+                    st.markdown("### Forecast quantile spread")
+                    st.caption(
+                        "Realised target means by forecast-score bucket. The top-minus-bottom "
+                        "spread is descriptive and excludes execution costs, turnover and capacity."
+                    )
+                    quantile_results = pd.DataFrame(
+                        st.session_state["regime_quantile_results"]
+                    )
+                    st.dataframe(quantile_results, use_container_width=True,
+                                 hide_index=True)
                     st.download_button(
                         "Download regime diagnostics",
                         regime_results.to_csv(index=False),
                         file_name="alphaforge_regime_stability.csv",
+                        mime="text/csv",
+                    )
+                    st.download_button(
+                        "Download forecast quantile diagnostics",
+                        quantile_results.to_csv(index=False),
+                        file_name="alphaforge_forecast_quantiles.csv",
                         mime="text/csv",
                     )
                     if st.button("Register regime diagnostic in ledger",
@@ -574,7 +597,10 @@ if regime_file is not None:
                         register_run(
                             ledger_path,
                             st.session_state["regime_stability_config"],
-                            {"results": st.session_state["regime_stability_results"]},
+                            {
+                                "results": st.session_state["regime_stability_results"],
+                                "quantile_results": st.session_state["regime_quantile_results"],
+                            },
                             notes=(
                                 "Conditional OOS diagnostic. Regime labels are user-supplied; "
                                 "verify point-in-time construction. Not a causal or tradability claim."
