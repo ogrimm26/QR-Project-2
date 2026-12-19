@@ -19,7 +19,7 @@ Eight cells were evaluated: BTC/USDT and ETH/USDT, August and September 2026, at
 | H22 tail interactions | 0.0004 | 5/8 | 0/8 | -48.81% | 862 |
 | H22 full | 0.0094 | 6/8 | 0/8 | -46.28% | 825 |
 
-The volatility-interaction variant has the best average IC among the H22 ablations, but it does not survive multiple-testing correction and does not produce positive net returns. The full H22 specification adds tail interactions without improving the aggregate result.
+The volatility-interaction and full H22 variants are effectively tied for best average IC (0.0094 versus 0.00935). Neither survives multiple-testing correction or produces positive net returns. The full specification adds tail interactions without a meaningful aggregate improvement.
 
 ## H22 full and volatility-interaction diagnostics
 
