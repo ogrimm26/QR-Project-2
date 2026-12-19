@@ -47,7 +47,9 @@ def read_uploaded_frame(payload: bytes, filename: str) -> pd.DataFrame:
 
 def register_dashboard_run(path: str, config: dict, metrics: dict, notes: str) -> dict:
     """Bind a dashboard result only to an exact preregistered, explicitly started trial."""
-    digest = configuration_hash(config)
+    normalized_config = dict(config)
+    normalized_config.setdefault("evidence_stage", "exploratory")
+    digest = configuration_hash(normalized_config)
     matches = [
         trial for trial in list_trials(path)
         if trial["config_hash"] == digest
