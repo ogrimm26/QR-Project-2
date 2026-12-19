@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from alphaforge.research_registry import (
+from alphaforge.experiment_ledger import list_runs, register_confirmatory_run\nfrom alphaforge.research_registry import (
     load_manifest,
     manifest_hash,
     register_manifest,
@@ -98,3 +98,34 @@ def test_tampered_manifest_fails_hash_verification(tmp_path):
 
     with pytest.raises(ValueError, match="hash verification"):
         load_manifest(path)
+
+
+
+def test_confirmatory_ledger_run_requires_matching_registered_manifest(tmp_path):
+    from alphaforge.research_registry import register_manifest
+
+    manifest = valid_manifest()
+    manifest_path = tmp_path / "family.json"
+    register_manifest(manifest_path, manifest)
+    ledger_path = tmp_path / "ledger.sqlite"
+
+    result = register_confirmatory_run(
+        ledger_path, {"family_id": manifest["family_id"]},
+        {"primary_metric": 0.12}, manifest_path=manifest_path,
+    )
+    run = list_runs(ledger_path)[0]
+    assert result["run_id"] == run["run_id"]
+    assert run["status"] == "confirmatory"
+    assert run["config"]["manifest_hash"] == load_manifest(manifest_path)["manifest_hash"]
+
+
+def test_confirmatory_ledger_rejects_mismatched_family_id(tmp_path):
+    from alphaforge.research_registry import register_manifest
+
+    manifest_path = tmp_path / "family.json"
+    register_manifest(manifest_path, valid_manifest())
+    with pytest.raises(ValueError, match="family_id"):
+        register_confirmatory_run(
+            tmp_path / "ledger.sqlite", {"family_id": "OTHER-FAMILY"},
+            {"primary_metric": 0.12}, manifest_path=manifest_path,
+        )
