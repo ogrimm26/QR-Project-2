@@ -421,16 +421,16 @@ st.divider()
 st.markdown('## Experiment ledger')
 st.caption('Append-only local record of configurations, data fingerprints and results.')
 ledger_path = 'data/alphaforge_ledger.sqlite'
-if uploaded is not None and 'h02_report' in st.session_state:
+if uploaded is not None and 'h02_report' in st.session_state and st.session_state.get('h02_source_hash') == hashlib.sha256(uploaded.getvalue()).hexdigest():
     if st.button('Register latest H02 run', key='register_h02'):
         source_hash = hashlib.sha256(uploaded.getvalue()).hexdigest()
-        config = {'hypothesis_id': 'H02', 'dataset_name': uploaded.name, 'dataset_sha256': source_hash, 'bar_seconds': int(bar_seconds), 'forecast_horizon_bars': int(horizon), 'walk_forward_folds': int(folds), 'model_families': ['ridge', 'hist_gradient_boosting']}
-        metrics = {'status': st.session_state['h02_report'].get('status'), 'results': st.session_state['h02_report'].get('results', [])}
+        config = {'hypothesis_id': 'H02', 'dataset_name': uploaded.name, 'dataset_sha256': source_hash, 'bar_seconds': int(bar_seconds), 'forecast_horizon_bars': int(horizon), 'walk_forward_folds': int(folds), 'model_families': ['ridge', 'hist_gradient_boosting'], 'target': st.session_state['h02_report'].get('target'), 'decision_time': st.session_state['h02_report'].get('decision_time'), 'fold_embargo_bars': st.session_state['h02_report'].get('fold_embargo_bars'), 'random_seeds': st.session_state['h02_report'].get('random_seeds'), 'feature_families': st.session_state['h02_report'].get('feature_families')}
+        metrics = {'status': st.session_state['h02_report'].get('status'), 'results': st.session_state['h02_report'].get('results', []), 'experiment_metadata': {key: value for key, value in st.session_state['h02_report'].items() if key != 'results'}}
         register_run(ledger_path, config, metrics, notes='Registered from dashboard.')
         st.success('H02 run appended to the experiment ledger.')
-if 'execution_report' in st.session_state and st.session_state['execution_report'].get('status') == 'completed':
+if execution_predictions_file is not None and execution_prices_file is not None and 'execution_report' in st.session_state and st.session_state['execution_report'].get('status') == 'completed' and st.session_state.get('execution_input_hashes') == execution_input_hashes:
     if st.button('Register latest execution run', key='register_execution'):
-        config = {'experiment': 'execution_simulation', 'execution_delay': execution_delay, 'position_mode': execution_mode, 'max_leverage': execution_leverage, 'fee_bps': execution_fee, 'half_spread_bps': execution_spread, 'slippage_bps': execution_slippage, 'impact_coefficient_bps': execution_impact, 'capital': execution_capital}
+        config = {'experiment': 'execution_simulation', 'execution_delay': execution_delay, 'position_mode': execution_mode, 'max_leverage': execution_leverage, 'fee_bps': execution_fee, 'half_spread_bps': execution_spread, 'slippage_bps': execution_slippage, 'impact_coefficient_bps': execution_impact, 'capital': execution_capital, 'predictions_sha256': execution_input_hashes['predictions'], 'prices_sha256': execution_input_hashes['prices']}
         register_run(ledger_path, config, st.session_state['execution_report'], notes='Execution assumptions are user-supplied; see execution protocol.')
         st.success('Execution run appended to the experiment ledger.')
 runs = list_runs(ledger_path, limit=100)
