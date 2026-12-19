@@ -750,9 +750,10 @@ else:
     macro_folds = st.selectbox("Walk-forward folds", [3, 4, 5], index=2, key="macro_folds")
     if st.button("Build point-in-time panel and run macro test", type="primary", key="run_macro_experiment"):
         try:
+            price_column = "adj_close" if price_basis == "Adjusted close" else "close"
             selected_market = market_data.loc[
-                market_data["ticker"] == selected_ticker, ["timestamp", "close"]
-            ].copy()
+                market_data["ticker"] == selected_ticker, ["timestamp", price_column]
+            ].rename(columns={price_column: "close"}).copy()
             selected_market["date"] = pd.to_datetime(
                 selected_market.pop("timestamp"), utc=True
             ).dt.normalize()
