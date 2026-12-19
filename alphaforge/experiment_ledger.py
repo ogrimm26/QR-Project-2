@@ -235,6 +235,12 @@ def preregister_trial(path, hypothesis_id, family_id, config, *, rationale,
     config_json = _canonical_json(frozen)
     config_hash = hashlib.sha256(config_json.encode("utf-8")).hexdigest()
     timestamp = preregistered_at or datetime.now(timezone.utc).isoformat()
+    try:
+        parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("preregistered_at must be an ISO-8601 timestamp") from exc
+    if parsed_timestamp.tzinfo is None:
+        raise ValueError("preregistered_at must include a timezone")
     trial_id = str(uuid.uuid4())
     initialise_ledger(path)
     with sqlite3.connect(path) as connection:
