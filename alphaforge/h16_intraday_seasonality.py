@@ -7,12 +7,21 @@ from alphaforge.experiments import _new_model
 
 
 def _trailing_robust_z_by_slot(values, slots, lookback_days, min_history_days):
+    """Robust z-score against strictly prior observations in the same slot."""
     def transform(series):
-        prior = series.shift(1)
-        rolling = prior.rolling(lookback_days, min_periods=min_history_days)
-        median = rolling.median()
-        mad = rolling.apply(lambda sample: float(np.median(np.abs(sample - np.median(sample)))), raw=True, min_periods=min_history_days)
-        return (series - median) / (1.4826 * mad + 1e-10)
+        array = series.to_numpy(dtype=float)
+        output = np.full(len(array), np.nan)
+        for index, current in enumerate(array):
+            if not np.isfinite(current):
+                continue
+            history = array[max(0, index - lookback_days):index]
+            history = history[np.isfinite(history)]
+            if len(history) < min_history_days:
+                continue
+            median = float(np.median(history))
+            mad = float(np.median(np.abs(history - median)))
+            output[index] = (current - median) / (1.4826 * mad + 1e-10)
+        return pd.Series(output, index=series.index)
     return values.groupby(slots, sort=False).transform(transform)
 
 
