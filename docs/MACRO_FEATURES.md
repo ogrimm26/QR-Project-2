@@ -24,7 +24,7 @@ revisions through time.
     panel = build_macro_asof_panel(
         vintages, market_dates,
         transforms=("level", "change", "yoy_pct_change"),
-        spread_pairs=(("DGS10", "DGS2"),),
+        spread_pairs=(("DGS10", "DGS2"), ("DGS10", "DGS3MO"), ("BAA10Y", "AAA10Y")),
     )
 
 For every decision date, the engine:
@@ -60,3 +60,9 @@ missing forward targets and should be excluded only at model-fit time.
 - This engine builds a point-in-time feature panel; it does not itself prove
   predictive value. Use chronological OOS tests, a frozen hypothesis family,
   transaction costs and a final untouched holdout.
+
+
+The default spread features include the 10-year minus 2-year Treasury
+slope, 10-year minus 3-month Treasury slope, and BAA minus AAA corporate
+yield spread. These are distinct economic channels; do not interpret them as
+interchangeable or select the best spread on the final holdout.
