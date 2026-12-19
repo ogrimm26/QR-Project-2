@@ -12,7 +12,9 @@ def build_macro_asof_panel(
     *,
     transforms: tuple[str, ...] = ("level", "change", "yoy_pct_change"),
     yoy_periods: int = 12,
-    spread_pairs: tuple[tuple[str, str], ...] = (("DGS10", "DGS2"),),
+    spread_pairs: tuple[tuple[str, str], ...] = (
+        ("DGS10", "DGS2"), ("DGS10", "DGS3MO"), ("BAA10Y", "AAA10Y")
+    ),
 ) -> pd.DataFrame:
     """Build features using only vintages strictly available before each decision."""
     missing = _REQUIRED.difference(vintages.columns)
