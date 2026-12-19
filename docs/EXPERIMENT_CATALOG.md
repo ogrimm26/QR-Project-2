@@ -21,7 +21,8 @@ This catalogue distinguishes executable prototypes from feature-only data-gated 
 | H15 | Mechanism-diverse ensembles improve robustness | Separate trend, range-risk and liquidity models with equal-weight aggregation | Daily OHLCV; prototype |
 | H16 | Intraday seasonal liquidity shocks | Prior-session same-UTC-slot robust surprises in event count, volume, OFI and absolute returns | Trades; executable prototype |
 | H17 | Cross-asset liquidity commonality | Cross-sectional median stress, breadth and dispersion of trailing-standardised daily Amihud proxies | Multi-asset daily OHLCV; executable prototype |
-| H18 | Unexpected message-traffic pressure | Participant-class signed pressure from aggressive/add/cancel messages, standardised causally | Classified order messages; feature-only data gate |
+| H18 | Unexpected message-traffic pressure | Participant-class signed pressure from aggressive/add/cancel/update messages, standardised causally | Classified order messages; feature-only data gate |
+| H19 | World currency order-flow transmission | Lagged-standardised global currency flow, breadth and dispersion merged into crypto panel | International currency order flow; feature-only data gate |
 | H16 | Intraday seasonal liquidity shocks | Prior-session same-UTC-slot robust surprises in event count, volume, OFI and absolute returns | Trades; executable prototype |
 | H17 | Cross-asset liquidity commonality | Cross-sectional median stress, breadth and dispersion of trailing-standardised daily Amihud proxies | Multi-asset daily OHLCV; executable prototype |
 | H18 | Unexpected message-traffic pressure | Participant-class signed pressure from aggressive/add/cancel messages, standardised causally | Classified order messages; feature-only data gate |
@@ -43,7 +44,7 @@ The trade-based experiments H01-H04, H07, H09-H10 and H16, and daily experiments
 ## Explicit remaining research gaps
 
 1. Integrate a common execution simulator and cost model across experiments.
-2. Add nested model/feature selection and a global experiment registry to account for researcher degrees of freedom across all 18 hypotheses.
+2. Add nested model/feature selection and a global experiment registry to account for researcher degrees of freedom across all 19 hypotheses.
 3. Add block-bootstrap confidence intervals and stability analysis by asset, period and regime.
 4. Replace trade-derived resilience proxies with message-level order-book measurements for H01/H03/H09.
 5. Build label-aligned forecasting/evaluation harnesses for H05/H08/H13 once suitable data is connected.
