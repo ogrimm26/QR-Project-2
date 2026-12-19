@@ -3,7 +3,12 @@ import sqlite3
 import numpy as np
 import pytest
 
-from alphaforge.experiment_ledger import configuration_hash, list_runs, register_run
+from alphaforge.experiment_ledger import (
+    configuration_hash,
+    ledger_test_results,
+    list_runs,
+    register_run,
+)
 from alphaforge.statistics import block_bootstrap_ci, block_bootstrap_ic_ci
 
 
@@ -70,3 +75,18 @@ def test_rank_bootstrap_handles_constant_predictions():
     result = block_bootstrap_ic_ci(np.ones(30), np.arange(30), n_bootstrap=100)
     assert np.isnan(result["estimate"])
     assert np.isnan(result["lower"])
+
+
+
+def test_ledger_bh_adjustment_spans_registered_runs(tmp_path):
+    path = tmp_path / "research.sqlite"
+    register_run(path, {"hypothesis_id": "H02", "trial": 1},
+                 {"results": [{"family": "flow", "model": "ridge", "shift_test_p": 0.01}]})
+    register_run(path, {"hypothesis_id": "H03", "trial": 2},
+                 {"results": [{"family": "event", "model": "ridge", "shift_test_p": 0.04}]})
+    register_run(path, {"hypothesis_id": "H04", "trial": 3},
+                 {"results": [{"family": "impact", "model": "ridge", "shift_test_p": 0.03}]})
+    results = ledger_test_results(path)
+    assert len(results) == 3
+    q_values = sorted(item["ledger_bh_q_value"] for item in results)
+    assert np.allclose(q_values, [0.03, 0.04, 0.04])
