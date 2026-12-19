@@ -2,7 +2,7 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from alphaforge.hypotheses import HYPOTHESES, hypotheses_by_tier
+from alphaforge.hypotheses import HYPOTHESES
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
 st.title("ALPHAFORGE")
