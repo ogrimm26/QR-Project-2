@@ -81,17 +81,23 @@ def _new_model(name: str):
 
 def run_entropy_experiment(trades: pd.DataFrame, bar_seconds: int = 60,
                            horizon: int = 1, n_splits: int = 5,
-                           min_train_bars: int = 50) -> tuple[pd.DataFrame, dict]:
+                           min_train_bars: int = 50,
+                           execution_delay: int = 1) -> tuple[pd.DataFrame, dict]:
     """Compare price/flow baselines with entropy augmentation out of sample.
 
     Each fold fits preprocessing and model parameters on past observations only.
     Target is forward close-to-close log return. Prediction is formed at bar close;
     reported PnL execution is deliberately delayed one full bar in the evaluator.
     """
-    if horizon < 1 or n_splits < 1 or min_train_bars < 1:
-        raise ValueError("horizon, n_splits and min_train_bars must be positive")
+    if horizon < 1 or n_splits < 1 or min_train_bars < 1 or execution_delay < 0:
+        raise ValueError(
+            "horizon, n_splits and min_train_bars must be positive; "
+            "execution_delay must be non-negative"
+        )
     bars = aggregate_trade_bars(trades, bar_seconds)
-    bars["target"] = np.log(bars["close"].shift(-horizon) / bars["close"])
+    entry = bars["close"].shift(-execution_delay)
+    exit_price = bars["close"].shift(-(execution_delay + horizon))
+    bars["target"] = np.log(exit_price / entry)
     feature_sets = {
         "momentum": ["momentum_5", "momentum_20", "volatility_20"],
         "flow": ["ofi", "ofi_mean_5", "momentum_5", "volatility_20"],
@@ -146,24 +152,34 @@ def run_entropy_experiment(trades: pd.DataFrame, bar_seconds: int = 60,
         predictions, group_columns=("family", "model"), horizon=horizon,
         n_bootstrap=300, n_permutations=499, random_state=19,
     )
-    paired_comparisons = []
+    paired_vs_momentum = []
+    paired_vs_flow = []
     for model_name in predictions["model"].unique():
         model_frame = predictions.loc[predictions["model"] == model_name]
-        paired_comparisons.extend(paired_oos_comparisons(
+        paired_vs_momentum.extend(paired_oos_comparisons(
             model_frame, baseline="momentum", horizon=horizon,
             n_bootstrap=300, random_state=19,
         ))
+        paired_vs_flow.extend(paired_oos_comparisons(
+            model_frame, baseline="flow", horizon=horizon,
+            n_bootstrap=300, random_state=23,
+        ))
     return predictions, {"status": "completed", "bars": n,
                           "bar_seconds": bar_seconds, "horizon_bars": horizon,
+                          "execution_delay_bars": execution_delay,
                           "n_splits": n_splits, "min_train_bars": min_train_bars,
                           "fold_embargo_bars": horizon,
-                          "target": f"log(close[t+{horizon}]/close[t])",
+                          "target": (
+                              f"log(close[t+{execution_delay + horizon}]/"
+                              f"close[t+{execution_delay}])"
+                          ),
                           "decision_time": "bar_close",
                           "random_seeds": {"hist_gradient_boosting": 17,
                                            "circular_shift": 19,
                                            "block_bootstrap": 19},
                           "feature_families": list(feature_sets),
-                          "paired_comparisons_vs_momentum": paired_comparisons,
+                          "paired_comparisons_vs_momentum": paired_vs_momentum,
+                          "paired_comparisons_vs_flow": paired_vs_flow,
                           "results": sorted(summary, key=lambda x: x["spearman_ic"]
                                             if np.isfinite(x["spearman_ic"]) else -np.inf,
                                             reverse=True)}
