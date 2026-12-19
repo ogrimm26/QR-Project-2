@@ -99,7 +99,7 @@ def block_bootstrap_ic_ci(
     if not np.isfinite(estimate):
         return {"estimate": float("nan"), "lower": float("nan"), "upper": float("nan"),
                 "confidence": confidence, "block_length": block_length,
-                "n_bootstrap": n_bootstrap, "observations": len(pairs)}
+                "n_bootstrap": n_bootstrap, "observations": int(valid.sum())}
     rng = np.random.default_rng(random_state)
     draws = []
     for _ in range(n_bootstrap):
