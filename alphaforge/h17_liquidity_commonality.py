@@ -82,6 +82,6 @@ def run_liquidity_commonality_experiment(asset_bars, target_asset, *, horizon=5,
     paired = paired_oos_comparisons(predictions, baseline="baseline", horizon=horizon,
         n_bootstrap=300, random_state=19)
     return predictions, {"status": "completed", "target_asset": target_asset,
-        "horizon_days": horizon, "assets": sorted(asset_bars), "results": results,
+        "horizon_days": horizon, "assets": sorted(asset_bars),\n        "peer_assets": sorted(peer_assets), "target_excluded_from_common_factor": True,\n        "results": results,
         "paired_comparisons_vs_baseline": paired,
         "limitation": "Daily Amihud commonality proxy; no direct quote or depth observations."}
