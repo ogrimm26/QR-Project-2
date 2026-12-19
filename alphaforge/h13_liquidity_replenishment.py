@@ -21,17 +21,23 @@ def build_replenishment_features(
         raise ValueError("recovery_window must be >= 2")
     frame = snapshots.copy()
     frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True)
+    frame = frame.sort_values("timestamp")
     if (frame[["bid_depth", "ask_depth"]] < 0).any().any():
         raise ValueError("depth cannot be negative")
     frame["total_depth"] = frame["bid_depth"] + frame["ask_depth"]
     frame["depth_change"] = frame["total_depth"].diff()
+    frame["bid_depth_change"] = frame["bid_depth"].diff()
+    frame["ask_depth_change"] = frame["ask_depth"].diff()
     shock = frame["aggressive_flow"].abs()
     baseline = shock.rolling(recovery_window, min_periods=2).median()
     frame["aggressive_flow_surprise"] = shock / (baseline + 1e-10)
-    frame["replenishment_rate"] = (
-        frame["depth_change"].rolling(recovery_window, min_periods=2).mean())
-    frame["replenishment_after_flow"] = (
-        frame["replenishment_rate"] * np.sign(frame["aggressive_flow"]))
+    opposite_side_change = np.where(
+        frame["aggressive_flow"] > 0,
+        frame["ask_depth_change"], frame["bid_depth_change"])
+    frame["replenishment_rate"] = pd.Series(
+        opposite_side_change, index=frame.index
+    ).rolling(recovery_window, min_periods=2).mean()
+    frame["replenishment_after_flow"] = frame["replenishment_rate"]
     frame["depth_resilience"] = (
         frame["total_depth"] / (frame["total_depth"].rolling(
             recovery_window, min_periods=2).median() + 1e-10))
