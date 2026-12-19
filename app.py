@@ -1,6 +1,7 @@
 """ALPHAFORGE research overview and first experiment dashboard."""
 from io import BytesIO
 import hashlib
+import json
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -623,6 +624,8 @@ if family_tests:
 if runs:
     ledger_view = pd.DataFrame([{'Created (UTC)': run['created_at'], 'Status': run['status'], 'Hypothesis / experiment': run['config'].get('hypothesis_id', run['config'].get('experiment', 'unspecified')), 'Config hash': run['config_hash'][:12], 'Run ID': run['run_id'][:12]} for run in runs])
     st.dataframe(ledger_view, use_container_width=True, hide_index=True)
+    all_runs = list_runs(ledger_path, limit=None)
+    st.download_button("Export complete ledger (JSON)", json.dumps(all_runs, indent=2, allow_nan=False), file_name="alphaforge_experiment_ledger.json", mime="application/json")
     with st.expander('Inspect immutable run records'):
         selected_run = st.selectbox('Run', range(len(runs)), format_func=lambda i: runs[i]['created_at'] + ' · ' + runs[i]['run_id'][:12])
         st.json(runs[selected_run])
