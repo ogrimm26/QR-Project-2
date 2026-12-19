@@ -224,6 +224,7 @@ if uploaded is not None:
         st.markdown("## Experiment 07 · Intraday seasonal liquidity shocks (H16)")
         st.caption("Controls for prior same-UTC-time-slot activity before calling flow or price response unusual.")
         seasonal_lookback = st.selectbox("Seasonal lookback (days)", [7, 14, 20, 30], index=2)
+        h16_source_hash = hashlib.sha256(uploaded.getvalue()).hexdigest()
         if st.button("Run H16 intraday seasonality experiment"):
             with st.spinner("Building prior-session seasonal baselines and running walk-forward folds..."):
                 h16_predictions, h16_report = run_intraday_seasonality_experiment(
@@ -233,7 +234,9 @@ if uploaded is not None:
                     min_history_days=min(5, seasonal_lookback - 1))
             st.session_state["h16_predictions"] = h16_predictions
             st.session_state["h16_report"] = h16_report
-        if "h16_report" in st.session_state:
+            st.session_state["h16_source_hash"] = h16_source_hash
+            st.session_state["h16_config"] = {"hypothesis_id": "H16", "dataset_name": uploaded.name, "dataset_sha256": h16_source_hash, "bar_seconds": max(60, bar_seconds), "horizon_bars": horizon, "walk_forward_folds": folds, "seasonal_lookback_days": seasonal_lookback, "min_history_days": min(5, seasonal_lookback - 1)}
+        if "h16_report" in st.session_state and st.session_state.get("h16_source_hash") == h16_source_hash:
             st.write(st.session_state["h16_report"])
             if not st.session_state["h16_predictions"].empty:
                 st.dataframe(pd.DataFrame(st.session_state["h16_report"]["results"]),
@@ -344,6 +347,7 @@ if h17_uploads:
     h17_assets = {file.name.rsplit(".", 1)[0]: read_uploaded_frame(file.getvalue(), file.name)
                   for file in h17_uploads}
     h17_target = st.selectbox("Target asset", sorted(h17_assets), key="h17_target_asset")
+    h17_input_hash = hashlib.sha256(b"".join(file.name.encode() + file.getvalue() for file in sorted(h17_uploads, key=lambda item: item.name))).hexdigest()
     h17_horizon = st.selectbox("H17 risk horizon (days)", [1, 3, 5, 10], index=2, key="h17_horizon")
     if st.button("Run H17 liquidity commonality experiment"):
         try:
@@ -352,9 +356,11 @@ if h17_uploads:
                 n_splits=3, min_train=80, rolling_window=60, min_assets=3)
             st.session_state["h17_predictions"] = h17_predictions
             st.session_state["h17_report"] = h17_report
+            st.session_state["h17_input_hash"] = h17_input_hash
+            st.session_state["h17_config"] = {"hypothesis_id": "H17", "target_asset": h17_target, "assets": sorted(h17_assets), "dataset_sha256": h17_input_hash, "horizon_days": h17_horizon, "walk_forward_folds": 3, "min_train": 80, "rolling_window": 60, "min_assets": 3}
         except (ValueError, KeyError) as exc:
             st.error(f"H17 inputs are invalid: {exc}")
-    if "h17_report" in st.session_state:
+    if "h17_report" in st.session_state and st.session_state.get("h17_input_hash") == h17_input_hash:
         st.write(st.session_state["h17_report"])
         if not st.session_state["h17_predictions"].empty:
             st.dataframe(pd.DataFrame(st.session_state["h17_report"]["results"]),
@@ -490,6 +496,14 @@ if uploaded is not None and 'h02_report' in st.session_state and 'h02_config' in
         metrics = {'status': st.session_state['h02_report'].get('status'), 'results': st.session_state['h02_report'].get('results', []), 'experiment_metadata': {key: value for key, value in st.session_state['h02_report'].items() if key != 'results'}}
         register_run(ledger_path, config, metrics, notes='Registered from dashboard.')
         st.success('H02 run appended to the experiment ledger.')
+if 'h16_report' in st.session_state and 'h16_config' in st.session_state and st.session_state.get('h16_source_hash') == hashlib.sha256(uploaded.getvalue()).hexdigest():
+    if st.button('Register latest H16 run', key='register_h16'):
+        register_run(ledger_path, st.session_state['h16_config'], st.session_state['h16_report'], notes='Intraday seasonal liquidity experiment; see H16 protocol.')
+        st.success('H16 run appended to the experiment ledger.')
+if 'h17_report' in st.session_state and 'h17_config' in st.session_state:
+    if st.button('Register latest H17 run', key='register_h17'):
+        register_run(ledger_path, st.session_state['h17_config'], st.session_state['h17_report'], notes='Cross-asset daily liquidity commonality; see H17 protocol.')
+        st.success('H17 run appended to the experiment ledger.')
 if execution_predictions_file is not None and execution_prices_file is not None and 'execution_config' in st.session_state and 'execution_report' in st.session_state and st.session_state['execution_report'].get('status') == 'completed' and st.session_state.get('execution_input_hashes') == {'predictions': hashlib.sha256(execution_predictions_file.getvalue()).hexdigest(), 'prices': hashlib.sha256(execution_prices_file.getvalue()).hexdigest()}:
     if st.button('Register latest execution run', key='register_execution'):
         config = st.session_state["execution_config"]
