@@ -172,6 +172,8 @@ def probability_of_backtest_overfitting(
     n_observations, n_trials = values.shape
     if n_trials < 2:
         raise ValueError("at least two strategy variants are required")
+    if not isinstance(n_blocks, int) or isinstance(n_blocks, bool):
+        raise ValueError("n_blocks must be an even integer of at least four")
     if n_blocks < 4 or n_blocks % 2:
         raise ValueError("n_blocks must be an even integer of at least four")
     if n_observations < n_blocks:
@@ -180,6 +182,8 @@ def probability_of_backtest_overfitting(
         raise ValueError("returns_matrix must contain only finite values")
     if metric not in {"sharpe", "mean"}:
         raise ValueError("metric must be 'sharpe' or 'mean'")
+    if not isinstance(max_combinations, int) or isinstance(max_combinations, bool):
+        raise ValueError("max_combinations must be a positive integer")
     if max_combinations < 1:
         raise ValueError("max_combinations must be positive")
 
