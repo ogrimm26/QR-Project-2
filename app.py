@@ -430,7 +430,6 @@ st.caption('Append-only local record of configurations, data fingerprints and re
 ledger_path = 'data/alphaforge_ledger.sqlite'
 if uploaded is not None and 'h02_report' in st.session_state and 'h02_config' in st.session_state and st.session_state.get('h02_source_hash') == hashlib.sha256(uploaded.getvalue()).hexdigest():
     if st.button('Register latest H02 run', key='register_h02'):
-        source_hash = hashlib.sha256(uploaded.getvalue()).hexdigest()
         config = st.session_state["h02_config"]
         metrics = {'status': st.session_state['h02_report'].get('status'), 'results': st.session_state['h02_report'].get('results', []), 'experiment_metadata': {key: value for key, value in st.session_state['h02_report'].items() if key != 'results'}}
         register_run(ledger_path, config, metrics, notes='Registered from dashboard.')
