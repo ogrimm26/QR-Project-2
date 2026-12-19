@@ -10,7 +10,7 @@ from sklearn.preprocessing import StandardScaler
 from alphaforge.falsification import circular_shift_test, benjamini_hochberg
 
 from alphaforge.evaluation import purged_walk_forward_splits
-from alphaforge.evaluation import summarize_oos_predictions
+from alphaforge.evaluation import summarize_oos_predictions, paired_oos_comparisons
 from alphaforge.statistics import block_bootstrap_ic_ci
 
 def aggregate_trade_bars(trades: pd.DataFrame, bar_seconds: int = 60) -> pd.DataFrame:
@@ -140,6 +140,13 @@ def run_entropy_experiment(trades: pd.DataFrame, bar_seconds: int = 60,
         predictions, group_columns=("family", "model"), horizon=horizon,
         n_bootstrap=300, n_permutations=499, random_state=19,
     )
+    paired_comparisons = []
+    for model_name in predictions["model"].unique():
+        model_frame = predictions.loc[predictions["model"] == model_name]
+        paired_comparisons.extend(paired_oos_comparisons(
+            model_frame, baseline="momentum", horizon=horizon,
+            n_bootstrap=300, random_state=19,
+        ))
     return predictions, {"status": "completed", "bars": n,
                           "bar_seconds": bar_seconds, "horizon_bars": horizon,
                           "n_splits": n_splits, "min_train_bars": min_train_bars,
@@ -150,6 +157,7 @@ def run_entropy_experiment(trades: pd.DataFrame, bar_seconds: int = 60,
                                            "circular_shift": 19,
                                            "block_bootstrap": 19},
                           "feature_families": list(feature_sets),
+                          "paired_comparisons_vs_momentum": paired_comparisons,
                           "results": sorted(summary, key=lambda x: x["spearman_ic"]
                                             if np.isfinite(x["spearman_ic"]) else -np.inf,
                                             reverse=True)}
