@@ -90,6 +90,11 @@ def test_h21_h23_suite_runs_matched_walk_forward_ablations():
     assert set(predictions["family"]) == expected
     assert len(report["results"]) == len(expected)
     assert len(report["paired_comparisons_vs_baseline"]) == len(expected) - 1
+    assert len(report["paired_comparisons_vs_linear_flow"]) == len(expected) - 1
+    assert {row["challenger"] for row in report["paired_comparisons_vs_linear_flow"]} >= {
+        "H21_tail_conditioned_flow", "H22_asymmetric_regime_impact",
+        "H23_lagged_flow_transmission",
+    }
     assert all("bh_q_value" in row for row in report["results"])
 
 

@@ -35,7 +35,7 @@ The forecast target is the forward close-to-close log return from bar t to t+h. 
 - Fold-local imputation and scaling through the existing Ridge pipeline.
 - Price-only baseline, linear-flow baseline, and three hypothesis-specific challengers.
 - Pooled OOS Spearman IC, moving-block confidence intervals, circular-shift diagnostic, fold stability, MAE/RMSE and BH-adjusted q-values.
-- Paired moving-block IC differences versus the price-only baseline on matched timestamps and realised targets.
+- Paired moving-block IC differences versus both the price-only baseline and the linear-flow baseline on matched timestamps and realised targets. The latter is the direct incremental test for H21–H23.
 - Run the same frozen configuration across multiple forecast horizons, bar widths, assets and non-overlapping time periods. Record every attempted configuration in the trial registry before inspecting results.
 - Export only OOS predictions to the execution simulator; include delay, spread, fees, slippage and participation impact before discussing economic value.
 

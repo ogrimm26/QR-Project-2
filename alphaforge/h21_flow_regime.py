@@ -98,8 +98,8 @@ def run_flow_regime_suite(
 ) -> tuple[pd.DataFrame, dict]:
     """Run H21-H23 as matched walk-forward ablations against one baseline.
 
-    H21 tests whether unusually large signed flow behaves differently in a
-    historically heavy-tailed flow state. H22 separates buy and sell pressure
+    H21 tests whether current signed flow adds information when current absolute
+    OFI is extreme relative to its prior empirical distribution. H22 separates buy and sell pressure
     and allows their slopes to differ in high-volatility and tail states.
     H23 tests whether lagged signed flow adds information beyond current flow.
 
@@ -177,6 +177,10 @@ def run_flow_regime_suite(
         predictions, baseline="baseline", horizon=horizon,
         n_bootstrap=n_bootstrap, random_state=23,
     )
+    paired_linear = paired_oos_comparisons(
+        predictions, baseline="linear_flow", horizon=horizon,
+        n_bootstrap=n_bootstrap, random_state=29,
+    )
     valid_tail = bars["flow_tail_state"].dropna()
     valid_vol = bars["high_volatility_state"].dropna()
     diagnostics = {
@@ -195,6 +199,7 @@ def run_flow_regime_suite(
         "horizon_bars": horizon,
         "results": summaries,
         "paired_comparisons_vs_baseline": paired,
+        "paired_comparisons_vs_linear_flow": paired_linear,
         "feature_diagnostics": diagnostics,
         "limitations": [
             "Flow-tail state is a proxy for unusually large executed-flow imbalance, not latent liquidity-demand tails.",

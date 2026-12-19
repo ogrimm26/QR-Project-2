@@ -403,6 +403,18 @@ if uploaded is not None:
                 metric_cols[2].metric("High-volatility share", f"{diagnostics['high_volatility_fraction']:.1%}")
                 metric_cols[3].metric("Median flow extremeness", f"{diagnostics['flow_extremeness_median']:.2f}×")
                 render_oos_diagnostics(h21_report, "H21–H23", "paired_comparisons_vs_baseline")
+                paired_linear = pd.DataFrame(h21_report.get("paired_comparisons_vs_linear_flow", []))
+                if not paired_linear.empty:
+                    paired_linear["ci_plus"] = (paired_linear["delta_ic_ci_upper"] - paired_linear["delta_spearman_ic"]).clip(lower=0)
+                    paired_linear["ci_minus"] = (paired_linear["delta_spearman_ic"] - paired_linear["delta_ic_ci_lower"]).clip(lower=0)
+                    linear_fig = px.bar(
+                        paired_linear, x="delta_spearman_ic", y="challenger", orientation="h",
+                        error_x="ci_plus", error_x_minus="ci_minus",
+                        title="H21–H23 · incremental IC versus linear-flow baseline",
+                        labels={"challenger": "Challenger", "delta_spearman_ic": "Δ Spearman IC"},
+                    )
+                    linear_fig.add_vline(x=0, line_dash="dash", opacity=0.6)
+                    st.plotly_chart(linear_fig, use_container_width=True)
                 h21_features = st.session_state["h21_h23_features"].dropna(subset=["flow_tail_threshold"]).tail(5000)
                 if not h21_features.empty:
                     flow_fig = px.scatter(
