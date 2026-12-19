@@ -77,6 +77,7 @@ if uploaded is not None:
                 st.session_state["h02_results"] = result
                 st.session_state["h02_predictions"] = predictions
                 st.session_state["h02_report"] = report
+                st.session_state["h02_source_hash"] = hashlib.sha256(uploaded.getvalue()).hexdigest()
         if "h02_results" in st.session_state:
             st.markdown("### Out-of-sample comparison")
             st.dataframe(st.session_state["h02_results"], use_container_width=True, hide_index=True)
@@ -345,6 +346,7 @@ if execution_predictions_file is not None and execution_prices_file is not None:
     try:
         execution_predictions = pd.read_csv(BytesIO(execution_predictions_file.getvalue()))
         execution_prices = pd.read_csv(BytesIO(execution_prices_file.getvalue()))
+        execution_input_hashes = {"predictions": hashlib.sha256(execution_predictions_file.getvalue()).hexdigest(), "prices": hashlib.sha256(execution_prices_file.getvalue()).hexdigest()}
         ec1, ec2, ec3 = st.columns(3)
         execution_delay = ec1.selectbox("Execution delay (bars)", [0, 1, 2], index=1)
         execution_capital = ec2.number_input(
@@ -381,6 +383,7 @@ if execution_predictions_file is not None and execution_prices_file is not None:
             )
             st.session_state["execution_path"] = execution_path
             st.session_state["execution_report"] = execution_report
+            st.session_state["execution_input_hashes"] = execution_input_hashes
         if "execution_report" in st.session_state:
             execution_report = st.session_state["execution_report"]
             st.write(execution_report)
