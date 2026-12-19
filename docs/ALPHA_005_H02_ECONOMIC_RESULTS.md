@@ -23,7 +23,7 @@ The target is execution-aligned: `log(close[t + 1 + h] / close[t + 1])`.
 
 The global correction covers all 96 family × model × asset-period-horizon tests.
 
-<badge color="success">0 / 96 globally significant</badge>
+**Global multiplicity result: 0 of 96 comparisons significant at q < 0.05.**
 
 | Family | Model | Mean IC | Positive cells | Best global q |
 |---|---|---:|---:|---:|
