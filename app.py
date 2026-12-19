@@ -615,7 +615,7 @@ with st.expander("Pre-register a research variant before running it", expanded=F
         "before execution. Each variant gets its own immutable trial ID."
     )
     with st.form("trial_preregistration_form"):
-        hypothesis_options = [hypothesis.id for hypothesis in HYPOTHESES]
+        hypothesis_options = [hypothesis.id for hypothesis in HYPOTHESES] + ["META-SELECTION"]
         trial_hypothesis = st.selectbox("Hypothesis", hypothesis_options)
         trial_family = st.text_input(
             "Prospective research family ID",
@@ -852,6 +852,22 @@ if selection_returns_file is not None:
         average_block_length = st.selectbox(
             "Reality Check average block length", [5, 10, 20], index=1
         )
+        selection_config = {
+            "hypothesis_id": "META-SELECTION",
+            "experiment": "selection_bias_diagnostics",
+            "dataset_sha256": hashlib.sha256(
+                selection_returns_file.getvalue()
+            ).hexdigest(),
+            "candidate": str(candidate),
+            "benchmark": str(benchmark_choice),
+            "n_blocks": pbo_blocks,
+            "pbo_metric": pbo_metric,
+            "periods_per_year": periods_per_year,
+            "average_block_length": average_block_length,
+            "n_bootstrap": 999,
+        }
+        with st.expander("Exact configuration to pre-register before execution"):
+            st.code(json.dumps(selection_config, indent=2), language="json")
         if st.button("Run selection-bias diagnostics", key="run_selection_bias"):
             try:
                 pbo_report = probability_of_backtest_overfitting(
@@ -884,6 +900,7 @@ if selection_returns_file is not None:
                     "pbo": pbo_report, "psr": psr_report, "dsr": dsr_report,
                     "reality_check": reality_check_report,
                     "candidate": str(candidate), "benchmark": str(benchmark_choice),
+                    "config": selection_config,
                     "settings": {
                         "candidate": str(candidate), "benchmark": str(benchmark_choice),
                         "n_blocks": pbo_blocks, "metric": pbo_metric,
@@ -951,6 +968,23 @@ if selection_returns_file is not None:
                     "psr": psr_report, "dsr": dsr_report,
                     "white_reality_check": reality_check_report,
                 })
+            if st.button(
+                "Register selection-bias diagnostics in ledger",
+                key="register_selection_bias",
+            ):
+                register_dashboard_run(
+                    ledger_path, report["config"],
+                    {
+                        "pbo": pbo_report,
+                        "psr": psr_report,
+                        "dsr": dsr_report,
+                        "white_reality_check": reality_check_report,
+                    },
+                    notes=(
+                        "Selection-bias diagnostics on supplied strategy return "
+                        "matrix; inspect complete trial coverage and IID assumptions."
+                    ),
+                )
         elif report:
             st.warning("The return matrix or diagnostic settings changed. Rerun the selection-bias analysis.")
     except (ValueError, pd.errors.ParserError) as exc:
