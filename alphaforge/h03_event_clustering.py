@@ -69,10 +69,10 @@ def build_event_state_bars(
     )
 
     abs_return = bars["return_1"].abs()
-    impact_proxy = abs_return / (bars["volume"] + 1e-12)
+    impact_proxy = (abs_return / bars["volume"].replace(0, np.nan)).replace([np.inf, -np.inf], np.nan)
     rolling_impact = impact_proxy.rolling(resilience_window, min_periods=3).median()
     bars["liquidity_resilience_proxy"] = (
-        rolling_impact / (impact_proxy + 1e-12)
+        rolling_impact / impact_proxy
     ).replace([np.inf, -np.inf], np.nan)
     bars["liquidity_resilience_proxy"] = bars["liquidity_resilience_proxy"].clip(0, 10)
     bars["intensity_x_resilience"] = (
