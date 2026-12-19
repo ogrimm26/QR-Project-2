@@ -6,7 +6,7 @@ import pandas as pd
 
 from alphaforge.experiments import _new_model, aggregate_trade_bars
 from alphaforge.evaluation import purged_walk_forward_splits
-from alphaforge.evaluation import summarize_oos_predictions
+from alphaforge.evaluation import summarize_oos_predictions, paired_oos_comparisons
 from alphaforge.falsification import benjamini_hochberg, circular_shift_test
 
 
@@ -121,7 +121,11 @@ def run_response_kernel_experiment(
             } for ts, pred, actual in zip(valid.index, predicted, valid["target"]))
     predictions = pd.DataFrame(rows)
     if predictions.empty:
-        return predictions, {"status": "insufficient_data", "bars": n}
+        paired_comparisons = paired_oos_comparisons(
+        predictions, baseline="baseline", horizon=horizon,
+        n_bootstrap=300, random_state=19,
+    )
+    return predictions, {"status": "insufficient_data", "bars": n}
     summaries = summarize_oos_predictions(
         predictions if "predictions" in locals() else output,
         horizon=horizon, n_bootstrap=300, n_permutations=499, random_state=19,
