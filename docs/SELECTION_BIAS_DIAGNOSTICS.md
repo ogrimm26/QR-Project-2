@@ -86,3 +86,28 @@ can train on blocks that occur after the test blocks. Keep it separate from
 chronological walk-forward and untouched final-holdout results. The result is
 only meaningful if the columns include the full comparable strategy search,
 including discarded candidates.
+
+
+## White's Reality Check
+
+The module implements a max-statistic White Reality Check for a declared
+strategy family against an aligned benchmark. It uses a circular stationary
+bootstrap with geometric block lengths, recentres each strategy's excess
+returns under the joint null, and compares the observed best mean excess return
+with the bootstrap distribution of the maximum across all submitted variants.
+
+```python
+from alphaforge.selection_bias import white_reality_check
+
+report = white_reality_check(
+    strategy_return_matrix, benchmark_returns,
+    n_bootstrap=999, average_block_length=10,
+)
+```
+
+The p-value is selection-adjusted across the submitted strategy columns. It
+depends on the completeness of that family and on the block-length choice.
+Report sensitivity to plausible average block lengths. This implementation
+is White's Reality Check, not Hansen's SPA test; the latter's studentisation
+and consistent treatment of poor alternatives remain separate work. Neither
+procedure replaces a chronological final holdout.
