@@ -75,3 +75,29 @@ def test_invalid_side_is_rejected():
         assert "side" in str(exc)
     else:
         raise AssertionError("invalid side accepted")
+
+
+
+def test_h03_rejects_long_coverage_gaps_and_nonfinite_trades():
+    trades = pd.DataFrame({
+        "timestamp": pd.to_datetime([
+            "2026-01-01T00:00:01Z", "2026-01-01T08:00:01Z"
+        ]),
+        "price": [100.0, 101.0], "size": [1.0, 1.0], "side": [1, -1],
+    })
+    try:
+        build_event_state_bars(trades, 60)
+    except ValueError as exc:
+        assert "coverage gap" in str(exc)
+    else:
+        raise AssertionError("long coverage gap was accepted")
+    trades["timestamp"] = pd.to_datetime([
+        "2026-01-01T00:00:01Z", "2026-01-01T00:01:01Z"
+    ])
+    trades.loc[1, "price"] = np.inf
+    try:
+        build_event_state_bars(trades, 60)
+    except ValueError as exc:
+        assert "finite" in str(exc)
+    else:
+        raise AssertionError("non-finite trade price was accepted")
