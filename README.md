@@ -34,7 +34,7 @@ A market can exhibit little directional information in raw returns while its *re
 | H18 | Unexpected participant-class message pressure forecasts illiquidity. | Aggressive/add/cancel/update message pressure surprise |
 | H19 | Common international currency order flow predicts crypto cross-sectional returns. | World-flow factor, breadth and dispersion |
 
-These are falsifiable research questions, not presumed findings. H05/H13 require multi-venue or order-book data; H18 requires participant-classified order messages; H19 requires synchronised international currency order flow. They remain explicitly data-gated.
+These are falsifiable research questions, not presumed findings. H05 requires multi-venue data; H08/H13 require order-book data; H18 requires participant-classified order messages; H19 requires synchronised international currency order flow. They remain explicitly data-gated.
 
 See the [scientific audit](docs/SCIENTIFIC_AUDIT.md) for a measurement-by-measurement review of what the suite does and does not establish.
 
