@@ -59,7 +59,7 @@ def probabilistic_sharpe_ratio(
     probability = float(norm.cdf(z_score))
     annualisation = math.sqrt(periods_per_year)
     return {
-        "observations": int(len(values)),
+        "observations": len(values),
         "sharpe_per_period": observed,
         "benchmark_sharpe_per_period": float(benchmark_sharpe),
         "sharpe_annualised": observed * annualisation,
