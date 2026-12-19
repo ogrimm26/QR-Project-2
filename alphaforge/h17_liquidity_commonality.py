@@ -19,8 +19,9 @@ def build_liquidity_commonality_panel(asset_bars, *, rolling_window=60, min_peri
         frame["date"] = pd.to_datetime(frame["date"])
         log_illiq = np.log(frame["amihud_proxy"].clip(lower=1e-12))
         rolling = log_illiq.rolling(rolling_window, min_periods=min_periods)
+        scale = rolling.std().where(rolling.std() > 1e-10)
         z_scores[str(symbol)] = ((log_illiq - rolling.mean()) /
-            (rolling.std() + 1e-10)).set_axis(pd.DatetimeIndex(frame["date"]))
+            scale).set_axis(pd.DatetimeIndex(frame["date"]))
     panel = pd.DataFrame(z_scores).sort_index()
     count = panel.notna().sum(axis=1)
     common = panel.median(axis=1).where(count >= min_assets)
