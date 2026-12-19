@@ -236,6 +236,8 @@ def test_ledger_bh_uses_exact_preregistered_trial_family(tmp_path):
         rationale="Independent event clustering test.",
         primary_metric="incremental_ic",
     )
+    for trial in (trial_a, trial_b, trial_c):
+        record_trial_event(path, trial["trial_id"], "started")
     register_run(
         path, {"hypothesis_id": "H02", "variant": "a"},
         {"results": [{"family": "flow", "model": "ridge", "shift_test_p": 0.01}]},
@@ -275,3 +277,20 @@ def test_legacy_runs_are_explicitly_unregistered_in_multiplicity_view(tmp_path):
     result = ledger_test_results(path)[0]
     assert result["family_id"] == "legacy-unregistered"
     assert result["trial_id"] is None
+
+
+
+def test_preregistered_run_requires_started_event(tmp_path):
+    path = tmp_path / "research.sqlite"
+    config = {"hypothesis_id": "H06", "window": 20}
+    trial = preregister_trial(
+        path, "H06", "H06-FAMILY", config,
+        rationale="Predeclared volatility forecast window.",
+        primary_metric="paired_oos_mae",
+        preregistered_at="2026-12-19T10:00:00+00:00",
+    )
+    with pytest.raises(ValueError, match="started event"):
+        register_run(
+            path, config, {"results": []}, trial_id=trial["trial_id"],
+            created_at="2026-12-19T10:01:00+00:00",
+        )
