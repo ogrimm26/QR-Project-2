@@ -1,0 +1,66 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from alphaforge.evaluation import summarize_oos_predictions
+from alphaforge.statistics import (
+    block_bootstrap_ic_ci,
+    paired_block_bootstrap_ic_difference,
+)
+
+
+def test_block_bootstrap_keeps_missing_observations_in_time_axis():
+    rng = np.random.default_rng(42)
+    target = rng.normal(size=300)
+    prediction = target + rng.normal(scale=0.4, size=300)
+    prediction[100:115] = np.nan
+    result = block_bootstrap_ic_ci(
+        prediction, target, block_length=8, n_bootstrap=150, random_state=7
+    )
+    assert result["observations"] == 285
+    assert result["estimate"] > 0.8
+    assert result["lower"] <= result["estimate"] <= result["upper"]
+
+
+def test_paired_block_bootstrap_compares_incremental_ic():
+    rng = np.random.default_rng(8)
+    target = rng.normal(size=400)
+    baseline = target + rng.normal(scale=1.0, size=400)
+    challenger = target + rng.normal(scale=0.25, size=400)
+    result = paired_block_bootstrap_ic_difference(
+        challenger, baseline, target,
+        block_length=10, n_bootstrap=200, random_state=9,
+    )
+    assert result["estimate"] > 0
+    assert result["lower"] > 0
+
+
+def test_paired_block_bootstrap_requires_aligned_series():
+    with pytest.raises(ValueError, match="aligned"):
+        paired_block_bootstrap_ic_difference(np.ones(20), np.ones(19), np.ones(20))
+
+
+def test_common_oos_summary_reports_fold_stability_and_uncertainty():
+    rng = np.random.default_rng(5)
+    target = rng.normal(size=240)
+    prediction = target + rng.normal(scale=0.5, size=240)
+    frame = pd.DataFrame({
+        "timestamp": pd.date_range("2025-01-01", periods=240, freq="min"),
+        "fold": np.repeat([1, 2, 3], 80),
+        "family": "challenger",
+        "prediction": prediction,
+        "target": target,
+    })
+    result = summarize_oos_predictions(
+        frame, horizon=1, n_bootstrap=120, n_permutations=120,
+    )[0]
+    assert result["observations"] == 240
+    assert result["fold_count"] == 3
+    assert result["positive_fold_fraction"] == 1.0
+    assert result["ic_ci_lower"] <= result["spearman_ic"] <= result["ic_ci_upper"]
+    assert 0 <= result["bh_q_value"] <= 1
+
+
+def test_common_oos_summary_rejects_missing_contract_columns():
+    with pytest.raises(ValueError, match="missing columns"):
+        summarize_oos_predictions(pd.DataFrame({"prediction": [1], "target": [1]}))
