@@ -14,6 +14,7 @@ def simulate_execution(
     price_col: str = "close",
     volume_col: str | None = "volume",
     execution_delay: int = 1,
+    holding_period_bars: int = 1,
     position_mode: str = "sign",
     max_leverage: float = 1.0,
     neutral_threshold: float = 0.0,
@@ -33,10 +34,14 @@ def simulate_execution(
     Impact is omitted when volume is unavailable, and the report flags this.
 
     Position modes are sign (unit long/short exposure) and linear (prediction
-    magnitude clipped to max_leverage).
+    magnitude clipped to max_leverage). Each forecast opens an equally weighted
+    cohort held for holding_period_bars. Overlapping cohorts are netted into
+    one portfolio position, with total gross exposure capped by max_leverage.
     """
-    if execution_delay < 0 or max_leverage <= 0 or capital <= 0:
-        raise ValueError("delay must be non-negative; leverage and capital positive")
+    if execution_delay < 0 or holding_period_bars < 1 or max_leverage <= 0 or capital <= 0:
+        raise ValueError(
+            "delay must be non-negative; holding period, leverage and capital positive"
+        )
     if position_mode not in {"sign", "linear"}:
         raise ValueError("position_mode must be 'sign' or 'linear'")
     costs = [fee_bps, half_spread_bps, slippage_bps, impact_coefficient_bps]
@@ -100,7 +105,11 @@ def simulate_execution(
         desired = np.sign(forecast) * max_leverage
     else:
         desired = forecast.clip(-max_leverage, max_leverage)
-    frame["position"] = desired.shift(execution_delay).fillna(0.0)
+    executed = desired.shift(execution_delay).fillna(0.0)
+    frame["position"] = (
+        executed.rolling(window=holding_period_bars, min_periods=1).sum()
+        / holding_period_bars
+    )
     frame["forward_return"] = frame[price_col].shift(-1) / frame[price_col] - 1.0
     frame["turnover"] = frame["position"].diff().abs()
     if len(frame):
@@ -154,6 +163,7 @@ def simulate_execution(
         ),
         "impact_modelled": has_volume,
         "execution_delay_bars": int(execution_delay),
+        "holding_period_bars": int(holding_period_bars),
         "position_mode": position_mode,
         "capital": float(capital),
     }

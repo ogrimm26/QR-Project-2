@@ -26,7 +26,18 @@ The flow-tail threshold at bar t is the 90th percentile of absolute OFI over the
 
 The volatility-state threshold compares current trailing realised volatility with the median of its own prior rolling history. Both states are observable at the bar close. The lagged-flow family uses only OFI values at t−1, t−2 and t−3.
 
-The forecast target is the forward close-to-close log return from bar t to t+h. Features are available at the close of t; the execution simulator's standard one-bar delay remains the appropriate starting point for any later economic test.
+For an execution delay d and forecast horizon h, the target at bar t is the
+close-to-close log return from bar t+d to bar t+d+h:
+
+```
+target[t] = log(close[t + d + h] / close[t + d])
+```
+
+The default economic screen uses d=1 and h=1. The execution simulator supports
+matching multi-bar holding periods: each forecast opens an equally weighted
+cohort held for h bars, with overlapping cohorts netted into one portfolio
+position. ALPHA-001 and ALPHA-002 remain frozen at h=1; longer-horizon results
+belong to the separately declared ALPHA-003 study.
 
 ## Evaluation contract
 

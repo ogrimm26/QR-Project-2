@@ -153,3 +153,14 @@ For further literature and the methodological limitations of each mechanism, see
 ## Peer methodology review
 
 See [the peer-project review](docs/PEER_PROJECT_REVIEW.md) for research designs adapted from public projects, and the limits on interpreting their results.
+
+
+## Economic candidate screening
+
+Predictive information is not automatically tradable alpha. ALPHA-001 runs H21-H23 out-of-sample forecasts through the shared execution simulator under optimistic, base and stressed cost assumptions. It requires identical timestamps across candidate families and reports gross/net returns, baseline-relative performance, drawdown, turnover and cost drag.
+
+The first execution-aligned BTC/USDT pilot found no passing candidate. See [ALPHA-001 pilot results](docs/ALPHA_001_PILOT_RESULTS.md).
+
+The ALPHA-002 replication across BTC/USDT and ETH/USDT in August and September found no robust candidate; see [replication protocol](docs/ALPHA_002_REPLICATION_PROTOCOL.md) and [replication results](docs/ALPHA_002_REPLICATION_RESULTS.md).
+
+ALPHA-003 tests five- and ten-bar horizons with matching overlapping holding cohorts. Ten-bar cohorts reduce turnover but do not produce positive net returns. See the [horizon protocol](docs/ALPHA_003_HORIZON_PROTOCOL.md) and [horizon results](docs/ALPHA_003_HORIZON_RESULTS.md).
