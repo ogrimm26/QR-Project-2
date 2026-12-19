@@ -88,7 +88,7 @@ def expected_max_sharpe(trial_sharpes) -> dict[str, float | int]:
     centre = float(np.mean(values))
     if dispersion <= 0:
         return {
-            "n_trials": int(n_trials),
+            "n_trials": n_trials,
             "mean_trial_sharpe": centre,
             "trial_sharpe_dispersion": 0.0,
             "expected_max_sharpe": centre,
