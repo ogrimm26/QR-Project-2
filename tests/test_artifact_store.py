@@ -58,7 +58,7 @@ def test_tampered_artifact_is_detected(tmp_path):
     write_run_artifact(output, **valid_inputs())
     (output / "metrics.json").write_text('{"spearman_ic": 0.99}\n',
                                          encoding="utf-8")
-    with pytest.raises(ValueError, match="hash mismatch"):
+    with pytest.raises(ValueError, match="artifact (?:size|hash) mismatch"):
         verify_run_artifact(output)
 
 
