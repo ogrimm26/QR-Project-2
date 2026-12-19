@@ -7,6 +7,9 @@ from alphaforge.experiment_ledger import (
     configuration_hash,
     ledger_test_results,
     list_runs,
+    list_trials,
+    preregister_trial,
+    record_trial_event,
     register_run,
 )
 from alphaforge.statistics import block_bootstrap_ci, block_bootstrap_ic_ci
@@ -106,3 +109,110 @@ def test_ledger_serializes_datetime_provenance(tmp_path):
     path = tmp_path / "research.sqlite"
     register_run(path, {"hypothesis_id": "H12"}, {"cutoff": pd.Timestamp("2026-01-01", tz="UTC")})
     assert list_runs(path)[0]["metrics"]["cutoff"] == "2026-01-01T00:00:00+00:00"
+
+
+
+def test_preregistered_trial_is_frozen_and_run_must_match(tmp_path):
+    path = tmp_path / "research.sqlite"
+    config = {"horizon": 5, "model": "ridge", "seed": 19}
+    trial = preregister_trial(
+        path, "H02", "H02-BTC-1M-2026", config,
+        rationale="Test incremental entropy information beyond OFI.",
+        primary_metric="paired_oos_spearman_ic",
+        direction="greater",
+        preregistered_at="2026-12-19T10:00:00+00:00",
+    )
+    assert trial["config_hash"] == configuration_hash(
+        {"hypothesis_id": "H02", **config}
+    )
+    record_trial_event(
+        path, trial["trial_id"], "started",
+        occurred_at="2026-12-19T10:01:00+00:00",
+    )
+    run = register_run(
+        path, {"hypothesis_id": "H02", **config}, {"results": []},
+        trial_id=trial["trial_id"],
+        created_at="2026-12-19T10:02:00+00:00",
+    )
+    assert list_runs(path)[0]["run_id"] == run["run_id"]
+    registered = list_trials(path)[0]
+    assert registered["latest_event"] == "run_registered"
+    assert [event["event_type"] for event in registered["events"]] == [
+        "preregistered", "started", "run_registered"
+    ]
+
+
+def test_preregistered_trial_rejects_changed_configuration(tmp_path):
+    path = tmp_path / "research.sqlite"
+    trial = preregister_trial(
+        path, "H03", "H03-FAMILY", {"horizon": 1},
+        rationale="Predeclared event clustering test.",
+        primary_metric="spearman_ic",
+    )
+    with pytest.raises(ValueError, match="does not match"):
+        register_run(
+            path, {"hypothesis_id": "H03", "horizon": 5}, {"results": []},
+            trial_id=trial["trial_id"],
+        )
+    assert list_runs(path) == []
+
+
+def test_failed_and_abandoned_trials_remain_visible(tmp_path):
+    path = tmp_path / "research.sqlite"
+    failed = preregister_trial(
+        path, "H04", "H04-FAMILY", {"window": 20},
+        rationale="Predeclared impact convexity window.",
+        primary_metric="incremental_ic",
+    )
+    abandoned = preregister_trial(
+        path, "H04", "H04-FAMILY", {"window": 40},
+        rationale="Alternative predeclared window.",
+        primary_metric="incremental_ic",
+    )
+    record_trial_event(path, failed["trial_id"], "started")
+    record_trial_event(path, failed["trial_id"], "failed",
+                       details={"reason": "insufficient observations"})
+    record_trial_event(path, abandoned["trial_id"], "abandoned",
+                       details={"reason": "data quality"})
+    trials = list_trials(path)
+    assert len(trials) == 2
+    assert {trial["latest_event"] for trial in trials} == {"failed", "abandoned"}
+
+
+def test_trial_registry_and_events_are_append_only(tmp_path):
+    path = tmp_path / "research.sqlite"
+    trial = preregister_trial(
+        path, "H05", "H05-FAMILY", {"venue": "A"},
+        rationale="Venue fragmentation test.",
+        primary_metric="incremental_ic",
+    )
+    import sqlite3
+
+    with sqlite3.connect(path) as connection, pytest.raises(
+        sqlite3.IntegrityError, match="immutable"
+    ):
+        connection.execute(
+            "UPDATE trial_registry SET rationale = 'changed' WHERE trial_id = ?",
+            (trial["trial_id"],),
+        )
+    record_trial_event(path, trial["trial_id"], "excluded")
+    with sqlite3.connect(path) as connection, pytest.raises(
+        sqlite3.IntegrityError, match="append-only"
+    ):
+        connection.execute(
+            "DELETE FROM trial_events WHERE trial_id = ?", (trial["trial_id"],)
+        )
+
+
+def test_trial_registry_validates_family_and_direction(tmp_path):
+    path = tmp_path / "research.sqlite"
+    with pytest.raises(ValueError, match="family_id"):
+        preregister_trial(
+            path, "H02", " ", {"horizon": 1},
+            rationale="Test", primary_metric="IC",
+        )
+    with pytest.raises(ValueError, match="direction"):
+        preregister_trial(
+            path, "H02", "FAMILY", {"horizon": 1},
+            rationale="Test", primary_metric="IC", direction="up",
+        )
