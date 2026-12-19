@@ -31,9 +31,10 @@ def test_ledger_reopen_and_same_config_keeps_both_runs(tmp_path):
 def test_ledger_is_append_only(tmp_path):
     path = tmp_path / "research.sqlite"
     run = register_run(path, {"hypothesis": "H03"}, {"ic": 0.01})
-    with sqlite3.connect(path) as connection:
-        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
-            connection.execute("DELETE FROM runs WHERE run_id = ?", (run["run_id"],))
+    with sqlite3.connect(path) as connection, pytest.raises(
+        sqlite3.IntegrityError, match="append-only"
+    ):
+        connection.execute("DELETE FROM runs WHERE run_id = ?", (run["run_id"],))
 
 
 def test_ledger_normalizes_nonfinite_metrics_to_null(tmp_path):
