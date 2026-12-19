@@ -20,7 +20,12 @@ def _trailing_robust_z_by_slot(values, slots, lookback_days, min_history_days):
                 continue
             median = float(np.median(history))
             mad = float(np.median(np.abs(history - median)))
-            output[index] = (current - median) / (1.4826 * mad + 1e-10)
+            scale = 1.4826 * mad
+            if scale <= 1e-10:
+                scale = float(np.std(history, ddof=1)) if len(history) > 1 else 0.0
+            if scale <= 1e-10:
+                scale = 1.0
+            output[index] = (current - median) / scale
         return pd.Series(output, index=series.index)
     return values.groupby(slots, sort=False).transform(transform)
 
