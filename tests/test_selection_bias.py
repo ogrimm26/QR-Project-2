@@ -7,6 +7,7 @@ from alphaforge.selection_bias import (
     deflated_sharpe_ratio,
     expected_max_sharpe,
     probabilistic_sharpe_ratio,
+    probability_of_backtest_overfitting,
 )
 
 
@@ -81,3 +82,37 @@ def test_sharpe_diagnostics_reject_multidimensional_return_panels():
 def test_deflated_sharpe_rejects_flattened_trial_panels():
     with pytest.raises(ValueError, match="one-dimensional"):
         expected_max_sharpe(np.array([[0.01, 0.02], [0.03, 0.04]]))
+
+
+
+def test_pbo_runs_all_cscv_partitions_and_is_bounded():
+    rng = np.random.default_rng(101)
+    returns = rng.normal(0.0002, 0.01, size=(800, 12))
+    result = probability_of_backtest_overfitting(returns, n_blocks=8)
+    assert 0.0 <= result["pbo"] <= 1.0
+    assert result["n_partitions"] == 70
+    assert result["n_trials"] == 12
+    assert len(result["split_results"]) == 70
+
+
+def test_pbo_tied_strategies_are_not_counted_as_overfit():
+    rng = np.random.default_rng(102)
+    one_strategy = rng.normal(0.0003, 0.01, size=800)
+    returns = np.column_stack([one_strategy] * 5)
+    result = probability_of_backtest_overfitting(returns, n_blocks=8)
+    assert result["pbo"] == 0.0
+    assert result["median_oos_rank_logit"] == pytest.approx(0.0)
+
+
+def test_pbo_rejects_invalid_matrix_and_partition_settings():
+    with pytest.raises(ValueError, match="two-dimensional"):
+        probability_of_backtest_overfitting(np.ones(100))
+    with pytest.raises(ValueError, match="even integer"):
+        probability_of_backtest_overfitting(np.ones((100, 3)), n_blocks=7)
+    with pytest.raises(ValueError, match="non-zero volatility"):
+        probability_of_backtest_overfitting(np.ones((100, 3)))
+    with pytest.raises(ValueError, match="exceed"):
+        probability_of_backtest_overfitting(
+            np.random.default_rng(2).normal(size=(100, 3)),
+            n_blocks=16, max_combinations=100,
+        )
