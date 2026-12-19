@@ -73,6 +73,12 @@ def simulate_execution(
     if price_col not in px:
         raise ValueError(f"prices must contain '{price_col}'")
     px = px.sort_index()
+    unmatched_predictions = pred.index.difference(px.index)
+    if not unmatched_predictions.empty:
+        raise ValueError(
+            "prediction timestamps must be present in the price index; "
+            f"unmatched timestamps: {len(unmatched_predictions)}"
+        )
     px[price_col] = pd.to_numeric(px[price_col], errors="coerce")
     if (px[price_col].dropna() <= 0).any():
         raise ValueError("prices must be positive")
