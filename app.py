@@ -615,7 +615,7 @@ if (execution_predictions_file is not None and execution_prices_file is not None
                  notes="Execution assumptions are user-supplied; see execution protocol.")
     st.success("Execution run appended to the experiment ledger.")
 runs = list_runs(ledger_path, limit=100)
-family_tests = ledger_test_results(ledger_path, limit=1000)
+family_tests = ledger_test_results(ledger_path)
 if family_tests:
     st.markdown("### Registered test family · Benjamini–Hochberg")
     st.caption("Recomputed across all p-values currently registered in this ledger. Unregistered trials are not included.")
