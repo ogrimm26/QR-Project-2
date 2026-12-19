@@ -185,6 +185,13 @@ def register_run(
                 raise ValueError("trial and run timestamps must include timezones")
             if registration_time >= run_time:
                 raise ValueError("trial must be preregistered before the run")
+            latest_event = connection.execute(
+                """SELECT event_type FROM trial_events
+                   WHERE trial_id = ? ORDER BY occurred_at DESC, rowid DESC LIMIT 1""",
+                (trial_id,),
+            ).fetchone()
+            if latest_event is None or latest_event[0] != "started":
+                raise ValueError("append a started event before registering the run")
             _append_trial_event(
                 connection, trial_id, "run_registered", timestamp,
                 run_id=run_id, details={"status": status},
