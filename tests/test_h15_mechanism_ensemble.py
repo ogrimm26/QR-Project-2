@@ -22,4 +22,5 @@ def test_h15_mechanism_ensemble_is_oos_and_reports_components():
     assert report["status"] == "completed"
     assert {"pred_trend", "pred_range_risk", "pred_liquidity",
             "ensemble_prediction"} <= set(predictions)
-    assert "equal_weight_ensemble" in report["results"]
+    assert "equal_weight_ensemble" in {row["family"] for row in report["results"]}
+    assert report["paired_comparisons_vs_trend"]
