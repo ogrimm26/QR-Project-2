@@ -65,6 +65,37 @@ def initialise_ledger(path: str | Path) -> None:
                 artifacts_json TEXT NOT NULL,
                 notes TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS trial_registry (
+                trial_id TEXT PRIMARY KEY, hypothesis_id TEXT NOT NULL,
+                family_id TEXT NOT NULL,
+                config_hash TEXT NOT NULL REFERENCES configurations(config_hash),
+                preregistered_at TEXT NOT NULL, rationale TEXT NOT NULL,
+                primary_metric TEXT NOT NULL, direction TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS trial_events (
+                event_id TEXT PRIMARY KEY,
+                trial_id TEXT NOT NULL REFERENCES trial_registry(trial_id),
+                event_type TEXT NOT NULL, occurred_at TEXT NOT NULL,
+                run_id TEXT, details_json TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_trial_registry_family ON trial_registry(family_id);
+            CREATE INDEX IF NOT EXISTS idx_trial_events_trial ON trial_events(trial_id);
+            CREATE TRIGGER IF NOT EXISTS trial_registry_no_update
+            BEFORE UPDATE ON trial_registry BEGIN
+                SELECT RAISE(ABORT, 'trial registry is immutable');
+            END;
+            CREATE TRIGGER IF NOT EXISTS trial_registry_no_delete
+            BEFORE DELETE ON trial_registry BEGIN
+                SELECT RAISE(ABORT, 'trial registry is append-only');
+            END;
+            CREATE TRIGGER IF NOT EXISTS trial_events_no_update
+            BEFORE UPDATE ON trial_events BEGIN
+                SELECT RAISE(ABORT, 'trial events are append-only');
+            END;
+            CREATE TRIGGER IF NOT EXISTS trial_events_no_delete
+            BEFORE DELETE ON trial_events BEGIN
+                SELECT RAISE(ABORT, 'trial events are append-only');
+            END;
             CREATE INDEX IF NOT EXISTS idx_runs_config_hash ON runs(config_hash);
             CREATE INDEX IF NOT EXISTS idx_runs_created_at ON runs(created_at);
             CREATE TRIGGER IF NOT EXISTS configurations_no_update
@@ -97,8 +128,9 @@ def register_run(
     artifacts: dict[str, Any] | None = None,
     notes: str = "",
     created_at: str | None = None,
+    trial_id: str | None = None,
 ) -> dict[str, str]:
-    """Register a run; identical configurations share identity but never overwrite runs."""
+    """Register a run; optionally bind it to an immutable preregistered trial."""
     if not isinstance(config, dict) or not config:
         raise ValueError("config must be a non-empty dictionary")
     if not isinstance(metrics, dict):
@@ -127,7 +159,128 @@ def register_run(
             (run_id, config_hash, timestamp, git_commit, status,
              metrics_json, artifacts_json, notes),
         )
+        if trial_id is not None:
+            trial = connection.execute(
+                "SELECT config_hash FROM trial_registry WHERE trial_id = ?",
+                (trial_id,),
+            ).fetchone()
+            if trial is None:
+                raise KeyError(f"unknown preregistered trial: {trial_id}")
+            if trial[0] != config_hash:
+                raise ValueError("run configuration does not match preregistered trial")
+            _append_trial_event(
+                connection, trial_id, "run_registered", timestamp,
+                run_id=run_id, details={"status": status},
+            )
     return {"run_id": run_id, "config_hash": config_hash}
+
+
+
+def _append_trial_event(connection, trial_id, event_type, occurred_at, *,
+                        run_id=None, details=None) -> None:
+    connection.execute(
+        """INSERT INTO trial_events
+           (event_id, trial_id, event_type, occurred_at, run_id, details_json)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (str(uuid.uuid4()), trial_id, event_type, occurred_at, run_id,
+         _canonical_json(details or {})),
+    )
+
+
+def preregister_trial(path, hypothesis_id, family_id, config, *, rationale,
+                      primary_metric, direction="two-sided",
+                      preregistered_at=None) -> dict[str, str]:
+    """Freeze one exact variant before execution; repeated specs remain distinct trials."""
+    if not isinstance(hypothesis_id, str) or not hypothesis_id.strip():
+        raise ValueError("hypothesis_id must be a non-empty string")
+    if not isinstance(family_id, str) or not family_id.strip():
+        raise ValueError("family_id must be a non-empty string")
+    if not isinstance(config, dict) or not config:
+        raise ValueError("config must be a non-empty dictionary")
+    if not isinstance(rationale, str) or not rationale.strip():
+        raise ValueError("rationale must be a non-empty string")
+    if not isinstance(primary_metric, str) or not primary_metric.strip():
+        raise ValueError("primary_metric must be a non-empty string")
+    if direction not in {"greater", "less", "two-sided"}:
+        raise ValueError("direction must be greater, less or two-sided")
+    frozen = dict(config)
+    if frozen.get("hypothesis_id", hypothesis_id) != hypothesis_id:
+        raise ValueError("config hypothesis_id conflicts with hypothesis_id")
+    frozen["hypothesis_id"] = hypothesis_id
+    config_json = _canonical_json(frozen)
+    config_hash = hashlib.sha256(config_json.encode("utf-8")).hexdigest()
+    timestamp = preregistered_at or datetime.now(timezone.utc).isoformat()
+    trial_id = str(uuid.uuid4())
+    initialise_ledger(path)
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            """INSERT OR IGNORE INTO configurations
+               (config_hash, schema_version, config_json, created_at)
+               VALUES (?, ?, ?, ?)""",
+            (config_hash, SCHEMA_VERSION, config_json, timestamp),
+        )
+        connection.execute(
+            """INSERT INTO trial_registry
+               (trial_id, hypothesis_id, family_id, config_hash, preregistered_at,
+                rationale, primary_metric, direction)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (trial_id, hypothesis_id, family_id, config_hash, timestamp,
+             rationale, primary_metric, direction),
+        )
+        _append_trial_event(connection, trial_id, "preregistered", timestamp)
+    return {"trial_id": trial_id, "config_hash": config_hash}
+
+
+def record_trial_event(path, trial_id, event_type, *, details=None,
+                       occurred_at=None) -> str:
+    """Append a started, failed, abandoned or excluded event to a known trial."""
+    allowed = {"started", "failed", "abandoned", "excluded"}
+    if event_type not in allowed:
+        raise ValueError(f"event_type must be one of {sorted(allowed)}")
+    if details is not None and not isinstance(details, dict):
+        raise TypeError("details must be a dictionary")
+    timestamp = occurred_at or datetime.now(timezone.utc).isoformat()
+    initialise_ledger(path)
+    with sqlite3.connect(path) as connection:
+        exists = connection.execute(
+            "SELECT 1 FROM trial_registry WHERE trial_id = ?", (trial_id,)
+        ).fetchone()
+        if exists is None:
+            raise KeyError(f"unknown preregistered trial: {trial_id}")
+        _append_trial_event(connection, trial_id, event_type, timestamp, details=details)
+    return trial_id
+
+
+def list_trials(path: str | Path) -> list[dict[str, Any]]:
+    """List every preregistered variant and its complete append-only event history."""
+    initialise_ledger(path)
+    with sqlite3.connect(path) as connection:
+        connection.row_factory = sqlite3.Row
+        trials = connection.execute(
+            """SELECT trial_registry.*, configurations.config_json
+               FROM trial_registry JOIN configurations USING (config_hash)
+               ORDER BY trial_registry.preregistered_at, trial_registry.rowid"""
+        ).fetchall()
+        events = connection.execute(
+            "SELECT * FROM trial_events ORDER BY occurred_at, rowid"
+        ).fetchall()
+    grouped = {}
+    for event in events:
+        grouped.setdefault(event["trial_id"], []).append({
+            "event_id": event["event_id"], "event_type": event["event_type"],
+            "occurred_at": event["occurred_at"], "run_id": event["run_id"],
+            "details": json.loads(event["details_json"]),
+        })
+    return [{
+        "trial_id": row["trial_id"], "hypothesis_id": row["hypothesis_id"],
+        "family_id": row["family_id"], "config_hash": row["config_hash"],
+        "config": json.loads(row["config_json"]),
+        "preregistered_at": row["preregistered_at"],
+        "rationale": row["rationale"], "primary_metric": row["primary_metric"],
+        "direction": row["direction"], "events": grouped.get(row["trial_id"], []),
+        "latest_event": grouped[row["trial_id"]][-1]["event_type"]
+            if grouped.get(row["trial_id"]) else "preregistered",
+    } for row in trials]
 
 
 def list_runs(path: str | Path, *, limit: int | None = 100) -> list[dict[str, Any]]:
