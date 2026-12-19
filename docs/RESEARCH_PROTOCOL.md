@@ -1,0 +1,31 @@
+# Research protocol
+
+## Experiment lifecycle
+
+1. Register a falsifiable hypothesis before examining the holdout.
+2. Specify universe, timestamp convention, decision time, label horizon and data tier.
+3. Freeze feature definitions and benchmark models.
+4. Use expanding walk-forward folds. Purge overlapping labels and embargo at least the label horizon where observations overlap.
+5. Tune only inside training/validation windows. Keep a final untouched holdout.
+6. Report predictive metrics and executable economics separately.
+7. Record every attempted experiment, including null and negative results.
+8. Apply a multiple-testing correction across the full search family, not only the winning model.
+
+## Minimum reporting
+
+- Pearson and Spearman IC, with confidence intervals.
+- Long-short spread and monotonicity by prediction quantile.
+- Gross and net returns, turnover, costs, drawdown and exposure.
+- Stability by asset, year, volatility regime and liquidity regime.
+- Model calibration and forecast uncertainty.
+- Ablations: price-only, flow-only, liquidity-only, interaction-only.
+- Complexity and redundancy for discovered symbolic expressions.
+
+## Data tiers
+
+- daily_ohlcv: daily bars; useful for liquidity proxies and lower-frequency tests.
+- trades: timestamped trade prints with aggressor side and size.
+- order_book: timestamped depth updates or snapshots.
+- multi_venue: synchronised data from multiple venues.
+
+A hypothesis cannot be marked empirically tested unless its required data tier is met. Synthetic data is permitted for software tests only.
