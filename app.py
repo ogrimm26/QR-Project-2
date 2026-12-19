@@ -29,6 +29,8 @@ from alphaforge.h17_liquidity_commonality import run_liquidity_commonality_exper
 from alphaforge.h18_message_pressure import build_message_pressure_features
 from alphaforge.h19_world_order_flow import build_world_order_flow_features
 from alphaforge.public_data import fetch_fred_series, fetch_yahoo_history, metadata_json
+from alphaforge.macro_features import build_macro_market_panel
+from alphaforge.macro_experiment import run_macro_financial_experiment
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
 
@@ -673,7 +675,9 @@ with data_tab_fred:
         metadata = st.session_state["public_fred_metadata"]
         st.caption(f"{metadata['rows']:,} observations · SHA-256 {metadata['sha256']}")
         if not frame.empty:
-            chart_data = frame.pivot(index="date", columns="series_id", values="value")
+            chart_data = frame.sort_values("realtime_start").pivot_table(
+                index="date", columns="series_id", values="value", aggfunc="last"
+            )
             st.plotly_chart(px.line(chart_data, title="FRED observations",
                                     labels={"value": "Value", "date": "Observation date"}),
                             use_container_width=True)
@@ -723,3 +727,105 @@ with data_tab_yahoo:
                            file_name="alphaforge_yahoo_history.csv", mime="text/csv")
         st.download_button("Download Yahoo provenance", metadata_json(metadata),
                            file_name="alphaforge_yahoo_provenance.json", mime="application/json")
+
+
+st.divider()
+st.markdown("## Macro-financial research")
+st.write("Test whether point-in-time macro variables add information beyond lagged market returns and volatility.")
+st.caption("Requires a FRED download with complete revision history and a Yahoo market-price download. Same-day macro releases are excluded because the source provides dates, not intraday publication timestamps.")
+if "public_fred_frame" not in st.session_state or not st.session_state.get(
+    "public_fred_metadata", {}
+).get("request", {}).get("all_vintages", False):
+    st.info("Fetch FRED series with **Download complete revision history** enabled in the FRED / ALFRED tab.")
+elif "public_yahoo_frame" not in st.session_state or st.session_state["public_yahoo_frame"].empty:
+    st.info("Fetch market prices in the Yahoo Finance tab to enable the macro-financial experiment.")
+else:
+    macro_vintages = st.session_state["public_fred_frame"]
+    market_data = st.session_state["public_yahoo_frame"]
+    available_tickers = sorted(market_data["ticker"].unique())
+    macro_left, macro_middle, macro_right = st.columns(3)
+    selected_ticker = macro_left.selectbox("Market instrument", available_tickers, key="macro_market_ticker")
+    macro_horizon = macro_middle.selectbox("Forward horizon (sessions)", [1, 5, 10], key="macro_horizon")
+    macro_folds = macro_right.selectbox("Walk-forward folds", [3, 4, 5], index=2, key="macro_folds")
+    if st.button("Build point-in-time panel and run macro test", type="primary", key="run_macro_experiment"):
+        try:
+            selected_market = market_data.loc[
+                market_data["ticker"] == selected_ticker, ["timestamp", "close"]
+            ].copy()
+            selected_market["date"] = pd.to_datetime(
+                selected_market.pop("timestamp"), utc=True
+            ).dt.normalize()
+            panel = build_macro_market_panel(
+                macro_vintages, selected_market,
+                horizon=macro_horizon, transforms=("level", "change"),
+            )
+            with st.spinner("Running expanding-window macro versus market-only tests..."):
+                predictions, report = run_macro_financial_experiment(
+                    panel, horizon=macro_horizon, n_splits=macro_folds,
+                    min_train=100, n_bootstrap=300, n_permutations=499,
+                )
+            st.session_state["macro_panel"] = panel
+            st.session_state["macro_predictions"] = predictions
+            st.session_state["macro_report"] = report
+            st.session_state["macro_config"] = {
+                "hypothesis_id": "H20", "experiment": "macro_financial_incremental_information",
+                "ticker": selected_ticker, "horizon": macro_horizon,
+                "folds": macro_folds, "ridge_alpha": 10.0,
+                "macro_series": sorted(macro_vintages["series_id"].unique()),
+                "fred_sha256": st.session_state["public_fred_metadata"]["sha256"],
+                "market_sha256": st.session_state["public_yahoo_metadata"]["sha256"],
+                "decision_time": "daily close; macro realtime_start strictly before decision date",
+            }
+        except (ValueError, RuntimeError) as exc:
+            st.error(f"Macro experiment could not run: {exc}")
+    if "macro_report" in st.session_state:
+        report = st.session_state["macro_report"]
+        if report.get("status") != "completed":
+            st.warning(f"Insufficient data for the selected folds: {report}")
+        else:
+            st.metric("OOS timestamps", report["observations"])
+            st.caption(
+                f"{report['folds']} expanding folds · {len(report['macro_features'])} macro features · "
+                f"embargo {macro_horizon} sessions"
+            )
+            results = pd.DataFrame(report["results"])
+            st.dataframe(results, use_container_width=True, hide_index=True)
+            if not results.empty:
+                st.plotly_chart(px.bar(
+                    results, x="family", y="spearman_ic",
+                    error_y=(results["ic_ci_upper"] - results["spearman_ic"]).clip(lower=0),
+                    error_y_minus=(results["spearman_ic"] - results["ic_ci_lower"]).clip(lower=0),
+                    title="Macro-financial experiment · pooled OOS rank IC",
+                    labels={"family": "Model", "spearman_ic": "Spearman IC"},
+                ), use_container_width=True)
+            paired = pd.DataFrame(report["paired_comparisons"])
+            if not paired.empty:
+                st.metric(
+                    "Incremental OOS IC",
+                    f"{paired.iloc[0]['delta_spearman_ic']:.4f}",
+                    help="Macro-augmented model minus market-only baseline; paired moving-block bootstrap interval is shown below.",
+                )
+                st.write({
+                    "95% lower": paired.iloc[0]["delta_ic_ci_lower"],
+                    "95% upper": paired.iloc[0]["delta_ic_ci_upper"],
+                    "Matched observations": paired.iloc[0]["observations"],
+                })
+            st.download_button(
+                "Download point-in-time macro-market panel",
+                st.session_state["macro_panel"].to_csv(index=False),
+                file_name="alphaforge_macro_market_panel.csv", mime="text/csv",
+            )
+            st.download_button(
+                "Download OOS predictions",
+                st.session_state["macro_predictions"].to_csv(index=False),
+                file_name="alphaforge_macro_oos_predictions.csv", mime="text/csv",
+            )
+            if st.button("Register macro experiment in immutable ledger", key="register_macro_experiment"):
+                register_run(
+                    ledger_path, st.session_state["macro_config"],
+                    {"results": report["results"],
+                     "paired_comparisons": report["paired_comparisons"],
+                     "folds": report["folds"], "observations": report["observations"]},
+                    notes="Exploratory macro-financial test. Not an untouched holdout; review publication timing and regime stability.",
+                )
+                st.success("Macro experiment appended to the ledger.")
