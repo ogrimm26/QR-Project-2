@@ -113,3 +113,8 @@ ALPHAFORGE now includes direct FRED/ALFRED and Yahoo Finance adapters. See [publ
 - Open the **Public data workbench** in the Streamlit dashboard to fetch, chart and export datasets with their provenance sidecars.
 
 These are research-grade convenience sources, not a substitute for licensed point-in-time security master data, exchange-grade ticks or survivorship-bias-free historical universes. See the documentation for release-time, corporate-action and licensing cautions.
+
+
+## Macro-financial research (H20)
+
+The point-in-time macro engine and H20 experiment compare a macro-augmented forecast with a market-only baseline on identical expanding-window OOS timestamps. The macro panel resolves ALFRED revisions before calculating features; same-day releases are withheld when intraday publication times are unavailable. See [macro feature construction](docs/MACRO_FEATURES.md) and the [H20 experiment protocol](docs/MACRO_EXPERIMENT.md). Research motivation includes the mixed and regime-dependent evidence on yield-curve predictors and the importance of strict out-of-sample evaluation ([Haubrich, 2021](https://doi.org/10.1146/annurev-financial-100620-065648); [Pike & Vazquez-Grande, 2019](https://doi.org/10.17016/2380-7172.2454)).
