@@ -343,6 +343,7 @@ st.divider()
 st.markdown("## Experiment 12 · Cross-asset liquidity commonality (H17)")
 st.caption("Upload at least three aligned daily OHLCV CSVs. File names identify assets; the target's future volatility is forecast using own-asset versus common-liquidity features.")
 h17_uploads = st.file_uploader("Multi-asset daily OHLCV files", type=["csv"], accept_multiple_files=True, key="h17_multi_asset")
+h17_input_hash = None
 if h17_uploads:
     h17_assets = {file.name.rsplit(".", 1)[0]: read_uploaded_frame(file.getvalue(), file.name)
                   for file in h17_uploads}
@@ -496,11 +497,11 @@ if uploaded is not None and 'h02_report' in st.session_state and 'h02_config' in
         metrics = {'status': st.session_state['h02_report'].get('status'), 'results': st.session_state['h02_report'].get('results', []), 'experiment_metadata': {key: value for key, value in st.session_state['h02_report'].items() if key != 'results'}}
         register_run(ledger_path, config, metrics, notes='Registered from dashboard.')
         st.success('H02 run appended to the experiment ledger.')
-if 'h16_report' in st.session_state and 'h16_config' in st.session_state and st.session_state.get('h16_source_hash') == hashlib.sha256(uploaded.getvalue()).hexdigest():
+if uploaded is not None and 'h16_report' in st.session_state and 'h16_config' in st.session_state and st.session_state.get('h16_source_hash') == hashlib.sha256(uploaded.getvalue()).hexdigest():
     if st.button('Register latest H16 run', key='register_h16'):
         register_run(ledger_path, st.session_state['h16_config'], st.session_state['h16_report'], notes='Intraday seasonal liquidity experiment; see H16 protocol.')
         st.success('H16 run appended to the experiment ledger.')
-if 'h17_report' in st.session_state and 'h17_config' in st.session_state:
+if h17_input_hash is not None and 'h17_report' in st.session_state and 'h17_config' in st.session_state and st.session_state.get('h17_input_hash') == h17_input_hash:
     if st.button('Register latest H17 run', key='register_h17'):
         register_run(ledger_path, st.session_state['h17_config'], st.session_state['h17_report'], notes='Cross-asset daily liquidity commonality; see H17 protocol.')
         st.success('H17 run appended to the experiment ledger.')
