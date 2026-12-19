@@ -96,3 +96,11 @@ def test_ledger_serializes_numpy_scalar_metrics(tmp_path):
     path = tmp_path / "research.sqlite"
     register_run(path, {"hypothesis_id": "H02"}, {"ic": np.float64(0.125)})
     assert list_runs(path)[0]["metrics"]["ic"] == 0.125
+
+
+def test_ledger_serializes_datetime_provenance(tmp_path):
+    import pandas as pd
+
+    path = tmp_path / "research.sqlite"
+    register_run(path, {"hypothesis_id": "H12"}, {"cutoff": pd.Timestamp("2026-01-01", tz="UTC")})
+    assert list_runs(path)[0]["metrics"]["cutoff"] == "2026-01-01T00:00:00+00:00"
