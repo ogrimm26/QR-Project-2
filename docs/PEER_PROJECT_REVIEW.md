@@ -68,6 +68,22 @@ registered and visible, not discarded.
 4. **Then:** build event-level execution replay with explicit fill assumptions, partial fills, delay, adverse selection and participation.
 5. **Later:** build feature-state stability diagnostics and event-interval-aware CPCV. Keep these separate from the final chronological holdout.
 
+### E. Cross-hypothesis suite evaluation
+
+The shared `summarize_research_suite_predictions` evaluator now accepts frozen
+OOS predictions from multiple experiments, horizons and feature families. It
+scores each experiment independently, computes paired incremental IC against
+that experiment's baseline on matched timestamps, and applies BH correction
+across the complete experiment × horizon × family search set within each
+sampling unit. Clock-time and event-time bars are separate correction families.
+
+The Streamlit trade-mechanism workbench now runs H01, H03, H04 and H07 on one
+uploaded trade dataset and presents a shared summary and paired comparisons.
+This is not a pooled ranking: H03 uses a complete clock-time grid, while H01,
+H04 and H07 use event-time bars. Their target construction and mechanism
+definitions remain distinct. The suite is an inference and presentation
+standard, not a claim that the hypotheses are economically interchangeable.
+
 ## Data and scope constraints
 
 - Daily OHLCV cannot validate queue dynamics, order-book replenishment or
