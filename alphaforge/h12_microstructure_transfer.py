@@ -30,15 +30,18 @@ def run_microstructure_transfer_experiment(
     frames = {}
     for symbol, bars in asset_bars.items():
         frame = daily_features(bars)
+        frame["date"] = pd.to_datetime(frame["date"])
         frame["target"] = forward_return(frame["close"], horizon)
+        frame["label_end_date"] = frame["date"].shift(-horizon)
         frame["asset"] = symbol
-        frames[symbol] = frame.set_index(pd.to_datetime(frame["date"]))
+        frames[symbol] = frame.set_index("date", drop=False)
     target = frames[target_asset].sort_index()
     n = len(target)
     test_size = max(20, n // (n_splits + 2))
     if n - n_splits * test_size <= min_train + horizon:
         return pd.DataFrame(), {"status": "insufficient_data", "observations": n}
     rows = []
+    source_cutoffs = []
     for fold, (train_idx, test_idx) in enumerate(
         purged_walk_forward_splits(n, n_splits, test_size, embargo=horizon), 1
     ):
@@ -55,7 +58,9 @@ def run_microstructure_transfer_experiment(
         for symbol, source in frames.items():
             if symbol == target_asset:
                 continue
-            source_train = source.loc[source.index.intersection(train_dates)].dropna(subset=["target"])
+            source_train = source.loc[source.index.intersection(train_dates)].dropna(subset=["target", "label_end_date"])
+            # The source label must be fully realised before the first target test date.
+            source_train = source_train[source_train["label_end_date"] < test_dates.min()]
             if len(source_train) < min_train:
                 continue
             fingerprint = source_train[features].median()
@@ -64,6 +69,12 @@ def run_microstructure_transfer_experiment(
                                       .replace([np.inf, -np.inf], np.nan)
                                       .dropna() ** 2).mean()))
             source_frames.append((distance, source_train))
+            source_cutoffs.append({
+                "fold": fold,
+                "source_asset": symbol,
+                "max_source_label_end": source_train["label_end_date"].max(),
+                "test_start": test_dates.min(),
+            })
         # Compare target-only to pooled source + target observations. The
         # source transfer is pooled, not a claim of optimal donor selection.
         for family in ("target_only", "pooled_transfer"):
@@ -90,4 +101,6 @@ def run_microstructure_transfer_experiment(
                        "spearman_ic": float(ic) if np.isfinite(ic) else np.nan})
     return predictions, {"status": "completed", "target_asset": target_asset,
                           "results": result,
+                          "source_training_cutoffs": source_cutoffs,
+                          "label_horizon": horizon,
                           "limitation": "Daily OHLCV fingerprints are coarse; pooled transfer is not a microstructure representation learned from order-book events."}
