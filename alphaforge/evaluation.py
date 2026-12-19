@@ -261,6 +261,111 @@ def summarize_multi_horizon_predictions(
     return records
 
 
+def summarize_research_suite_predictions(
+    predictions: pd.DataFrame,
+    *,
+    experiment_column: str = "experiment",
+    sampling_unit_column: str = "sampling_unit",
+    horizon_column: str = "horizon_bars",
+    group_columns: tuple[str, ...] = ("family",),
+    baseline: str = "baseline",
+    n_bootstrap: int = 300,
+    n_permutations: int = 499,
+    random_state: int = 19,
+) -> tuple[list[dict], list[dict]]:
+    """Evaluate several experiments with multiplicity controlled by sampling unit.
+
+    Each row must be a frozen OOS prediction. Experiments are scored separately
+    because their feature construction and target mechanisms differ. BH
+    correction is then applied jointly across every reported experiment,
+    horizon and model family within each sampling unit. Event-time bars and
+    clock-time bars are never placed in the same correction family.
+
+    Paired comparisons are computed only within each experiment/horizon and
+    use that experiment's declared baseline family. The helper does not pool
+    raw predictions across hypotheses or imply that IC values are economically
+    interchangeable across targets.
+    """
+    required = {
+        "timestamp", "prediction", "target", experiment_column,
+        sampling_unit_column, horizon_column, *group_columns,
+    }
+    missing = required.difference(predictions.columns)
+    if missing:
+        raise ValueError(f"predictions missing columns: {sorted(missing)}")
+    if predictions.empty:
+        raise ValueError("predictions must not be empty")
+    frame = predictions.copy()
+    horizons = pd.to_numeric(frame[horizon_column], errors="coerce")
+    if (horizons.isna().any() or not np.isfinite(horizons).all()
+            or (horizons < 1).any()
+            or not np.equal(horizons, np.floor(horizons)).all()):
+        raise ValueError("horizons must be finite positive integers")
+    frame[horizon_column] = horizons.astype(int)
+    identity = [
+        experiment_column, sampling_unit_column, horizon_column,
+        "timestamp", *group_columns,
+    ]
+    if frame.duplicated(identity).any():
+        raise ValueError("duplicate experiment/sampling-unit/horizon prediction rows")
+    if frame[[experiment_column, sampling_unit_column]].isna().any().any():
+        raise ValueError("experiment and sampling unit labels must be present")
+
+    summaries: list[dict] = []
+    paired: list[dict] = []
+    keys = [experiment_column, sampling_unit_column, horizon_column]
+    for (experiment, sampling_unit, horizon), group in frame.groupby(
+        keys, dropna=False, sort=True
+    ):
+        result = summarize_oos_predictions(
+            group,
+            group_columns=group_columns,
+            horizon=int(horizon),
+            n_bootstrap=n_bootstrap,
+            n_permutations=n_permutations,
+            random_state=random_state,
+        )
+        for record in result:
+            summaries.append({
+                experiment_column: experiment,
+                sampling_unit_column: sampling_unit,
+                horizon_column: int(horizon),
+                **record,
+            })
+        if baseline in set(group[group_columns[0]].dropna()) if group_columns else False:
+            comparisons = paired_oos_comparisons(
+                group,
+                baseline=baseline,
+                family_column=group_columns[0],
+                horizon=int(horizon),
+                n_bootstrap=max(100, n_bootstrap),
+                random_state=random_state,
+            )
+            paired.extend({
+                experiment_column: experiment,
+                sampling_unit_column: sampling_unit,
+                horizon_column: int(horizon),
+                **record,
+            } for record in comparisons)
+
+    # Correct across the complete experiment × horizon × family search set,
+    # but keep event-time and clock-time units separate.
+    from alphaforge.falsification import benjamini_hochberg
+    for sampling_unit in frame[sampling_unit_column].dropna().unique():
+        indices = [
+            index for index, row in enumerate(summaries)
+            if row[sampling_unit_column] == sampling_unit
+        ]
+        q_values = benjamini_hochberg([
+            summaries[index]["shift_test_p"] for index in indices
+        ])
+        for index, q_value in zip(indices, q_values):
+            summaries[index]["bh_q_value"] = (
+                float(q_value) if np.isfinite(q_value) else np.nan
+            )
+    return summaries, paired
+
+
 
 def paired_multi_horizon_comparisons(
     predictions: pd.DataFrame,
