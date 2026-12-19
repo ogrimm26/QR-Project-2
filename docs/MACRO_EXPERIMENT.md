@@ -32,3 +32,13 @@ relative to that threshold. The report includes regime-conditioned OOS metrics
 and paired macro-versus-market incremental IC. These are conditional diagnostics,
 not a search for the best threshold: the median rule is fixed in advance and
 must not be tuned against the test results.
+
+
+## Price basis
+
+The dashboard defaults to Yahoo adjusted close for the market target, because
+raw close can create artificial return jumps around splits and omit cash
+distributions. Raw close remains selectable and is recorded in the experiment
+configuration. Treat adjusted-close history as a provider-derived total-return
+proxy; it is not a point-in-time corporate-action database, and its construction
+should be checked before interpreting results around corporate events.
