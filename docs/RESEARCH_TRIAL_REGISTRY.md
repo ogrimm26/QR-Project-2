@@ -46,10 +46,11 @@ ledger view and are not misrepresented as members of a pre-registered family.
 
 The ledger recomputes:
 
-- **Global BH:** all p-values from all registered runs, including historical
-  unregistered runs;
-- **Family BH:** p-values grouped by the family ID of the exact linked trial.
-  Unlinked historical runs are placed in `legacy-unregistered`.
+- **Global BH:** all nested `p_value` and `shift_test_p` fields from
+  every registered run, including regime-conditional and forecast-loss tests
+  as well as historical unregistered runs;
+- **Family BH:** the same p-value set grouped by the family ID of the exact
+  linked trial. Unlinked historical runs are placed in `legacy-unregistered`.
 
 These are transparent ledger-level views, not proof that all researcher
 degrees of freedom have been captured. A family can only support confirmatory
