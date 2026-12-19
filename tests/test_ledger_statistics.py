@@ -90,3 +90,9 @@ def test_ledger_bh_adjustment_spans_registered_runs(tmp_path):
     assert len(results) == 3
     q_values = sorted(item["ledger_bh_q_value"] for item in results)
     assert np.allclose(q_values, [0.03, 0.04, 0.04])
+
+
+def test_ledger_serializes_numpy_scalar_metrics(tmp_path):
+    path = tmp_path / "research.sqlite"
+    register_run(path, {"hypothesis_id": "H02"}, {"ic": np.float64(0.125)})
+    assert list_runs(path)[0]["metrics"]["ic"] == 0.125
