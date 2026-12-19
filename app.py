@@ -430,7 +430,7 @@ if uploaded is not None and 'h02_report' in st.session_state and st.session_stat
         metrics = {'status': st.session_state['h02_report'].get('status'), 'results': st.session_state['h02_report'].get('results', []), 'experiment_metadata': {key: value for key, value in st.session_state['h02_report'].items() if key != 'results'}}
         register_run(ledger_path, config, metrics, notes='Registered from dashboard.')
         st.success('H02 run appended to the experiment ledger.')
-if execution_predictions_file is not None and execution_prices_file is not None and 'execution_report' in st.session_state and st.session_state['execution_report'].get('status') == 'completed' and st.session_state.get('execution_input_hashes') == execution_input_hashes:
+if execution_predictions_file is not None and execution_prices_file is not None and 'execution_report' in st.session_state and st.session_state['execution_report'].get('status') == 'completed' and st.session_state.get('execution_input_hashes') == {'predictions': hashlib.sha256(execution_predictions_file.getvalue()).hexdigest(), 'prices': hashlib.sha256(execution_prices_file.getvalue()).hexdigest()}:
     if st.button('Register latest execution run', key='register_execution'):
         config = st.session_state["execution_config"]
         register_run(ledger_path, config, st.session_state['execution_report'], notes='Execution assumptions are user-supplied; see execution protocol.')
