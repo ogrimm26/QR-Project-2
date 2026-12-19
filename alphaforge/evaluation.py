@@ -112,7 +112,8 @@ def summarize_oos_predictions(
             "ic_ci_upper": interval["upper"],
             "ic_block_length": int(block_length),
             "shift_test_p": null["p_value"],
-            "directional_accuracy": (float((np.sign(x_valid) == np.sign(y_valid)).mean())\n                                   if directional_metric else np.nan),
+            "directional_accuracy": (float((np.sign(x_valid) == np.sign(y_valid)).mean())
+                                   if directional_metric else np.nan),
             "mae": float(np.mean(np.abs(x_valid - y_valid))),
             "rmse": float(np.sqrt(np.mean((x_valid - y_valid) ** 2))),
             "fold_count": len(fold_ics),
