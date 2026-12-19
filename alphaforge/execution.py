@@ -131,7 +131,7 @@ def simulate_execution(
     drawdown = wealth / wealth.cummax() - 1
     metrics = {
         "status": "completed",
-        "observations": int(len(frame)),
+        "observations": len(frame),
         "gross_return": float((1 + gross).prod() - 1),
         "net_return": float(wealth.iloc[-1] - 1),
         "annualised_sharpe": float(sharpe) if np.isfinite(sharpe) else np.nan,
