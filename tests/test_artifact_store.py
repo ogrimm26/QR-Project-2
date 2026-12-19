@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+import pandas as pd
 
 from alphaforge.artifact_store import verify_run_artifact, write_run_artifact
 
@@ -73,3 +74,25 @@ def test_non_finite_metrics_are_serialized_as_json_null(tmp_path):
     payload = json.loads((output / "metrics.json").read_text(encoding="utf-8"))
     assert payload["optional_metric"] is None
     verify_run_artifact(output)
+
+
+
+def test_artifact_writer_accepts_prediction_dataframe(tmp_path):
+    inputs = valid_inputs()
+    inputs["predictions"] = pd.DataFrame(inputs["predictions"])
+    output = tmp_path / "dataframe-run"
+    write_run_artifact(output, **inputs)
+    verify_run_artifact(output)
+
+
+def test_artifact_verifier_rejects_path_traversal(tmp_path):
+    import json
+
+    output = tmp_path / "run"
+    write_run_artifact(output, **valid_inputs())
+    manifest_path = output / "artifact_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"]["../outside"] = {"sha256": "bad", "bytes": 1}
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid artifact filename"):
+        verify_run_artifact(output)
