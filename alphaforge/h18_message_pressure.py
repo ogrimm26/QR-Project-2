@@ -14,6 +14,7 @@ def build_message_pressure_features(
     bar_seconds: int = 60,
     window: int = 60,
     min_periods: int = 20,
+    max_gap_seconds: int = 3600,
 ) -> pd.DataFrame:
     """Build unexpected participant-class net pressure from order messages.
 
@@ -26,8 +27,9 @@ def build_message_pressure_features(
     missing = _REQUIRED.difference(events.columns)
     if missing:
         raise ValueError(f"Missing required columns: {sorted(missing)}")
-    if bar_seconds < 1 or window < 10 or not 5 <= min_periods <= window:
-        raise ValueError("invalid bar or rolling-window settings")
+    if (bar_seconds < 1 or window < 10 or not 5 <= min_periods <= window
+            or max_gap_seconds < bar_seconds):
+        raise ValueError("invalid bar, rolling-window or coverage-gap settings")
     frame = events.copy()
     frame["timestamp"] = pd.to_datetime(
         frame["timestamp"], utc=True, errors="coerce"
@@ -58,6 +60,10 @@ def build_message_pressure_features(
     if frame["participant_class"].isna().any():
         raise ValueError("participant_class cannot be missing")
 
+    frame = frame.sort_values("timestamp", kind="mergesort")
+    max_gap = frame["timestamp"].diff().dt.total_seconds().max()
+    if pd.notna(max_gap) and max_gap > max_gap_seconds:
+        raise ValueError("message timestamps contain a coverage gap above max_gap_seconds")
     frame["signed_pressure"] = 0.0
     frame.loc[ordinary, "signed_pressure"] = (
         frame.loc[ordinary, "side"] * frame.loc[ordinary, "size"]
