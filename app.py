@@ -618,7 +618,7 @@ with st.expander("Pre-register a research variant before running it", expanded=F
         )
         trial_config_text = st.text_area(
             "Exact configuration JSON",
-            value='{"horizon": 1, "model": "ridge", "universe": "define-me"}',
+            value="{}",
             height=120,
             help="Include every searched choice: data, universe, horizon, features, model, parameters, seeds and filters.",
         )
