@@ -164,3 +164,6 @@ The first execution-aligned BTC/USDT pilot found no passing candidate. See [ALPH
 The ALPHA-002 replication across BTC/USDT and ETH/USDT in August and September found no robust candidate; see [replication protocol](docs/ALPHA_002_REPLICATION_PROTOCOL.md) and [replication results](docs/ALPHA_002_REPLICATION_RESULTS.md).
 
 ALPHA-003 tests five- and ten-bar horizons with matching overlapping holding cohorts. Ten-bar cohorts reduce turnover but do not produce positive net returns. See the [horizon protocol](docs/ALPHA_003_HORIZON_PROTOCOL.md) and [horizon results](docs/ALPHA_003_HORIZON_RESULTS.md).
+
+
+ALPHA-004 isolates H22 buy/sell, volatility and tail interactions with fold-level coefficient diagnostics. The results do not establish a robust mechanism; see the [H22 ablation protocol](docs/ALPHA_004_H22_MECHANISM_PROTOCOL.md) and [results](docs/ALPHA_004_H22_MECHANISM_RESULTS.md).
