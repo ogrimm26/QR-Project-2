@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from alphaforge.selection_bias import (
+    deflated_sharpe_ratio,
+    expected_max_sharpe,
+    probabilistic_sharpe_ratio,
+)
+
+
+def test_probabilistic_sharpe_is_bounded_and_reports_sample_moments():
+    rng = np.random.default_rng(12)
+    returns = rng.normal(0.001, 0.01, 500)
+    result = probabilistic_sharpe_ratio(returns)
+
+    assert 0.0 <= result["probability_sharpe_exceeds_benchmark"] <= 1.0
+    assert result["observations"] == 500
+    assert result["kurtosis"] > 0
+    assert result["sharpe_annualised"] == pytest.approx(
+        result["sharpe_per_period"] * np.sqrt(252)
+    )
+
+
+def test_probability_decreases_when_benchmark_increases():
+    rng = np.random.default_rng(21)
+    returns = rng.normal(0.0008, 0.01, 400)
+    low = probabilistic_sharpe_ratio(returns, benchmark_sharpe=0.0)
+    high = probabilistic_sharpe_ratio(returns, benchmark_sharpe=0.01)
+    assert low["probability_sharpe_exceeds_benchmark"] > high[
+        "probability_sharpe_exceeds_benchmark"
+    ]
+
+
+def test_expected_maximum_is_above_mean_for_dispersed_trials():
+    sharpes = np.array([-0.02, 0.00, 0.01, 0.03, 0.04])
+    result = expected_max_sharpe(sharpes)
+    assert result["n_trials"] == len(sharpes)
+    assert result["expected_max_sharpe"] > result["mean_trial_sharpe"]
+
+
+def test_expected_maximum_increases_with_trial_count():
+    sharpes = np.array([-0.03, -0.01, 0.00, 0.01, 0.02, 0.03])
+    small = expected_max_sharpe(sharpes[:3])
+    large = expected_max_sharpe(sharpes)
+    assert large["expected_max_sharpe"] > small["expected_max_sharpe"]
+
+
+def test_deflated_sharpe_is_no_greater_than_unadjusted_probability():
+    rng = np.random.default_rng(31)
+    returns = rng.normal(0.001, 0.01, 600)
+    trials = np.array([-0.01, 0.00, 0.01, 0.02, 0.03, 0.04])
+    unadjusted = probabilistic_sharpe_ratio(returns)
+    deflated = deflated_sharpe_ratio(returns, trials)
+    assert deflated["deflated_sharpe_ratio"] <= (
+        unadjusted["probability_sharpe_exceeds_benchmark"] + 1e-12
+    )
+    assert deflated["n_trials"] == len(trials)
+
+
+@pytest.mark.parametrize("returns", [[], [0.01, 0.01, 0.01, 0.01]])
+def test_invalid_return_samples_are_rejected(returns):
+    with pytest.raises(ValueError):
+        probabilistic_sharpe_ratio(returns)
+
+
+def test_expected_maximum_requires_multiple_trials():
+    with pytest.raises(ValueError, match="two"):
+        expected_max_sharpe([0.1])
