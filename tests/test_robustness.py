@@ -73,3 +73,53 @@ def test_regime_report_is_invariant_to_input_row_order():
     for a, b in zip(first, second):
         assert a["regime"] == b["regime"]
         assert a["spearman_ic"] == pytest.approx(b["spearman_ic"])
+
+
+
+def test_quantile_report_recovers_monotone_signal_and_top_bottom_spread():
+    n = 200
+    target = np.linspace(-1.0, 1.0, n)
+    frame = pd.DataFrame({
+        "timestamp": pd.date_range("2025-01-01", periods=n, freq="min"),
+        "family": "monotone",
+        "prediction": target,
+        "target": target,
+    })
+    result = regime_stability_report(
+        frame, net_return_column=None
+    )
+    assert next(row for row in result if row["regime"] == "__all__")["spearman_ic"] == pytest.approx(1.0)
+    from alphaforge.robustness import quantile_spread_report
+    quantiles = quantile_spread_report(frame, min_observations=50)
+    spread = next(row for row in quantiles if row["bucket"] == "top_minus_bottom")
+    assert spread["top_minus_bottom_target"] > 1.0
+    assert len([row for row in quantiles if row["bucket"].startswith("Q")]) == 5
+
+
+def test_quantile_report_handles_ties_and_degenerate_scores():
+    from alphaforge.robustness import quantile_spread_report
+    n = 60
+    frame = pd.DataFrame({
+        "timestamp": pd.date_range("2025-01-01", periods=n, freq="min"),
+        "family": "constant",
+        "prediction": 1.0,
+        "target": np.arange(n, dtype=float),
+    })
+    result = quantile_spread_report(frame, min_observations=50)
+    assert len(result) == 1
+    assert result[0]["status"] == "degenerate_prediction"
+    assert np.isnan(result[0]["top_minus_bottom_target"])
+
+
+def test_quantile_report_marks_small_samples_and_validates_inputs():
+    from alphaforge.robustness import quantile_spread_report
+    n = 20
+    frame = pd.DataFrame({
+        "timestamp": pd.date_range("2025-01-01", periods=n, freq="min"),
+        "prediction": np.arange(n),
+        "target": np.arange(n),
+    })
+    result = quantile_spread_report(frame, group_columns=(), min_observations=20)
+    assert result[0]["status"] == "insufficient_sample"
+    with pytest.raises(ValueError):
+        quantile_spread_report(frame, group_columns=(), n_quantiles=1)
