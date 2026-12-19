@@ -99,7 +99,9 @@ def run_symbolic_discovery(
                     signal.iloc[train_idx].iloc[inner_valid_idx].rename("signal"),
                     inner_valid["target"].rename("target"),
                 ], axis=1).dropna()
-                if len(valid_pair) < max(20, min_train // 3):
+                if (len(valid_pair) < max(20, min_train // 3)
+                        or valid_pair["signal"].nunique() < 3
+                        or valid_pair["target"].nunique() < 3):
                     continue
                 ic_value = spearmanr(
                     valid_pair["signal"], valid_pair["target"]
