@@ -7,9 +7,10 @@ leakage, omitted trials, invalid returns or misspecified execution costs.
 from __future__ import annotations
 
 import math
+from itertools import combinations
 
 import numpy as np
-from scipy.stats import kurtosis, norm, skew
+from scipy.stats import kurtosis, norm, rankdata, skew
 
 
 _EULER_MASCHERONI = 0.5772156649015329
@@ -143,4 +144,99 @@ def deflated_sharpe_ratio(
         "deflated_sharpe_ratio": inference[
             "probability_sharpe_exceeds_benchmark"
         ],
+    }
+
+
+
+def probability_of_backtest_overfitting(
+    returns_matrix,
+    *,
+    n_blocks: int = 8,
+    metric: str = "sharpe",
+    higher_is_better: bool = True,
+    max_combinations: int = 10_000,
+) -> dict:
+    """Estimate PBO with combinatorially symmetric cross-validation.
+
+    Input is a finite matrix shaped (time observations, strategy variants).
+    Chronological observations are divided into contiguous blocks. For each
+    half-block IS/OOS partition, the best IS strategy is selected and its
+    relative rank among all strategies is measured on the complementary OOS
+    blocks. PBO is the fraction of splits where that OOS rank is below median.
+
+    This is a selection-bias diagnostic, not a chronological deployment test.
+    """
+    values = np.asarray(returns_matrix, dtype=float)
+    if values.ndim != 2:
+        raise ValueError("returns_matrix must be two-dimensional")
+    n_observations, n_trials = values.shape
+    if n_trials < 2:
+        raise ValueError("at least two strategy variants are required")
+    if n_blocks < 4 or n_blocks % 2:
+        raise ValueError("n_blocks must be an even integer of at least four")
+    if n_observations < n_blocks:
+        raise ValueError("observations must be at least n_blocks")
+    if not np.isfinite(values).all():
+        raise ValueError("returns_matrix must contain only finite values")
+    if metric not in {"sharpe", "mean"}:
+        raise ValueError("metric must be 'sharpe' or 'mean'")
+    if max_combinations < 1:
+        raise ValueError("max_combinations must be positive")
+
+    partitions = list(combinations(range(n_blocks), n_blocks // 2))
+    if len(partitions) > max_combinations:
+        raise ValueError(
+            f"{len(partitions)} CSCV partitions exceed max_combinations="
+            f"{max_combinations}; reduce n_blocks"
+        )
+    blocks = np.array_split(np.arange(n_observations), n_blocks)
+
+    def score(sample: np.ndarray) -> np.ndarray:
+        means = np.mean(sample, axis=0)
+        if metric == "mean":
+            return means
+        standard_deviations = np.std(sample, axis=0, ddof=1)
+        return np.divide(
+            means, standard_deviations,
+            out=np.full(n_trials, np.nan),
+            where=standard_deviations > 0,
+        )
+
+    split_results = []
+    for in_sample_blocks in partitions:
+        out_sample_blocks = tuple(
+            block for block in range(n_blocks) if block not in in_sample_blocks
+        )
+        in_sample_index = np.concatenate([blocks[index] for index in in_sample_blocks])
+        out_sample_index = np.concatenate([blocks[index] for index in out_sample_blocks])
+        in_sample_scores = score(values[in_sample_index])
+        out_sample_scores = score(values[out_sample_index])
+        if not np.isfinite(in_sample_scores).all() or not np.isfinite(out_sample_scores).all():
+            raise ValueError("each strategy must have non-zero volatility in every split")
+        selection_scores = in_sample_scores if higher_is_better else -in_sample_scores
+        selected_strategy = int(np.argmax(selection_scores))
+        oriented_oos = out_sample_scores if higher_is_better else -out_sample_scores
+        ranks = rankdata(oriented_oos, method="average")
+        relative_rank = float(ranks[selected_strategy] / (n_trials + 1))
+        logit = float(math.log(relative_rank / (1.0 - relative_rank)))
+        split_results.append({
+            "selected_strategy": selected_strategy,
+            "oos_relative_rank": relative_rank,
+            "oos_rank_logit": logit,
+            "in_sample_score": float(in_sample_scores[selected_strategy]),
+            "out_sample_score": float(out_sample_scores[selected_strategy]),
+        })
+
+    logits = np.asarray([item["oos_rank_logit"] for item in split_results])
+    return {
+        "pbo": float(np.mean(logits < 0.0)),
+        "n_trials": int(n_trials),
+        "n_observations": int(n_observations),
+        "n_blocks": int(n_blocks),
+        "n_partitions": len(split_results),
+        "metric": metric,
+        "higher_is_better": higher_is_better,
+        "median_oos_rank_logit": float(np.median(logits)),
+        "mean_oos_rank_logit": float(np.mean(logits)),
+        "split_results": split_results,
     }
