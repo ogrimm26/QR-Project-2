@@ -365,3 +365,4 @@ def test_degenerate_ic_bootstrap_reports_finite_pair_count():
 
     assert np.isnan(result["estimate"])
     assert result["observations"] == 27
+    assert result["time_axis_observations"] == 30
