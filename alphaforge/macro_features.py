@@ -13,7 +13,7 @@ def build_macro_asof_panel(
     decision_dates: pd.Series | list,
     *,
     transforms: tuple[str, ...] = ("level", "change", "yoy_pct_change"),
-    yoy_periods: int = 12,
+    yoy_periods: int | dict[str, int] = 12,
     spread_pairs: tuple[tuple[str, str], ...] = (
         ("DGS10", "DGS2"), ("DGS10", "DGS3MO"), ("BAA10Y", "AAA10Y")
     ),
@@ -27,7 +27,10 @@ def build_macro_asof_panel(
     missing = _REQUIRED.difference(vintages.columns)
     if missing:
         raise ValueError(f"vintages missing columns: {sorted(missing)}")
-    if yoy_periods < 1:
+    if isinstance(yoy_periods, dict):
+        if any(period < 1 for period in yoy_periods.values()):
+            raise ValueError("all yoy_periods values must be positive")
+    elif yoy_periods < 1:
         raise ValueError("yoy_periods must be positive")
     allowed = {"level", "change", "pct_change", "yoy_pct_change"}
     if not transforms or set(transforms).difference(allowed):
@@ -106,7 +109,8 @@ def build_macro_asof_panel(
                     if np.isfinite(previous) and previous != 0 else np.nan
                 )
             if "yoy_pct_change" in transforms:
-                position = len(valid_positions) - 1 - yoy_periods
+                period = yoy_periods.get(series_id, 12) if isinstance(yoy_periods, dict) else yoy_periods
+                position = len(valid_positions) - 1 - period
                 previous = values[valid_positions[position]] if position >= 0 else np.nan
                 row[f"{series_id}__yoy_pct_change"] = (
                     float(latest / previous - 1.0)
@@ -127,6 +131,7 @@ def build_macro_market_panel(
     price_column: str = "close",
     date_column: str = "date",
     transforms: tuple[str, ...] = ("level", "change", "yoy_pct_change"),
+    yoy_periods: int | dict[str, int] = 12,
 ) -> pd.DataFrame:
     """Join point-in-time macro features to market bars and attach forward log returns."""
     if horizon < 1:
@@ -151,6 +156,7 @@ def build_macro_market_panel(
         market[price_column].shift(-horizon) / market[price_column]
     )
     macro = build_macro_asof_panel(
-        vintages, market["decision_date"], transforms=transforms
+        vintages, market["decision_date"], transforms=transforms,
+        yoy_periods=yoy_periods,
     )
     return market.merge(macro, on="decision_date", how="left", validate="one_to_one")
