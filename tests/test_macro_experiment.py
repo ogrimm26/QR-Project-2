@@ -31,6 +31,10 @@ def test_macro_experiment_returns_matched_walk_forward_predictions():
     counts = predictions.groupby("family")["timestamp"].nunique()
     assert counts.nunique() == 1
     assert report["paired_comparisons"][0]["challenger"] == "macro_augmented"
+    assert set(predictions["regime"]) == {"high_volatility", "low_volatility"}
+    assert report["regime_results"]
+    assert all(item["regime"] in {"high_volatility", "low_volatility"}
+               for item in report["regime_results"])
 
 
 def test_macro_experiment_rejects_missing_macro_features():
