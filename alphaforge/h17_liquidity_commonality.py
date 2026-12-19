@@ -84,7 +84,8 @@ def run_liquidity_commonality_experiment(asset_bars, target_asset, *, horizon=5,
     if predictions.empty:
         return predictions, {"status": "insufficient_data", "observations": n}
     results = summarize_oos_predictions(predictions, horizon=horizon,
-        n_bootstrap=300, n_permutations=499, random_state=19)
+        n_bootstrap=300, n_permutations=499, random_state=19,
+        directional_metric=False)
     paired = paired_oos_comparisons(predictions, baseline="baseline", horizon=horizon,
         n_bootstrap=300, random_state=19)
     return predictions, {"status": "completed", "target_asset": target_asset,
