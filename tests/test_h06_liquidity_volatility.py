@@ -22,6 +22,8 @@ def test_h06_walk_forward_comparison():
     assert report["status"] == "completed"
     assert set(predictions.family) == {"baseline", "liquidity_volatility"}
     assert predictions.prediction.notna().all()
+    assert report["paired_comparisons_vs_baseline"]
+    assert all(np.isnan(row["directional_accuracy"]) for row in report["results"])
 
 
 def test_h06_one_day_horizon_has_a_non_degenerate_target():
