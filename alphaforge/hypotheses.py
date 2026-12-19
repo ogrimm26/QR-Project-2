@@ -1,0 +1,35 @@
+"""Falsifiable research registry; data requirements are explicit."""
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Hypothesis:
+    id: str
+    title: str
+    statement: str
+    mechanism: str
+    features: tuple[str, ...]
+    horizon: str
+    data_tier: str
+    status: str = "proposed"
+
+HYPOTHESES = (
+    Hypothesis("H01", "Liquidity recovery asymmetry", "Downside liquidity shocks recover differently from upside shocks, and the asymmetry predicts returns.", "Liquidity providers react asymmetrically to adverse selection.", ("recovery_asymmetry", "shock_size"), "5-60 min", "order_book"),
+    Hypothesis("H02", "Trade-sign entropy innovation", "Unexpected changes in trade-sign entropy add information beyond signed volume.", "Order flow becomes more one-sided before information is fully reflected in price.", ("sign_entropy", "entropy_innovation"), "1-30 min", "trades"),
+    Hypothesis("H03", "State-conditioned event clustering", "Event intensity predicts continuation only when liquidity is resilient.", "Clustered informed activity has different impact depending on replenishment capacity.", ("event_intensity", "liquidity_state"), "1-30 min", "trades"),
+    Hypothesis("H04", "Impact convexity", "Convex price impact predicts whether shocks continue or mean-revert.", "Nonlinear adverse selection and inventory costs.", ("impact_convexity", "signed_flow"), "5-60 min", "trades"),
+    Hypothesis("H05", "Fragmentation-conditioned lead-lag", "Cross-venue lead-lag strengthens during fragmented liquidity.", "Price discovery migrates across venues as liquidity fragments.", ("venue_lead_lag", "fragmentation"), "1-30 min", "multi_venue"),
+    Hypothesis("H06", "Liquidity volatility", "Volatility in liquidity proxies predicts future volatility and returns.", "Unstable liquidity changes the market's shock-absorption capacity.", ("liquidity_volatility",), "1 day", "daily_ohlcv"),
+    Hypothesis("H07", "Response-kernel term structure", "The shape of the lagged response to flow innovations contains predictive information.", "Transient impact and delayed information incorporation.", ("response_kernel",), "1-60 min", "trades"),
+    Hypothesis("H08", "Entropy-conditional imbalance", "Order-flow imbalance is more predictive when conditioned on flow entropy.", "The same imbalance has different meaning in noisy and informed flow regimes.", ("ofi", "sign_entropy", "ofi_entropy_interaction"), "1-30 min", "order_book"),
+    Hypothesis("H09", "Shock recovery half-life", "Normalised recovery half-life after extreme shocks predicts reversal.", "Temporary price pressure decays at a state-dependent rate.", ("recovery_half_life", "shock_zscore"), "5-60 min", "order_book"),
+    Hypothesis("H10", "State-transition discontinuity", "Alpha changes around market-state transitions.", "Participants adapt with delay to changing market conditions.", ("state_transition", "state_surprise"), "1-60 min", "trades"),
+    Hypothesis("H11", "Complexity-regularised symbolic alpha", "Quality-diversity search under a complexity budget yields more stable expressions.", "Constrained search reduces redundant, brittle formulas.", ("symbolic_expression", "complexity"), "multi-horizon", "daily_ohlcv"),
+    Hypothesis("H12", "Microstructure-aware transfer", "Cross-asset transfer works best between assets with similar microstructure fingerprints.", "Similar trading mechanics imply more transferable conditional dynamics.", ("microstructure_distance", "transfer_score"), "multi-horizon", "multi_asset"),
+    Hypothesis("H13", "Liquidity replenishment alpha", "Replenishment after aggressive flow predicts execution-adjusted returns.", "Passive liquidity response reveals resilience and adverse-selection risk.", ("replenishment_rate", "aggressive_flow"), "1-30 min", "order_book"),
+    Hypothesis("H14", "Forecast disagreement timing", "Ensemble disagreement identifies when directional forecasts are unreliable or unusually informative.", "Model uncertainty varies with latent market state.", ("ensemble_disagreement", "forecast_mean"), "multi-horizon", "daily_ohlcv"),
+    Hypothesis("H15", "Mechanism-diverse ensemble", "Combining weak signals from distinct mechanisms improves net robustness.", "Diversified sources of predictability are less exposed to common failure modes.", ("mechanism_diversity", "conditional_ensemble"), "multi-horizon", "daily_ohlcv"),
+)
+
+def hypotheses_by_tier():
+    return {tier: tuple(h for h in HYPOTHESES if h.data_tier == tier)
+            for tier in sorted({h.data_tier for h in HYPOTHESES})}
