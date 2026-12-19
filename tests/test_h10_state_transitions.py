@@ -36,6 +36,8 @@ def test_state_features_are_bounded_and_transitions_detected():
     assert bars["state_transition"].isin([0.0, 1.0]).all()
     assert bars["state_transition"].sum() > 0
     assert bars["state_transition_distance"].dropna().between(0, 3).all()
+    first_valid = bars["state_age"].first_valid_index()
+    assert bars.loc[first_valid, "state_age"] == 1
 
 
 def test_state_features_are_prefix_causal():
