@@ -102,6 +102,8 @@ The ledger stores a canonical configuration hash, separate run ID, timestamp, re
 
 Moving-block bootstrap intervals preserve short-range dependence within sampled blocks. They do not solve non-stationarity, selection bias, overlapping labels, or multiple testing. Report and stress-test block length. A confidence interval that excludes zero is not, by itself, evidence of executable alpha.
 
+The research stack also includes standalone Probabilistic Sharpe Ratio (PSR), Deflated Sharpe Ratio (DSR) and Probability of Backtest Overfitting (PBO/CSCV) diagnostics in `alphaforge.selection_bias`. These are complementary selection-bias diagnostics, not substitutes for chronological walk-forward evaluation or an untouched final holdout. See the [open-source research benchmark and integration decisions](docs/OPEN_SOURCE_RESEARCH_BENCHMARK.md).
+
 
 ## Free public-data ingestion
 
