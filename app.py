@@ -6,6 +6,7 @@ import plotly.express as px
 from alphaforge.hypotheses import HYPOTHESES
 from alphaforge.experiments import run_entropy_experiment
 from alphaforge.h03_event_clustering import run_event_clustering_experiment
+from alphaforge.h04_impact_convexity import run_impact_convexity_experiment
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
 st.title("ALPHAFORGE")
@@ -91,6 +92,31 @@ if uploaded is not None:
             st.download_button("Download H03 predictions",
                 st.session_state["h03_predictions"].to_csv(index=False),
                 file_name="h03_oos_predictions.csv", mime="text/csv")
+        st.divider()
+        st.markdown("## Experiment 03 · Impact convexity (H04)")
+        st.write("Does a trailing nonlinear price-impact response add predictive information beyond linear order-flow imbalance?")
+        impact_window = st.select_slider("Impact estimation window (bars)", options=[10, 20, 30, 60], value=30)
+        if st.button("Run H04 experiment"):
+            with st.spinner("Estimating trailing impact curvature and fitting walk-forward models..."):
+                h04_predictions, h04_report = run_impact_convexity_experiment(
+                    raw, bar_seconds=bar_seconds, horizon=horizon,
+                    n_splits=folds, min_train_bars=50,
+                    impact_window=impact_window)
+            if h04_report["status"] != "completed":
+                st.warning(f"Insufficient sample: {h04_report}")
+            else:
+                st.session_state["h04_results"] = pd.DataFrame(h04_report["results"])
+                st.session_state["h04_predictions"] = h04_predictions
+        if "h04_results" in st.session_state:
+            st.markdown("### H04 out-of-sample comparison")
+            st.dataframe(st.session_state["h04_results"], use_container_width=True, hide_index=True)
+            st.plotly_chart(px.bar(st.session_state["h04_results"], x="family", y="spearman_ic",
+                                   title="H04 pooled walk-forward Spearman IC",
+                                   hover_data=["observations", "directional_accuracy", "bh_q_value"]),
+                            use_container_width=True)
+            st.download_button("Download H04 predictions",
+                st.session_state["h04_predictions"].to_csv(index=False),
+                file_name="h04_oos_predictions.csv", mime="text/csv")
     except Exception as exc:
         st.error(f"Could not process the uploaded file: {exc}")
 else:
