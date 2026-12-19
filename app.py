@@ -235,7 +235,7 @@ if uploaded is not None:
             st.session_state["h16_predictions"] = h16_predictions
             st.session_state["h16_report"] = h16_report
             st.session_state["h16_source_hash"] = h16_source_hash
-            st.session_state["h16_config"] = {"hypothesis_id": "H16", "dataset_name": uploaded.name, "dataset_sha256": h16_source_hash, "bar_seconds": max(60, bar_seconds), "horizon_bars": horizon, "walk_forward_folds": folds, "seasonal_lookback_days": seasonal_lookback, "min_history_days": min(5, seasonal_lookback - 1)}
+            st.session_state["h16_config"] = {"hypothesis_id": "H16", "dataset_name": uploaded.name, "dataset_sha256": h16_source_hash, "bar_seconds": max(60, bar_seconds), "horizon_bars": horizon, "walk_forward_folds": folds, "seasonal_lookback_days": seasonal_lookback, "min_history_days": min(5, seasonal_lookback - 1), "max_gap_seconds": 21600}
         if "h16_report" in st.session_state and st.session_state.get("h16_source_hash") == h16_source_hash:
             st.write(st.session_state["h16_report"])
             if not st.session_state["h16_predictions"].empty:
