@@ -121,18 +121,17 @@ def run_response_kernel_experiment(
             } for ts, pred, actual in zip(valid.index, predicted, valid["target"]))
     predictions = pd.DataFrame(rows)
     if predictions.empty:
-        paired_comparisons = paired_oos_comparisons(
+        return predictions, {"status": "insufficient_data", "bars": n}
+    summaries = summarize_oos_predictions(
+        predictions, horizon=horizon, n_bootstrap=300,
+        n_permutations=499, random_state=19,
+    )
+    paired = paired_oos_comparisons(
         predictions, baseline="baseline", horizon=horizon,
         n_bootstrap=300, random_state=19,
     )
-    return predictions, {"status": "insufficient_data", "bars": n}
-    summaries = summarize_oos_predictions(
-        predictions if "predictions" in locals() else output,
-        horizon=horizon, n_bootstrap=300, n_permutations=499, random_state=19,
-    )
     return predictions, {
         "status": "completed", "bars": n,
-        "results": sorted(summary, key=lambda item: item["spearman_ic"]
-                          if np.isfinite(item["spearman_ic"]) else -np.inf,
-                          reverse=True),
+        "results": summaries,
+        "paired_comparisons_vs_baseline": paired,
     }
