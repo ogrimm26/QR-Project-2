@@ -53,7 +53,9 @@ def test_macro_experiment_returns_matched_walk_forward_predictions():
 
 def test_macro_experiment_rejects_missing_macro_features():
     panel = _synthetic_panel().drop(columns=[
-        "DGS10__level", "DGS10__change", "DGS10_DGS2_spread"
+        "DGS10__level", "DGS10__change", "DGS10_DGS2_spread",
+        "FEDFUNDS__change", "CPIAUCSL__yoy_pct_change",
+        "BAA10Y_AAA10Y_spread",
     ])
     with pytest.raises(ValueError, match="no usable"):
         run_macro_financial_experiment(panel, min_train=60)
