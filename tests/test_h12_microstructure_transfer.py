@@ -22,3 +22,14 @@ def test_h12_transfer_compares_target_and_pooled_sources():
         horizon=3, n_splits=3, min_train=80)
     assert report["status"] == "completed"
     assert set(predictions.family) == {"target_only", "pooled_transfer"}
+
+
+
+def test_h12_source_training_labels_end_before_target_test_start():
+    _, report = run_microstructure_transfer_experiment(
+        {"A": _bars(10), "B": _bars(20)}, "A",
+        horizon=5, n_splits=3, min_train=80,
+    )
+    assert report["status"] == "completed"
+    for cutoff in report["source_training_cutoffs"]:
+        assert cutoff["max_source_label_end"] < cutoff["test_start"]
