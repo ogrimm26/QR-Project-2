@@ -795,7 +795,12 @@ else:
                 "macro_transforms": ["level", "change", "yoy_pct_change"],
                 "yoy_periods": yoy_lags,
                 "same_day_release_policy": "exclude; source has date-only vintages",
-                "volatility_regime_rule": "fold-training median of lagged realised volatility",
+                "regime_rules": {
+                    "volatility": "fold-training median of lagged realised volatility",
+                    "policy": "fold-training 75th percentile of absolute FEDFUNDS change",
+                    "inflation": "fold-training median of CPI year-over-year inflation change",
+                    "credit": "fold-training median of BAA10Y-AAA10Y spread",
+                },
                 "fred_sha256": st.session_state["public_fred_metadata"]["sha256"],
                 "market_sha256": st.session_state["public_yahoo_metadata"]["sha256"],
                 "decision_time": "daily close; macro realtime_start strictly before decision date",
@@ -848,19 +853,25 @@ else:
                 })
             regime_results = pd.DataFrame(report.get("regime_results", []))
             if not regime_results.empty:
-                st.markdown("### Volatility-regime robustness")
-                st.caption("High/low volatility thresholds are recalculated from each fold's training data only; regime labels are assigned to the held-out observations.")
+                st.markdown("### Prespecified macro-state robustness")
+                st.caption("Every state threshold is estimated within the corresponding training fold only. These are conditional diagnostics, not threshold searches.")
                 st.dataframe(regime_results, use_container_width=True, hide_index=True)
             regime_comparisons = pd.DataFrame(report.get("regime_comparisons", []))
             if not regime_comparisons.empty:
+                regime_comparisons["state"] = (
+                    regime_comparisons["regime_axis"] + " · " + regime_comparisons["regime"]
+                )
                 st.plotly_chart(px.bar(
-                    regime_comparisons, x="delta_spearman_ic", y="regime",
-                    orientation="h",
+                    regime_comparisons, x="delta_spearman_ic", y="state",
+                    orientation="h", facet_col="regime_axis",
                     error_x=(regime_comparisons["delta_ic_ci_upper"] - regime_comparisons["delta_spearman_ic"]).clip(lower=0),
                     error_x_minus=(regime_comparisons["delta_spearman_ic"] - regime_comparisons["delta_ic_ci_lower"]).clip(lower=0),
-                    title="Macro incremental IC by volatility regime",
-                    labels={"regime": "Held-out volatility regime", "delta_spearman_ic": "Δ Spearman IC"},
+                    title="Macro incremental IC by held-out economic state",
+                    labels={"state": "Held-out state", "delta_spearman_ic": "Δ Spearman IC"},
                 ), use_container_width=True)
+                st.dataframe(regime_comparisons, use_container_width=True, hide_index=True)
+            with st.expander("Fold-specific regime thresholds"):
+                st.json(report.get("regime_thresholds", {}))
             st.download_button(
                 "Download point-in-time macro-market panel",
                 st.session_state["macro_panel"].to_csv(index=False),
@@ -878,6 +889,7 @@ else:
                      "paired_comparisons": report["paired_comparisons"],
                      "regime_results": report["regime_results"],
                      "regime_comparisons": report["regime_comparisons"],
+                     "regime_thresholds": report["regime_thresholds"],
                      "folds": report["folds"], "observations": report["observations"]},
                     notes="Exploratory macro-financial test. Not an untouched holdout; review publication timing and regime stability.",
                 )
