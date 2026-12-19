@@ -7,11 +7,9 @@ from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
-from alphaforge.falsification import circular_shift_test, benjamini_hochberg
 
 from alphaforge.evaluation import purged_walk_forward_splits
 from alphaforge.evaluation import summarize_oos_predictions, paired_oos_comparisons
-from alphaforge.statistics import block_bootstrap_ic_ci
 
 def aggregate_trade_bars(trades: pd.DataFrame, bar_seconds: int = 60) -> pd.DataFrame:
     """Aggregate timestamped trades into causal fixed-width bars."""
