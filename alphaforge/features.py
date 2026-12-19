@@ -26,7 +26,15 @@ def trade_features(trades: pd.DataFrame, window: int = 50) -> pd.DataFrame:
         raise ValueError(f"Missing required columns: {sorted(missing)}")
     if window < 3:
         raise ValueError("window must be >= 3")
-    df = trades.sort_values("timestamp").copy()
+    df = trades.copy()
+    df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True, errors="coerce")
+    for column in ("price", "size", "side"):
+        df[column] = pd.to_numeric(df[column], errors="coerce")
+    if df.empty or df["timestamp"].isna().any():
+        raise ValueError("trades must be non-empty with valid timestamps")
+    if not np.isfinite(df[["price", "size", "side"]].to_numpy(dtype=float)).all():
+        raise ValueError("trade fields must be finite")
+    df = df.sort_values("timestamp", kind="mergesort")
     if (df["price"] <= 0).any() or (df["size"] < 0).any():
         raise ValueError("price must be positive and size non-negative")
     if not df["side"].isin([-1, 1]).all():
@@ -56,7 +64,17 @@ def daily_features(bars: pd.DataFrame) -> pd.DataFrame:
     missing = required.difference(bars.columns)
     if missing:
         raise ValueError(f"Missing required columns: {sorted(missing)}")
-    df = bars.sort_values("date").copy()
+    df = bars.copy()
+    df["date"] = pd.to_datetime(df["date"], utc=True, errors="coerce")
+    if df.empty or df["date"].isna().any():
+        raise ValueError("bars must be non-empty with valid dates")
+    if df["date"].duplicated().any():
+        raise ValueError("daily bars must have unique dates")
+    for column in ("open", "high", "low", "close", "volume"):
+        df[column] = pd.to_numeric(df[column], errors="coerce")
+    if not np.isfinite(df[["open", "high", "low", "close", "volume"]].to_numpy(dtype=float)).all():
+        raise ValueError("OHLCV values must be finite")
+    df = df.sort_values("date", kind="mergesort")
     if (df[["open", "high", "low", "close"]] <= 0).any().any():
         raise ValueError("OHLC prices must be positive")
     if (df["volume"] < 0).any():
