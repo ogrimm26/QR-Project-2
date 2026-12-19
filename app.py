@@ -25,6 +25,13 @@ from alphaforge.h13_liquidity_replenishment import build_replenishment_features
 from alphaforge.h10_state_transitions import run_state_transition_experiment
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def read_uploaded_frame(payload: bytes, filename: str) -> pd.DataFrame:
+    """Cache upload parsing by content so widget reruns stay responsive."""
+    if filename.lower().endswith(".parquet"):
+        return pd.read_parquet(BytesIO(payload))
+    return pd.read_csv(BytesIO(payload))
 st.markdown("""<style>.block-container{max-width:1500px;padding-top:1.5rem;padding-bottom:4rem}[data-testid="stMetric"]{background:rgba(114,224,193,.055);border:1px solid rgba(114,224,193,.16);padding:1rem;border-radius:12px}[data-testid="stPlotlyChart"]{border:1px solid rgba(128,128,128,.14);border-radius:12px;padding:.3rem}section[data-testid="stSidebar"]{border-right:1px solid rgba(128,128,128,.16)}.af-hero{padding:1.3rem 1.5rem;border:1px solid rgba(114,224,193,.2);border-radius:16px;background:linear-gradient(115deg,rgba(114,224,193,.10),rgba(114,224,193,.015));margin-bottom:1.2rem}.af-eyebrow{color:#72e0c1;font-size:.76rem;letter-spacing:.16em;text-transform:uppercase;font-weight:700}</style><div class="af-hero"><div class="af-eyebrow">Quantitative research workstation</div><h1 style="margin:.35rem 0">ALPHAFORGE</h1><div>From falsifiable mechanism to reproducible out-of-sample evidence.</div></div>""",unsafe_allow_html=True)
 with st.sidebar:
     st.markdown("## ALPHAFORGE")
@@ -59,8 +66,7 @@ st.caption("Upload timestamped trade prints with columns timestamp, price, size,
 uploaded = st.file_uploader("Trade data (.csv or .parquet)", type=["csv", "parquet"])
 if uploaded is not None:
     try:
-        raw = (pd.read_parquet(BytesIO(uploaded.getvalue())) if uploaded.name.endswith(".parquet")
-               else pd.read_csv(BytesIO(uploaded.getvalue())))
+        raw = read_uploaded_frame(uploaded.getvalue(), uploaded.name)
         left, middle, right = st.columns(3)
         bar_seconds = left.selectbox("Bar width (seconds)", [10, 30, 60, 120], index=2)
         horizon = middle.selectbox("Forecast horizon (bars)", [1, 2, 5], index=0)
@@ -247,7 +253,7 @@ st.caption("Upload daily OHLCV with date, open, high, low, close and volume. The
 daily_uploaded = st.file_uploader("Daily OHLCV (.csv)", type=["csv"], key="daily_ohlcv")
 if daily_uploaded is not None:
     try:
-        daily_bars = pd.read_csv(BytesIO(daily_uploaded.getvalue()))
+        daily_bars = read_uploaded_frame(daily_uploaded.getvalue(), daily_uploaded.name)
         daily_left, daily_mid, daily_right = st.columns(3)
         daily_horizon = daily_left.selectbox("Daily forecast horizon", [1, 3, 5, 10], index=2)
         daily_folds = daily_mid.selectbox("Daily walk-forward folds", [3, 4, 5], index=1)
@@ -287,8 +293,8 @@ st.caption("Upload two daily OHLCV files. The first is the target asset; the sec
 target_upload = st.file_uploader("Target asset OHLCV", type=["csv"], key="h12_target")
 source_upload = st.file_uploader("Source asset OHLCV", type=["csv"], key="h12_source")
 if target_upload is not None and source_upload is not None and st.button("Run H12 transfer experiment"):
-    target_bars = pd.read_csv(BytesIO(target_upload.getvalue()))
-    source_bars = pd.read_csv(BytesIO(source_upload.getvalue()))
+    target_bars = read_uploaded_frame(target_upload.getvalue(), target_upload.name)
+    source_bars = read_uploaded_frame(source_upload.getvalue(), source_upload.name)
     h12_predictions, h12_report = run_microstructure_transfer_experiment(
         {"target": target_bars, "source": source_bars}, "target",
         horizon=5, n_splits=3, min_train=80)
@@ -307,7 +313,7 @@ book_kind = st.selectbox("Feature builder", ["H05 · Multi-venue lead-lag",
                                              "H13 · Liquidity replenishment"])
 if book_upload is not None and st.button("Build data-gated features"):
     try:
-        snapshots = pd.read_csv(BytesIO(book_upload.getvalue()))
+        snapshots = read_uploaded_frame(book_upload.getvalue(), book_upload.name)
         if book_kind.startswith("H05"):
             gated_features = build_fragmentation_leadlag_features(snapshots)
         elif book_kind.startswith("H08"):
@@ -344,8 +350,8 @@ execution_prices_file = st.file_uploader(
 )
 if execution_predictions_file is not None and execution_prices_file is not None:
     try:
-        execution_predictions = pd.read_csv(BytesIO(execution_predictions_file.getvalue()))
-        execution_prices = pd.read_csv(BytesIO(execution_prices_file.getvalue()))
+        execution_predictions = read_uploaded_frame(execution_predictions_file.getvalue(), execution_predictions_file.name)
+        execution_prices = read_uploaded_frame(execution_prices_file.getvalue(), execution_prices_file.name)
         execution_input_hashes = {"predictions": hashlib.sha256(execution_predictions_file.getvalue()).hexdigest(), "prices": hashlib.sha256(execution_prices_file.getvalue()).hexdigest()}
         ec1, ec2, ec3 = st.columns(3)
         execution_delay = ec1.selectbox("Execution delay (bars)", [0, 1, 2], index=1)
