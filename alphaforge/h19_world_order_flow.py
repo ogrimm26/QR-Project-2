@@ -47,6 +47,8 @@ def build_world_order_flow_features(
         raise ValueError("net_order_flow must be finite")
     if not np.isfinite(crypto["return_1"].to_numpy(dtype=float)).all():
         raise ValueError("crypto return_1 must be finite")
+    if flows["currency"].nunique() < min_currencies:
+        raise ValueError("currency panel does not meet min_currencies")
     if flows.duplicated(["date", "currency"]).any():
         raise ValueError("currency flows must be unique by date and currency")
     if crypto.duplicated(["date", "asset"]).any():
