@@ -86,15 +86,18 @@ def run_recovery_asymmetry_experiment(
                         for ts, p, y in zip(valid.index, pred, valid["target"]))
     predictions = pd.DataFrame(rows)
     if predictions.empty:
-        paired_comparisons = paired_oos_comparisons(
+        return predictions, {"status": "insufficient_data", "bars": n}
+    summaries = summarize_oos_predictions(
+        predictions, horizon=horizon, n_bootstrap=300,
+        n_permutations=499, random_state=19,
+    )
+    paired = paired_oos_comparisons(
         predictions, baseline="baseline", horizon=horizon,
         n_bootstrap=300, random_state=19,
     )
-    return predictions, {"status": "insufficient_data", "bars": n}
-    summaries = summarize_oos_predictions(
-        predictions if "predictions" in locals() else output,
-        horizon=horizon, n_bootstrap=300, n_permutations=499, random_state=19,
-    )
-    return predictions, {"status": "completed", "bars": n, "results": summaries,
-                         "paired_comparisons_vs_baseline": paired_comparisons,
-                         "limitation": "Trade-price recovery proxy; not order-book liquidity recovery."}
+    return predictions, {
+        "status": "completed", "bars": n,
+        "results": summaries,
+        "paired_comparisons_vs_baseline": paired,
+        "limitation": "Trade-price recovery proxy; not order-book liquidity recovery.",
+    }
