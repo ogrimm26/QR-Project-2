@@ -58,11 +58,8 @@ def build_state_transition_features(
         for i in range(3)
     )
     bars["state_transition_distance"] = bit_changes.where(valid_state & previous_state.notna())
-    bars["state_age"] = (
-        bars["state_transition"].groupby(
-            bars["state_transition"].eq(1).cumsum()
-        ).cumcount() + 1
-    ).where(valid_state)
+    state_segment = bars["state_transition"].eq(1).cumsum().where(valid_state)
+    bars["state_age"] = state_segment.groupby(state_segment).cumcount() + 1
     transition_rate = bars["state_transition"].shift(1).rolling(
         transition_window, min_periods=min_periods
     ).mean()
