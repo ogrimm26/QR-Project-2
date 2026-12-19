@@ -6,7 +6,7 @@ import pandas as pd
 
 from alphaforge.experiments import _new_model, aggregate_trade_bars
 from alphaforge.evaluation import purged_walk_forward_splits
-from alphaforge.evaluation import summarize_oos_predictions
+from alphaforge.evaluation import summarize_oos_predictions, paired_oos_comparisons
 from alphaforge.falsification import benjamini_hochberg, circular_shift_test
 
 
@@ -88,12 +88,17 @@ def run_impact_convexity_experiment(
                         for ts, pred, actual in zip(test.index, predictions, test["target"]))
     output = pd.DataFrame(rows)
     if output.empty:
-        return output, {"status": "insufficient_data", "bars": n}
+        paired_comparisons = paired_oos_comparisons(
+        output, baseline="baseline", horizon=horizon,
+        n_bootstrap=300, random_state=19,
+    )
+    return output, {"status": "insufficient_data", "bars": n}
     summaries = summarize_oos_predictions(
         predictions if "predictions" in locals() else output,
         horizon=horizon, n_bootstrap=300, n_permutations=499, random_state=19,
     )
     return output, {"status": "completed", "bars": n,
+                    "paired_comparisons_vs_baseline": paired_comparisons,
                     "results": sorted(report, key=lambda x: x["spearman_ic"]
                                       if np.isfinite(x["spearman_ic"]) else -np.inf,
                                       reverse=True)}
