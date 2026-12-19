@@ -759,7 +759,10 @@ else:
             ).dt.normalize()
             panel = build_macro_market_panel(
                 macro_vintages, selected_market,
-                horizon=macro_horizon, transforms=("level", "change"),
+                horizon=macro_horizon, transforms=("level", "change", "yoy_pct_change"),
+                yoy_periods={"DGS10": 252, "DGS2": 252, "DGS3MO": 252,
+                             "BAA10Y": 252, "AAA10Y": 252,
+                             "CPIAUCSL": 12, "UNRATE": 12, "FEDFUNDS": 12},
             )
             with st.spinner("Running expanding-window macro versus market-only tests..."):
                 predictions, report = run_macro_financial_experiment(
@@ -775,7 +778,8 @@ else:
                 "horizon": macro_horizon,
                 "folds": macro_folds, "ridge_alpha": 10.0,
                 "macro_series": sorted(macro_vintages["series_id"].unique()),
-                "macro_transforms": ["level", "change"],
+                "macro_transforms": ["level", "change", "yoy_pct_change"],
+                "yoy_periods": {"daily_yield_series": 252, "monthly_macro_series": 12},
                 "same_day_release_policy": "exclude; source has date-only vintages",
                 "volatility_regime_rule": "fold-training median of lagged realised volatility",
                 "fred_sha256": st.session_state["public_fred_metadata"]["sha256"],
