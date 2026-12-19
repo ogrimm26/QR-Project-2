@@ -732,7 +732,7 @@ with data_tab_yahoo:
 st.divider()
 st.markdown("## Macro-financial research")
 st.write("Test whether point-in-time macro variables add information beyond lagged market returns and volatility.")
-st.caption("Requires a FRED download with complete revision history and a Yahoo market-price download. Same-day macro releases are excluded because the source provides dates, not intraday publication timestamps.")
+st.caption("Requires a FRED download with complete revision history and daily Yahoo market bars (interval 1d). Same-day macro releases are excluded because the source provides dates, not intraday publication timestamps.")
 if "public_fred_frame" not in st.session_state or not st.session_state.get(
     "public_fred_metadata", {}
 ).get("request", {}).get("all_vintages", False):
@@ -771,6 +771,8 @@ else:
             selected_market["date"] = pd.to_datetime(
                 selected_market.pop("timestamp"), utc=True
             ).dt.normalize()
+            if selected_market["date"].duplicated().any():
+                raise ValueError("H20 currently requires daily market bars. Fetch Yahoo history with interval 1d.")
             panel = build_macro_market_panel(
                 macro_vintages, selected_market,
                 horizon=macro_horizon, transforms=("level", "change", "yoy_pct_change"),
