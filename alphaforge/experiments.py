@@ -79,8 +79,8 @@ def run_entropy_experiment(trades: pd.DataFrame, bar_seconds: int = 60,
     Target is forward close-to-close log return. Prediction is formed at bar close;
     reported PnL execution is deliberately delayed one full bar in the evaluator.
     """
-    if horizon < 1:
-        raise ValueError("horizon must be positive")
+    if horizon < 1 or n_splits < 1 or min_train_bars < 1:
+        raise ValueError("horizon, n_splits and min_train_bars must be positive")
     bars = aggregate_trade_bars(trades, bar_seconds)
     bars["target"] = np.log(bars["close"].shift(-horizon) / bars["close"])
     feature_sets = {
@@ -94,6 +94,11 @@ def run_entropy_experiment(trades: pd.DataFrame, bar_seconds: int = 60,
     outputs = []
     n = len(bars)
     test_size = max(20, n // (n_splits + 2))
+    first_test = n - n_splits * test_size
+    if first_test <= min_train_bars + horizon:
+        return pd.DataFrame(), {"status": "insufficient_data", "bars": n,
+                                "minimum_training_bars": min_train_bars,
+                                "required_initial_history": min_train_bars + horizon + 1}
     folds = list(purged_walk_forward_splits(n, n_splits=n_splits,
                                             test_size=test_size, embargo=horizon))
     for fold_id, (train_idx, test_idx) in enumerate(folds, start=1):
