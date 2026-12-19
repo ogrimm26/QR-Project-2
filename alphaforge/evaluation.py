@@ -229,8 +229,8 @@ def summarize_multi_horizon_predictions(
         raise ValueError(f"predictions missing columns: {sorted(missing)}")
     if predictions.empty:
         raise ValueError("predictions must not be empty")
-    if not group_columns:
-        raise ValueError("group_columns must include the family column")
+    if not group_columns or group_columns[0] != "family":
+        raise ValueError("group_columns must start with 'family'")
     frame = predictions.copy()
     horizon_values = pd.to_numeric(frame[horizon_column], errors="coerce")
     if (horizon_values.isna().any() or not np.isfinite(horizon_values).all()
@@ -334,11 +334,21 @@ def summarize_research_suite_predictions(
                 horizon_column: int(horizon),
                 **record,
             })
-        if baseline in set(group[group_columns[0]].dropna()):
+        strata_columns = group_columns[1:]
+        strata_groups = (
+            group.groupby(list(strata_columns), dropna=False, sort=True)
+            if strata_columns else [((), group)]
+        )
+        for strata_key, strata_frame in strata_groups:
+            if not isinstance(strata_key, tuple):
+                strata_key = (strata_key,)
+            strata_metadata = dict(zip(strata_columns, strata_key))
+            if baseline not in set(strata_frame["family"].dropna()):
+                continue
             comparisons = paired_oos_comparisons(
-                group,
+                strata_frame,
                 baseline=baseline,
-                family_column=group_columns[0],
+                family_column="family",
                 horizon=int(horizon),
                 n_bootstrap=max(100, n_bootstrap),
                 random_state=random_state,
@@ -347,6 +357,7 @@ def summarize_research_suite_predictions(
                 experiment_column: experiment,
                 sampling_unit_column: sampling_unit,
                 horizon_column: int(horizon),
+                **strata_metadata,
                 **record,
             } for record in comparisons)
 
