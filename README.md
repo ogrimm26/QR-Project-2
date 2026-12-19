@@ -118,3 +118,8 @@ These are research-grade convenience sources, not a substitute for licensed poin
 ## Macro-financial research (H20)
 
 The point-in-time macro engine and H20 experiment compare a macro-augmented forecast with a market-only baseline on identical expanding-window OOS timestamps. Conditional diagnostics partition held-out predictions by training-fold volatility, policy-rate-change, inflation-momentum and credit-spread states, with fold-specific thresholds recorded for audit. The macro panel resolves ALFRED revisions before calculating features; same-day releases are withheld when intraday publication times are unavailable. See [macro feature construction](docs/MACRO_FEATURES.md) and the [H20 experiment protocol](docs/MACRO_EXPERIMENT.md). Research motivation includes the mixed and regime-dependent evidence on yield-curve predictors and the importance of strict out-of-sample evaluation ([Haubrich, 2021](https://doi.org/10.1146/annurev-financial-100620-065648); [Pike & Vazquez-Grande, 2019](https://doi.org/10.17016/2380-7172.2454)).
+
+
+## Open-source methodology adaptation
+
+A comparative review of public quant research repositories and an ALPHAFORGE-specific adoption plan is available in [OPEN_SOURCE_METHODOLOGY_ADAPTATION.md](docs/OPEN_SOURCE_METHODOLOGY_ADAPTATION.md). It prioritises selection-aware evidence, registered experiment families, rebuildable run artifacts, panel-safe inference and staged execution realism.
