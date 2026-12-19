@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 from alphaforge.experiments import aggregate_trade_bars
 from alphaforge.evaluation import purged_walk_forward_splits
+from alphaforge.evaluation import summarize_oos_predictions
 from alphaforge.falsification import circular_shift_test, benjamini_hochberg
 from alphaforge.experiments import _new_model
 
@@ -86,14 +87,9 @@ def run_recovery_asymmetry_experiment(
     predictions = pd.DataFrame(rows)
     if predictions.empty:
         return predictions, {"status": "insufficient_data", "bars": n}
-    summaries = []
-    for family, group in predictions.groupby("family"):
-        null = circular_shift_test(group["prediction"], group["target"],
-                                   n_permutations=499, min_shift=max(5, 2*horizon))
-        summaries.append({"family": family, "observations": len(group),
-                          "spearman_ic": null["ic"], "shift_test_p": null["p_value"]})
-    q = benjamini_hochberg([x["shift_test_p"] for x in summaries])
-    for item, value in zip(summaries, q):
-        item["bh_q_value"] = float(value) if np.isfinite(value) else np.nan
+    summaries = summarize_oos_predictions(
+        predictions if "predictions" in locals() else output,
+        horizon=horizon, n_bootstrap=300, n_permutations=499, random_state=19,
+    )
     return predictions, {"status": "completed", "bars": n, "results": summaries,
                          "limitation": "Trade-price recovery proxy; not order-book liquidity recovery."}
