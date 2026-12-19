@@ -28,7 +28,7 @@ def build_fragmentation_leadlag_features(
         raise ValueError("H05 requires at least two venues")
     returns = np.log(pivot).diff()
     result = pd.DataFrame(index=pivot.index)
-    result["fragmentation"] = returns.rolling(window, min_periods=10).std().mean(axis=1)
+    result["fragmentation"] = returns.std(axis=1)
     leader_signals = []
     for venue in returns.columns:
         others = returns.drop(columns=venue).mean(axis=1)
