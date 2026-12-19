@@ -1,5 +1,7 @@
 """Point-in-time macro feature construction for leakage-aware backtests."""
 from __future__ import annotations
+
+from bisect import insort
 import numpy as np
 import pandas as pd
 
@@ -16,7 +18,12 @@ def build_macro_asof_panel(
         ("DGS10", "DGS2"), ("DGS10", "DGS3MO"), ("BAA10Y", "AAA10Y")
     ),
 ) -> pd.DataFrame:
-    """Build features using only vintages strictly available before each decision."""
+    """Build features using only vintages strictly available before each decision.
+
+    Observation dates and release/vintage dates are distinct. The strict
+    inequality is deliberate: date-only source metadata cannot establish
+    intraday release ordering, so same-day releases are withheld.
+    """
     missing = _REQUIRED.difference(vintages.columns)
     if missing:
         raise ValueError(f"vintages missing columns: {sorted(missing)}")
@@ -25,7 +32,7 @@ def build_macro_asof_panel(
     allowed = {"level", "change", "pct_change", "yoy_pct_change"}
     if not transforms or set(transforms).difference(allowed):
         raise ValueError(f"transforms must be selected from {sorted(allowed)}")
-    frame = vintages[list(_REQUIRED)].copy()
+    frame = vintages[["date", "series_id", "value", "realtime_start"]].copy()
     frame["date"] = pd.to_datetime(frame["date"], utc=True, errors="coerce")
     frame["realtime_start"] = pd.to_datetime(
         frame["realtime_start"], utc=True, errors="coerce"
@@ -39,37 +46,68 @@ def build_macro_asof_panel(
     if dates.isna().any() or dates.empty:
         raise ValueError("decision_dates must be non-empty valid dates")
     dates = dates.drop_duplicates().sort_values()
-    series_ids = sorted(frame["series_id"].astype(str).unique())
+
+    # Pre-index release events once. This avoids repeatedly filtering and
+    # sorting the full vintage table for every market date.
+    states = {}
+    for series_id, group in frame.groupby("series_id", sort=True):
+        group = group.sort_values(["realtime_start", "date"], kind="mergesort")
+        observation_dates = pd.DatetimeIndex(group["date"].drop_duplicates().sort_values())
+        date_to_index = {date: index for index, date in enumerate(observation_dates)}
+        events = [
+            (release, date_to_index[observation], float(value) if pd.notna(value) else np.nan)
+            for observation, release, value in group[
+                ["date", "realtime_start", "value"]
+            ].itertuples(index=False, name=None)
+        ]
+        states[str(series_id)] = {
+            "events": events,
+            "cursor": 0,
+            "values": np.full(len(observation_dates), np.nan),
+            "valid_positions": [],
+        }
+
     records = []
     for decision in dates:
-        known = frame.loc[frame["realtime_start"] < decision].copy()
         row = {"decision_date": decision}
         latest_values = {}
-        for series_id in series_ids:
-            history = known.loc[known["series_id"].astype(str) == series_id]
-            history = history.sort_values(
-                ["date", "realtime_start"], kind="mergesort"
-            ).drop_duplicates("date", keep="last")
-            history = history.dropna(subset=["value"]).sort_values("date")
-            if history.empty:
+        for series_id, state in states.items():
+            events = state["events"]
+            cursor = state["cursor"]
+            values = state["values"]
+            valid_positions = state["valid_positions"]
+            while cursor < len(events) and events[cursor][0] < decision:
+                _, position, value = events[cursor]
+                if np.isfinite(value):
+                    values[position] = value
+                    if position not in valid_positions:
+                        insort(valid_positions, position)
+                else:
+                    values[position] = np.nan
+                    if position in valid_positions:
+                        valid_positions.remove(position)
+                cursor += 1
+            state["cursor"] = cursor
+            if not valid_positions:
                 continue
-            values = history["value"].astype(float)
-            latest = values.iloc[-1]
+            latest = values[valid_positions[-1]]
             latest_values[series_id] = float(latest)
             if "level" in transforms:
                 row[f"{series_id}__level"] = float(latest)
             if "change" in transforms:
+                previous = values[valid_positions[-2]] if len(valid_positions) >= 2 else np.nan
                 row[f"{series_id}__change"] = (
-                    float(values.iloc[-1] - values.iloc[-2]) if len(values) >= 2 else np.nan
+                    float(latest - previous) if np.isfinite(previous) else np.nan
                 )
             if "pct_change" in transforms:
-                previous = values.iloc[-2] if len(values) >= 2 else np.nan
+                previous = values[valid_positions[-2]] if len(valid_positions) >= 2 else np.nan
                 row[f"{series_id}__pct_change"] = (
                     float(latest / previous - 1.0)
                     if np.isfinite(previous) and previous != 0 else np.nan
                 )
             if "yoy_pct_change" in transforms:
-                previous = values.iloc[-1 - yoy_periods] if len(values) > yoy_periods else np.nan
+                position = len(valid_positions) - 1 - yoy_periods
+                previous = values[valid_positions[position]] if position >= 0 else np.nan
                 row[f"{series_id}__yoy_pct_change"] = (
                     float(latest / previous - 1.0)
                     if np.isfinite(previous) and previous != 0 else np.nan
