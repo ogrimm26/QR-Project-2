@@ -39,8 +39,9 @@ def test_market_panel_keeps_forward_target_separate_and_features_point_in_time()
     })
     panel = build_macro_market_panel(_vintages(), market, horizon=1, transforms=("level",))
     assert panel.loc[0, "DGS10__level"] == 1.0
-    assert panel.loc[1, "DGS10__level"] == 1.2
-    assert panel.loc[2, "DGS10__level"] == 1.5
+    assert panel.loc[1, "DGS10__level"] == 1.0
+    assert panel.loc[2, "DGS10__level"] == 1.2
+    assert panel.loc[3, "DGS10__level"] == 1.5
     assert panel.loc[0, "target_forward_log_return"] == pytest.approx(np.log(101 / 100))
     assert panel["target_forward_log_return"].isna().iloc[-1]
 
