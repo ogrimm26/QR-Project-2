@@ -3,7 +3,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from alphaforge.evaluation import (paired_oos_comparisons, purged_walk_forward_splits,\n                                    summarize_oos_predictions)
+from alphaforge.evaluation import (paired_oos_comparisons, purged_walk_forward_splits,
+                                    summarize_oos_predictions)
 from alphaforge.features import daily_features, forward_return
 from alphaforge.experiments import _new_model
 
