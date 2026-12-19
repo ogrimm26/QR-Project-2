@@ -91,7 +91,10 @@ def write_run_artifact(
         if not isinstance(metadata[field], list) or not metadata[field]:
             raise ValueError(f"metadata {field} must be a non-empty list")
 
-    rows = [dict(row) for row in predictions]
+    if hasattr(predictions, "to_dict") and callable(predictions.to_dict):
+        rows = predictions.to_dict(orient="records")
+    else:
+        rows = [dict(row) for row in predictions]
     if not rows:
         raise ValueError("predictions must contain at least one row")
     if any(not isinstance(row, dict) or not row for row in rows):
@@ -103,6 +106,13 @@ def write_run_artifact(
             "prediction rows missing required fields: "
             + ", ".join(sorted(missing_prediction_fields))
         )
+    for row_index, row in enumerate(rows):
+        missing = required_prediction_fields.difference(row)
+        if missing:
+            raise ValueError(
+                f"prediction row {row_index} missing required fields: "
+                + ", ".join(sorted(missing))
+            )
     columns = list(dict.fromkeys(key for row in rows for key in row))
     destination = Path(output_dir)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -154,7 +164,11 @@ def verify_run_artifact(artifact_dir: str | Path) -> dict[str, Any]:
         raise ValueError("artifact manifest has no file inventory")
 
     for filename, expected in files.items():
+        if Path(filename).name != filename or filename in {".", ".."}:
+            raise ValueError(f"invalid artifact filename: {filename}")
         path = directory / filename
+        if path.is_symlink():
+            raise ValueError(f"artifact file must not be a symlink: {filename}")
         if not path.is_file():
             raise ValueError(f"artifact file missing: {filename}")
         if path.stat().st_size != expected.get("bytes"):
