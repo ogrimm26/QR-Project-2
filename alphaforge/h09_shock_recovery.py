@@ -49,9 +49,7 @@ def build_recovery_half_life_features(
         half_life[i] = first_half_life
     bars["recovery_progress"] = progress
     bars["shock_age"] = shock_age
-    bars["recovery_half_life"] = pd.Series(half_lives, index=bars.index).groupby(
-        pd.Series(shock_indices if len(shock_indices) == len(bars) else
-                  np.zeros(len(bars)), index=bars.index)).transform("min")
+    bars["recovery_half_life"] = pd.Series(half_life, index=bars.index)
     # A stable rolling summary of observed ages; unresolved shocks remain censored.
     bars["half_life_proxy"] = bars["recovery_half_life"].rolling(
         max_recovery_bars, min_periods=2).median()
@@ -69,7 +67,8 @@ def run_shock_recovery_experiment(
     bars["target"] = np.log(bars["close"].shift(-horizon) / bars["close"])
     families = {"baseline": ["momentum_5", "volatility_20"],
                 "recovery": ["momentum_5", "volatility_20",
-                             "recovery_progress", "shock_age", "shock_zscore"]}
+                             "recovery_progress", "shock_age", "recovery_half_life",
+                             "half_life_proxy", "shock_zscore"]}
     n = len(bars)
     test_size = max(20, n // (n_splits + 2))
     if n - n_splits * test_size <= min_train_bars + horizon:
