@@ -107,3 +107,30 @@ measures can outperform univariate spread models for recession probability
 https://doi.org/10.17016/2380-7172.2454). These findings motivate testing
 incremental information; they do not imply that the same predictors forecast
 short-horizon equity or crypto returns.
+
+
+## 7. Trial-level preregistration and multiplicity ledger
+
+The SQLite ledger now has a separate immutable trial registry. Each exact
+configuration is registered with a hypothesis ID, prospective family ID,
+rationale, primary endpoint and direction before execution. A SHA-256
+configuration identity is frozen. Lifecycle events (started, failed,
+abandoned, excluded and run registered) are appended to a separate
+append-only event table; failed and abandoned variants remain visible.
+
+A result can be linked to a trial only when its configuration hash matches,
+the trial registration timestamp precedes the run-registration timestamp, and
+the latest trial event is `started`. The dashboard retains unmatched legacy
+runs but labels them `exploratory_unregistered`; they are not attributed to a
+preregistered family. The start event is an auditable user assertion, not a
+cryptographic proof that computation began at that instant.
+
+The ledger reports both global BH adjustment across all recorded p-values and
+family-specific BH adjustment using the preregistered family IDs. Legacy
+results are grouped under `legacy-unregistered`. A family ID entered into the
+trial registry is not, by itself, proof that the family search space was
+closed before outcomes were observed. Confirmatory claims still require the
+separate immutable family manifest in `research_registry.py`, with its full
+universe, sample, feature/model variants, split, endpoint, null tests, cost
+scenarios and promotion criteria. Neither ledger correction captures
+unregistered experiments that never enter the system.
