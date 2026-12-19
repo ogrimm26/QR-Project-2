@@ -628,7 +628,14 @@ with st.expander("Pre-register a research variant before running it", expanded=F
             help="Include every searched choice: data, universe, horizon, features, model, parameters, seeds and filters.",
         )
         trial_rationale = st.text_input("Why is this variant being tested?")
-        trial_metric = st.text_input("Primary metric / endpoint", value="paired_oos_spearman_ic")
+        default_trial_metric = (
+            "white_reality_check_p_value"
+            if trial_hypothesis == "META-SELECTION"
+            else "paired_oos_spearman_ic"
+        )
+        trial_metric = st.text_input(
+            "Primary metric / endpoint", value=default_trial_metric
+        )
         trial_direction = st.selectbox(
             "Expected direction", ["greater", "less", "two-sided"]
         )
