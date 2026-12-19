@@ -116,3 +116,22 @@ Report sensitivity to plausible average block lengths. This implementation
 is White's Reality Check, not Hansen's SPA test; the latter's studentisation
 and consistent treatment of poor alternatives remain separate work. Neither
 procedure replaces a chronological final holdout.
+
+
+## Research references
+
+- Bailey, Borwein, López de Prado & Zhu (2017), *The Probability of
+  Backtest Overfitting*, Journal of Computational Finance 20(4).
+  https://doi.org/10.21314/JCF.2016.322
+- Bailey & López de Prado (2014), *The Deflated Sharpe Ratio: Correcting
+  for Selection Bias, Backtest Overfitting and Non-Normality*, Journal of
+  Portfolio Management 40(5).
+  https://doi.org/10.3905/jpm.2014.40.5.094
+- White (2000), *A Reality Check for Data Snooping*, Econometrica 68(5).
+  https://doi.org/10.1111/1468-0262.00152
+- Hansen (2005), *A Test for Superior Predictive Ability*, Journal of
+  Business & Economic Statistics 23(4).
+  https://doi.org/10.1198/073500105000000063
+
+These papers motivate the diagnostics; the implemented procedures retain the
+specific assumptions and limitations stated above.
