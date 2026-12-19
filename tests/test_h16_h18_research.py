@@ -102,16 +102,18 @@ def test_h18_message_pressure_reverses_cancel_sign_and_is_causal():
     start = pd.Timestamp("2026-05-01", tz="UTC")
     for minute in range(100):
         rows.append((start + pd.Timedelta(minutes=minute, seconds=1),
-                     "high_speed", "add", 1, 2.0))
+                     "high_speed", "add", 1, 2.0, np.nan))
         rows.append((start + pd.Timedelta(minutes=minute, seconds=2),
-                     "high_speed", "cancel", 1, 0.5))
+                     "high_speed", "cancel", 1, 0.5, np.nan))
         rows.append((start + pd.Timedelta(minutes=minute, seconds=3),
-                     "other", "aggressive", -1, 1.0))
+                     "high_speed", "update", 1, np.nan, 0.25))
+        rows.append((start + pd.Timedelta(minutes=minute, seconds=4),
+                     "other", "aggressive", -1, 1.0, np.nan))
     events = pd.DataFrame(rows, columns=[
-        "timestamp", "participant_class", "event_type", "side", "size"
+        "timestamp", "participant_class", "event_type", "side", "size", "size_delta"
     ])
     full = build_message_pressure_features(events, window=20, min_periods=5)
-    assert np.allclose(full["high_speed_net_pressure"], 1.5)
+    assert np.allclose(full["high_speed_net_pressure"], 1.75)
     cutoff = start + pd.Timedelta(minutes=70)
     prefix = build_message_pressure_features(
         events[events.timestamp < cutoff], window=20, min_periods=5
