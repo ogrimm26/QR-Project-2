@@ -268,8 +268,10 @@ def white_reality_check(
         raise ValueError("strategy_returns must be two-dimensional")
     if benchmark.ndim != 1:
         raise ValueError("benchmark_returns must be one-dimensional")
-    if strategies.shape[0] != len(benchmark) or strategies.shape[1] < 1:
-        raise ValueError("strategy and benchmark returns must be time-aligned")
+    if strategies.shape[0] != len(benchmark) or strategies.shape[1] < 2:
+        raise ValueError(
+            "at least two strategy variants must be time-aligned with the benchmark"
+        )
     if len(benchmark) < 20:
         raise ValueError("at least 20 aligned return observations are required")
     if not np.isfinite(strategies).all() or not np.isfinite(benchmark).all():
