@@ -807,7 +807,8 @@ st.markdown("## Selection-bias laboratory")
 st.caption(
     "Upload a time-by-strategy matrix of net periodic returns. PBO diagnoses "
     "selection instability across variants; PSR/DSR quantify Sharpe uncertainty "
-    "under their IID approximation. These are not substitutes for a final holdout."
+    "under their IID approximation; White's Reality Check tests the best variant "
+    "against the selected benchmark. These are not substitutes for a final holdout."
 )
 selection_returns_file = st.file_uploader(
     "Strategy return matrix (.csv)", type=["csv"], key="selection_returns_matrix"
@@ -837,7 +838,7 @@ if selection_returns_file is not None:
             "Periods per year", [12, 52, 252, 365], index=2
         )
         benchmark_choice = st.selectbox(
-            "Reality Check benchmark", ["Zero benchmark", *strategy_returns.columns]
+            "Reality Check benchmark (excluded from candidate variants)", ["Zero benchmark", *strategy_returns.columns]
         )
         strategy_variants = (
             strategy_returns if benchmark_choice == "Zero benchmark"
