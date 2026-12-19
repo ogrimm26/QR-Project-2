@@ -231,6 +231,7 @@ def preregister_trial(path, hypothesis_id, family_id, config, *, rationale,
     if frozen.get("hypothesis_id", hypothesis_id) != hypothesis_id:
         raise ValueError("config hypothesis_id conflicts with hypothesis_id")
     frozen["hypothesis_id"] = hypothesis_id
+    frozen.setdefault("evidence_stage", "exploratory")
     config_json = _canonical_json(frozen)
     config_hash = hashlib.sha256(config_json.encode("utf-8")).hexdigest()
     timestamp = preregistered_at or datetime.now(timezone.utc).isoformat()
