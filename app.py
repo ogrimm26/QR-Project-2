@@ -221,7 +221,7 @@ if uploaded is not None:
 
 
         st.divider()
-        st.markdown("## Experiment 07 · Intraday seasonal liquidity shocks (H16)")
+        st.markdown("## H16 · Intraday seasonal liquidity shocks")
         st.caption("Controls for prior same-UTC-time-slot activity before calling flow or price response unusual.")
         seasonal_lookback = st.selectbox("Seasonal lookback (days)", [7, 14, 20, 30], index=2)
         h16_source_hash = hashlib.sha256(uploaded.getvalue()).hexdigest()
@@ -365,7 +365,7 @@ if h12_uploads:
 
 
 st.divider()
-st.markdown("## Experiment 12 · Cross-asset liquidity commonality (H17)")
+st.markdown("## H17 · Cross-asset liquidity commonality")
 st.caption("Upload at least three aligned daily OHLCV CSVs. File names identify assets; the target's future volatility is forecast using own-asset versus common-liquidity features.")
 h17_uploads = st.file_uploader("Multi-asset daily OHLCV files", type=["csv"], accept_multiple_files=True, key="h17_multi_asset")
 h17_input_hash = None
