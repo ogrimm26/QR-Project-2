@@ -2,7 +2,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from alphaforge.macro_experiment import run_macro_financial_experiment
+from alphaforge.macro_experiment import (
+    _paired_mae_test,
+    run_macro_financial_experiment,
+)
 
 
 def _synthetic_panel(n=320):
@@ -71,3 +74,22 @@ def test_macro_experiment_reports_insufficient_data():
     )
     assert predictions.empty
     assert report["status"] == "insufficient_data"
+
+
+
+def test_paired_mae_hac_detects_known_macro_error_improvement():
+    target = np.sin(np.arange(80) / 4.0)
+    rows = []
+    for index, value in enumerate(target):
+        rows.extend([
+            {"timestamp": index, "family": "market_only",
+             "prediction": 0.0, "target": value},
+            {"timestamp": index, "family": "macro_augmented",
+             "prediction": value * 0.8, "target": value},
+        ])
+    result = _paired_mae_test(pd.DataFrame(rows), horizon=5)
+    assert result["observations"] == 80
+    assert result["mae_improvement"] > 0
+    assert np.isfinite(result["hac_t"])
+    assert np.isfinite(result["p_value"])
+    assert result["hac_lags"] == 5
