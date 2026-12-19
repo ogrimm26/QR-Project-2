@@ -53,6 +53,7 @@ def test_h16_seasonal_reference_is_prefix_causal():
         prefix, full.loc[prefix.index, prefix.columns], check_freq=False
     )
     assert full["event_count_tod_z"].notna().sum() > 0
+    assert np.isfinite(full.loc[pd.Timestamp("2026-01-04T00:00:00Z"), "event_count_tod_z"])
 
 
 def test_h16_walk_forward_reports_paired_incremental_tests():
