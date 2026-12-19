@@ -45,13 +45,17 @@ These are falsifiable research questions, not presumed findings. H05/H13 require
 
 ## First empirical experiment: H02
 
-The first executable study compares momentum, order-flow imbalance, trade-sign entropy, and entropy-conditioned flow interactions. It uses fold-isolated Ridge and histogram gradient boosting models, expanding walk-forward folds, circular-shift null diagnostics, and Benjamini-Hochberg adjustment across the model family. Recent CCXT trade retrieval is a convenience sample only; exchange retention limits mean it is not a substitute for a historical archive.
+The first executable study compares momentum, order-flow imbalance, trade-sign entropy, and entropy-conditioned flow interactions. It uses fold-isolated Ridge and histogram gradient boosting models, expanding walk-forward folds, circular-shift null diagnostics, and Benjamini-Hochberg adjustment across the model family. The preferred research input is the Binance monthly Spot aggTrades archive; a recent CCXT fetcher is retained for quick smoke tests. The archive loader accounts for the Spot timestamp change to microseconds from 2025-01 onward.
 
 See [the H02 protocol](docs/EXPERIMENT_H02.md).
 
 ## Initial implementation
 
 The first milestone builds a reusable event/feature layer, an explicit hypothesis registry, and a research dashboard. Daily OHLCV can validate lower-frequency hypotheses; order-book claims require message-level data and must not be inferred from OHLCV.
+
+## Data provenance
+
+Historical trade-event downloads use the official [Binance Public Data archive](https://github.com/binance/binance-public-data), which publishes daily and monthly files. Spot timestamps are milliseconds before 2025 and microseconds from 2025-01 onward; the loader normalises both to UTC datetimes. The current loader uses aggTrades (aggregated executions), not full order-by-order market-by-order data.
 
 ## Research references
 
@@ -70,6 +74,7 @@ The literature motivates the questions and evaluation design; it does not valida
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev,data]"
+python scripts/fetch_binance_archive.py --symbol BTC/USDT --start-month 2026-10 --end-month 2026-11
 pytest
 streamlit run app.py
 ```
