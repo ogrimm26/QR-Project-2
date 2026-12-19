@@ -25,3 +25,48 @@ def test_strategy_costs_reduce_pnl():
     gross = strategy_metrics(signal, ret, cost_bps=0)
     costly = strategy_metrics(signal, ret, cost_bps=10)
     assert costly["net_return"] < gross["net_return"]
+
+
+
+def test_multi_horizon_report_separates_horizons_and_adjusts_one_family():
+    from alphaforge.evaluation import summarize_multi_horizon_predictions
+
+    rng = np.random.default_rng(42)
+    n = 100
+    rows = []
+    for horizon, strength in ((1, 0.8), (5, 0.2), (15, -0.1)):
+        target = rng.normal(size=n)
+        prediction = strength * target + rng.normal(scale=0.5, size=n)
+        for i, (pred, actual) in enumerate(zip(prediction, target)):
+            rows.append({
+                "timestamp": pd.Timestamp("2025-01-01") + pd.Timedelta(minutes=i),
+                "horizon_bars": horizon,
+                "family": "signal",
+                "prediction": pred,
+                "target": actual,
+            })
+    report = summarize_multi_horizon_predictions(
+        pd.DataFrame(rows), n_bootstrap=30, n_permutations=30,
+    )
+    assert {row["horizon_bars"] for row in report} == {1, 5, 15}
+    assert len(report) == 3
+    assert all("bh_q_value" in row for row in report)
+    assert all(row["observations"] == n for row in report)
+
+
+def test_multi_horizon_report_rejects_duplicate_identity_and_invalid_horizons():
+    from alphaforge.evaluation import summarize_multi_horizon_predictions
+
+    frame = pd.DataFrame({
+        "timestamp": pd.date_range("2025-01-01", periods=30, freq="min"),
+        "horizon_bars": 1,
+        "family": "signal",
+        "prediction": np.arange(30, dtype=float),
+        "target": np.arange(30, dtype=float),
+    })
+    duplicate = pd.concat([frame, frame.iloc[[0]]], ignore_index=True)
+    with pytest.raises(ValueError, match="duplicate"):
+        summarize_multi_horizon_predictions(duplicate)
+    frame.loc[0, "horizon_bars"] = 0
+    with pytest.raises(ValueError, match="positive integers"):
+        summarize_multi_horizon_predictions(frame)
