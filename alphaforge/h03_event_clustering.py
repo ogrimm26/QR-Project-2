@@ -7,6 +7,7 @@ import pandas as pd
 from alphaforge.experiments import _new_model
 from alphaforge.falsification import benjamini_hochberg, circular_shift_test
 from alphaforge.evaluation import purged_walk_forward_splits
+from alphaforge.evaluation import summarize_oos_predictions
 
 
 def build_event_state_bars(
@@ -129,21 +130,10 @@ def run_event_clustering_experiment(
     predictions = pd.DataFrame(rows)
     if predictions.empty:
         return predictions, {"status": "insufficient_data", "bars": n}
-    summaries = []
-    for family, group in predictions.groupby("family"):
-        group = group.sort_values("timestamp")
-        null = circular_shift_test(group["prediction"], group["target"],
-                                   n_permutations=499, min_shift=max(5, 2 * horizon))
-        summaries.append({
-            "family": family, "observations": len(group),
-            "spearman_ic": null["ic"], "shift_test_p": null["p_value"],
-            "directional_accuracy": float(
-                (np.sign(group["prediction"]) == np.sign(group["target"])).mean()
-            ),
-        })
-    q_values = benjamini_hochberg([x["shift_test_p"] for x in summaries])
-    for item, q_value in zip(summaries, q_values):
-        item["bh_q_value"] = float(q_value) if np.isfinite(q_value) else np.nan
+    summaries = summarize_oos_predictions(
+        predictions if "predictions" in locals() else output,
+        horizon=horizon, n_bootstrap=300, n_permutations=499, random_state=19,
+    )
     return predictions, {"status": "completed", "bars": n,
                          "results": sorted(summaries, key=lambda x: x["spearman_ic"]
                                            if np.isfinite(x["spearman_ic"]) else -np.inf,
