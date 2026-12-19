@@ -55,7 +55,7 @@ The first milestone builds a reusable event/feature layer, an explicit hypothesi
 
 ## Data provenance
 
-Historical trade-event downloads use the official [Binance Public Data archive](https://github.com/binance/binance-public-data), which publishes daily and monthly files. Spot timestamps are milliseconds before 2025 and microseconds from 2025-01 onward; the loader normalises both to UTC datetimes. The current loader uses aggTrades (aggregated executions), not full order-by-order market-by-order data.
+Historical trade-event downloads use the official [Binance Public Data archive](https://github.com/binance/binance-public-data), which publishes daily and monthly files. We use daily chunks to keep memory use manageable. Spot timestamps are milliseconds before 2025 and microseconds from 2025-01 onward; the loader normalises both to UTC datetimes. The current loader uses aggTrades (aggregated executions), not full order-by-order market-by-order data.
 
 ## Research references
 
@@ -74,7 +74,7 @@ The literature motivates the questions and evaluation design; it does not valida
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev,data]"
-python scripts/fetch_binance_archive.py --symbol BTC/USDT --start-month 2026-10 --end-month 2026-11
+python scripts/fetch_binance_archive.py --symbol BTC/USDT --start-date 2026-11-01 --end-date 2026-11-02
 pytest
 streamlit run app.py
 ```
