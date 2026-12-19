@@ -244,3 +244,80 @@ def probability_of_backtest_overfitting(
         "mean_oos_rank_logit": float(np.mean(logits)),
         "split_results": split_results,
     }
+
+
+
+def white_reality_check(
+    strategy_returns,
+    benchmark_returns,
+    *,
+    n_bootstrap: int = 999,
+    average_block_length: float = 10.0,
+    random_state: int = 19,
+) -> dict:
+    """White's Reality Check for the best strategy's mean excess return.
+
+    Returns are aligned by time. The null is that no submitted strategy has
+    positive expected excess return over the benchmark. A circular stationary
+    bootstrap preserves short-range dependence; all strategy differentials are
+    recentered under the joint null before resampling.
+    """
+    strategies = np.asarray(strategy_returns, dtype=float)
+    benchmark = np.asarray(benchmark_returns, dtype=float)
+    if strategies.ndim != 2:
+        raise ValueError("strategy_returns must be two-dimensional")
+    if benchmark.ndim != 1:
+        raise ValueError("benchmark_returns must be one-dimensional")
+    if strategies.shape[0] != len(benchmark) or strategies.shape[1] < 1:
+        raise ValueError("strategy and benchmark returns must be time-aligned")
+    if len(benchmark) < 20:
+        raise ValueError("at least 20 aligned return observations are required")
+    if not np.isfinite(strategies).all() or not np.isfinite(benchmark).all():
+        raise ValueError("strategy and benchmark returns must be finite")
+    if not isinstance(n_bootstrap, int) or isinstance(n_bootstrap, bool) or n_bootstrap < 1:
+        raise ValueError("n_bootstrap must be a positive integer")
+    if not np.isfinite(average_block_length) or average_block_length < 1:
+        raise ValueError("average_block_length must be finite and at least one")
+
+    differentials = strategies - benchmark[:, None]
+    observed_means = np.mean(differentials, axis=0)
+    best_index = int(np.argmax(observed_means))
+    sample_size = len(benchmark)
+    observed_statistic = float(
+        math.sqrt(sample_size) * max(float(observed_means[best_index]), 0.0)
+    )
+    null_differentials = differentials - observed_means[None, :]
+    rng = np.random.default_rng(random_state)
+    restart_probability = 1.0 / average_block_length
+    bootstrap_statistics = np.empty(n_bootstrap, dtype=float)
+
+    for bootstrap_index in range(n_bootstrap):
+        indices = np.empty(sample_size, dtype=int)
+        current = int(rng.integers(sample_size))
+        for time_index in range(sample_size):
+            if time_index == 0 or rng.random() < restart_probability:
+                current = int(rng.integers(sample_size))
+            else:
+                current = (current + 1) % sample_size
+            indices[time_index] = current
+        bootstrap_means = np.mean(null_differentials[indices], axis=0)
+        bootstrap_statistics[bootstrap_index] = (
+            math.sqrt(sample_size) * max(float(np.max(bootstrap_means)), 0.0)
+        )
+
+    p_value = float(
+        (1 + np.count_nonzero(bootstrap_statistics >= observed_statistic))
+        / (n_bootstrap + 1)
+    )
+    return {
+        "observations": int(sample_size),
+        "n_strategies": int(strategies.shape[1]),
+        "best_strategy_index": best_index,
+        "best_mean_excess_return": float(observed_means[best_index]),
+        "reality_check_statistic": observed_statistic,
+        "p_value": p_value,
+        "n_bootstrap": n_bootstrap,
+        "average_block_length": float(average_block_length),
+        "bootstrap_standard_deviation": float(np.std(bootstrap_statistics, ddof=1))
+        if n_bootstrap > 1 else 0.0,
+    }
