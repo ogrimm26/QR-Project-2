@@ -58,8 +58,7 @@ def run_macro_financial_experiment(
     ]
     macro_features = [
         column for column in frame.columns
-        if column.endswith(("__level", "__change", "__pct_change", "__yoy_pct_change"))
-        or column.endswith("_spread")
+        if column.endswith(("__level", "__change", "__pct_change", "__yoy_pct_change", "_spread"))
     ]
     macro_features = [
         column for column in macro_features
