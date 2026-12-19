@@ -58,7 +58,8 @@ def build_world_order_flow_features(
     def trailing_z(series: pd.Series) -> pd.Series:
         prior = series.shift(1)
         rolling = prior.rolling(lookback, min_periods=min_periods)
-        return (series - rolling.mean()) / (rolling.std() + 1e-10)
+        scale = rolling.std().where(rolling.std() > 1e-10)
+        return (series - rolling.mean()) / scale
 
     flows["currency_flow_z"] = flows.groupby("currency", sort=False)[
         "net_order_flow"
