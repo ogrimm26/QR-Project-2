@@ -57,9 +57,10 @@ flattened panels rather than treating multiple assets as one time series.
 
 ## Probability of Backtest Overfitting
 
-The module also implements combinatorially symmetric cross-validation (CSCV)
-PBO. Supply a matrix with time observations in rows and strategy variants in
-columns:
+The module and dashboard implement combinatorially symmetric
+cross-validation (CSCV) PBO. In the dashboard's Selection-bias laboratory,
+upload a CSV with time observations in rows and strategy variants in columns.
+The same matrix can be passed directly to the library:
 
 ```python
 from alphaforge.selection_bias import probability_of_backtest_overfitting
