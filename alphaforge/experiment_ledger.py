@@ -370,7 +370,13 @@ def ledger_test_results(path: str | Path, *, limit: int | None = None) -> list[d
                 "config_hash": run["config_hash"],
                 "hypothesis_id": run["config"].get("hypothesis_id", "unspecified"),
                 "trial_id": trial["trial_id"] if trial else None,
-                "family_id": trial["family_id"] if trial else "legacy-unregistered",
+                "family_id": (
+                    trial["family_id"] if trial else
+                    run["config"].get("family_id")
+                    if run["status"] == "confirmatory"
+                    and run["config"].get("manifest_hash")
+                    else "legacy-unregistered"
+                ),
                 "family": result.get("family", "unspecified"),
                 "model": result.get("model", "unspecified"),
                 "p_value": float(p_value),
