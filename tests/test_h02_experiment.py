@@ -26,8 +26,10 @@ def test_h02_runs_fold_isolated_models_and_reports_null_adjustment():
     predictions, report = run_entropy_experiment(
         trades, bar_seconds=10, horizon=1, n_splits=4, min_train_bars=50)
     assert report["status"] == "completed"
-    assert report["target"] == "log(close[t+1]/close[t])"
+    assert report["target"] == "log(close[t+2]/close[t+1])"
+    assert report["execution_delay_bars"] == 1
     assert report["fold_embargo_bars"] == 1
+    assert "paired_comparisons_vs_flow" in report
     assert report["random_seeds"]["block_bootstrap"] == 19
     assert not predictions.empty
     assert {
@@ -53,3 +55,16 @@ def test_h02_trade_bars_reject_nonfinite_prices_and_invalid_timestamps():
     trades["timestamp"] = "not-a-time"
     with pytest.raises(ValueError, match="timestamp"):
         aggregate_trade_bars(trades)
+
+
+
+def test_h02_rejects_negative_execution_delay():
+    timestamps = pd.date_range("2026-01-01", periods=80, freq="s", tz="UTC")
+    trades = pd.DataFrame({
+        "timestamp": timestamps,
+        "price": 100.0 * np.exp(np.arange(80) * 0.0001),
+        "size": np.ones(80),
+        "side": np.where(np.arange(80) % 2 == 0, 1, -1),
+    })
+    with pytest.raises(ValueError, match="execution_delay"):
+        run_entropy_experiment(trades, execution_delay=-1)

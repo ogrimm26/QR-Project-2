@@ -58,6 +58,10 @@ Each feature family is evaluated with Ridge and histogram gradient boosting. Imp
 - Expanding chronological walk-forward splits.
 - Label horizon embargo between train and test.
 - No random shuffling.
+- One event-bar execution delay: the target for a feature row at bar t is
+  `log(close[t + d + h] / close[t + d])`, with d=1 and horizon h.
+- Purge at least h bars because train and test label intervals share the same
+  execution delay.
 - Pooled out-of-sample Spearman IC and directional hit rate at each forecast horizon.
 - Horizon-decay profile across a preselected suite (dashboard default: 1, 5 and 10 event bars; choices also include 2 and 20).
 - Circular-shift null test, shifting the target relative to predictions while retaining each series' serial pattern.
@@ -69,7 +73,9 @@ Circular-shift inference assumes approximate stationarity of the evaluated segme
 
 - The current data adapter fetches recent public trades only. It does not create a point-in-time historical archive.
 - Trade bars are event-time bars: empty clock intervals are absent. A horizon of one means the next observed bar, not necessarily a fixed number of seconds. Horizon decay is therefore expressed in event bars; do not compare it directly with clock-time horizons from other sampling schemes.
-- Bar-close features are not immediately executable at that same close. Any trading study must add an explicit latency and execution model.
+- Bar-close features are not immediately executable at that same close. The
+  H02 target now incorporates a one-bar execution delay, but any economic
+  study must still use the common cost-sensitive execution simulator.
 - The current dashboard reports predictive diagnostics, not a cost-adjusted strategy result.
 - Results on one crypto pair cannot be generalised to equities, futures or other venues.
 
