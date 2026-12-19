@@ -60,6 +60,7 @@ def summarize_oos_predictions(
     n_bootstrap: int = 300,
     n_permutations: int = 499,
     random_state: int = 19,
+    directional_metric: bool = True,
 ) -> list[dict]:
     """Apply a common OOS reporting contract to timestamped prediction rows."""
     from scipy.stats import spearmanr
@@ -111,7 +112,7 @@ def summarize_oos_predictions(
             "ic_ci_upper": interval["upper"],
             "ic_block_length": int(block_length),
             "shift_test_p": null["p_value"],
-            "directional_accuracy": float((np.sign(x_valid) == np.sign(y_valid)).mean()),
+            "directional_accuracy": (float((np.sign(x_valid) == np.sign(y_valid)).mean())\n                                   if directional_metric else np.nan),
             "mae": float(np.mean(np.abs(x_valid - y_valid))),
             "rmse": float(np.sqrt(np.mean((x_valid - y_valid) ** 2))),
             "fold_count": len(fold_ics),
