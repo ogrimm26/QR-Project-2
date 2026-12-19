@@ -113,7 +113,7 @@ def test_quantile_report_handles_ties_and_degenerate_scores():
 
 def test_quantile_report_marks_small_samples_and_validates_inputs():
     from alphaforge.robustness import quantile_spread_report
-    n = 20
+    n = 15
     frame = pd.DataFrame({
         "timestamp": pd.date_range("2025-01-01", periods=n, freq="min"),
         "prediction": np.arange(n),
