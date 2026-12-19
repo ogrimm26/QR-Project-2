@@ -798,7 +798,7 @@ else:
                 "regime_rules": {
                     "volatility": "fold-training median of lagged realised volatility",
                     "policy": "fold-training 75th percentile of absolute FEDFUNDS change",
-                    "inflation": "fold-training median of CPI year-over-year inflation change",
+                    "inflation": "fold-training median of annual CPI inflation rate",
                     "credit": "fold-training median of BAA10Y-AAA10Y spread",
                 },
                 "fred_sha256": st.session_state["public_fred_metadata"]["sha256"],
