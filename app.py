@@ -748,6 +748,20 @@ else:
     price_basis = macro_middle.selectbox("Price basis", ["Adjusted close", "Raw close"], help="Adjusted close is preferred for total-return analysis when the provider supplies it.")
     macro_horizon = macro_right.selectbox("Forward horizon (sessions)", [1, 5, 10], key="macro_horizon")
     macro_folds = st.selectbox("Walk-forward folds", [3, 4, 5], index=2, key="macro_folds")
+    daily_col, weekly_col, monthly_col, quarterly_col = st.columns(4)
+    daily_series = daily_col.text_input("Daily series IDs", "DGS10,DGS2,DGS3MO,BAA10Y,AAA10Y")
+    weekly_series = weekly_col.text_input("Weekly series IDs", "")
+    monthly_series = monthly_col.text_input("Monthly series IDs", "CPIAUCSL,UNRATE,FEDFUNDS")
+    quarterly_series = quarterly_col.text_input("Quarterly series IDs", "")
+    yoy_lags = {}
+    for series_id in [x.strip().upper() for x in daily_series.split(",") if x.strip()]:
+        yoy_lags[series_id] = 252
+    for series_id in [x.strip().upper() for x in weekly_series.split(",") if x.strip()]:
+        yoy_lags[series_id] = 52
+    for series_id in [x.strip().upper() for x in monthly_series.split(",") if x.strip()]:
+        yoy_lags[series_id] = 12
+    for series_id in [x.strip().upper() for x in quarterly_series.split(",") if x.strip()]:
+        yoy_lags[series_id] = 4
     if st.button("Build point-in-time panel and run macro test", type="primary", key="run_macro_experiment"):
         try:
             price_column = "adj_close" if price_basis == "Adjusted close" else "close"
@@ -760,9 +774,7 @@ else:
             panel = build_macro_market_panel(
                 macro_vintages, selected_market,
                 horizon=macro_horizon, transforms=("level", "change", "yoy_pct_change"),
-                yoy_periods={"DGS10": 252, "DGS2": 252, "DGS3MO": 252,
-                             "BAA10Y": 252, "AAA10Y": 252,
-                             "CPIAUCSL": 12, "UNRATE": 12, "FEDFUNDS": 12},
+                yoy_periods=yoy_lags,
             )
             with st.spinner("Running expanding-window macro versus market-only tests..."):
                 predictions, report = run_macro_financial_experiment(
@@ -779,7 +791,7 @@ else:
                 "folds": macro_folds, "ridge_alpha": 10.0,
                 "macro_series": sorted(macro_vintages["series_id"].unique()),
                 "macro_transforms": ["level", "change", "yoy_pct_change"],
-                "yoy_periods": {"daily_yield_series": 252, "monthly_macro_series": 12},
+                "yoy_periods": yoy_lags,
                 "same_day_release_policy": "exclude; source has date-only vintages",
                 "volatility_regime_rule": "fold-training median of lagged realised volatility",
                 "fred_sha256": st.session_state["public_fred_metadata"]["sha256"],
