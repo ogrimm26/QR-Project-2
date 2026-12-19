@@ -2,9 +2,8 @@
 from __future__ import annotations
 import numpy as np
 import pandas as pd
-from scipy.stats import spearmanr
 
-from alphaforge.evaluation import purged_walk_forward_splits
+from alphaforge.evaluation import (paired_oos_comparisons, purged_walk_forward_splits,\n                                    summarize_oos_predictions)
 from alphaforge.features import daily_features, forward_return
 from alphaforge.experiments import _new_model
 
@@ -55,13 +54,32 @@ def run_mechanism_ensemble_experiment(
     predictions = pd.DataFrame(rows)
     if predictions.empty:
         return predictions, {"status": "insufficient_data", "observations": n}
-    result = {}
-    for name in ["trend", "range_risk", "liquidity"]:
-        ic = spearmanr(predictions[f"pred_{name}"], predictions["target"]).statistic
-        result[name] = float(ic) if np.isfinite(ic) else np.nan
-    ic = spearmanr(predictions["ensemble_prediction"], predictions["target"]).statistic
-    result["equal_weight_ensemble"] = float(ic) if np.isfinite(ic) else np.nan
-    return predictions, {"status": "completed", "observations": n,
-                          "results": result,
-                          "diversity_diagnostic": float(predictions["mechanism_disagreement"].mean()),
-                          "warning": "Mechanism labels are feature-group proxies; independence is not established."}
+    long_predictions = []
+    for family, column in (
+        ("trend", "pred_trend"),
+        ("range_risk", "pred_range_risk"),
+        ("liquidity", "pred_liquidity"),
+        ("equal_weight_ensemble", "ensemble_prediction"),
+    ):
+        long_predictions.append(
+            predictions[["timestamp", "fold", "target", column]]
+            .rename(columns={column: "prediction"})
+            .assign(family=family)
+        )
+    long_frame = pd.concat(long_predictions, ignore_index=True)
+    results = summarize_oos_predictions(
+        long_frame, horizon=horizon, n_bootstrap=300,
+        n_permutations=499, random_state=19,
+    )
+    paired = paired_oos_comparisons(
+        long_frame, baseline="trend", horizon=horizon,
+        n_bootstrap=300, random_state=19,
+    )
+    return predictions, {
+        "status": "completed",
+        "observations": n,
+        "results": results,
+        "paired_comparisons_vs_trend": paired,
+        "diversity_diagnostic": float(predictions["mechanism_disagreement"].mean()),
+        "warning": "Mechanism labels are feature-group proxies; independence is not established.",
+    }
