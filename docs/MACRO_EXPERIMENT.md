@@ -22,3 +22,13 @@ For daily yield series, use changes/spreads rather than interpreting a
 12-observation "year-over-year" transform as annual. The generic macro panel's
 12-period YoY feature is intended for monthly series such as CPI and
 unemployment.
+
+
+## Volatility-regime robustness
+
+Each outer fold estimates the median of lagged realised volatility using
+training observations only. Held-out dates are labelled high- or low-volatility
+relative to that threshold. The report includes regime-conditioned OOS metrics
+and paired macro-versus-market incremental IC. These are conditional diagnostics,
+not a search for the best threshold: the median rule is fixed in advance and
+must not be tuned against the test results.
