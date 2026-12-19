@@ -8,6 +8,16 @@ from alphaforge.experiments import run_entropy_experiment
 from alphaforge.h03_event_clustering import run_event_clustering_experiment
 from alphaforge.h04_impact_convexity import run_impact_convexity_experiment
 from alphaforge.h07_response_kernel import run_response_kernel_experiment
+from alphaforge.h01_liquidity_recovery import run_recovery_asymmetry_experiment
+from alphaforge.h09_shock_recovery import run_shock_recovery_experiment
+from alphaforge.h06_liquidity_volatility import run_liquidity_volatility_experiment
+from alphaforge.h11_symbolic_discovery import run_symbolic_discovery
+from alphaforge.h12_microstructure_transfer import run_microstructure_transfer_experiment
+from alphaforge.h14_forecast_disagreement import run_forecast_disagreement_experiment
+from alphaforge.h15_mechanism_ensemble import run_mechanism_ensemble_experiment
+from alphaforge.h05_fragmentation_leadlag import build_fragmentation_leadlag_features
+from alphaforge.h08_entropy_imbalance import build_entropy_imbalance_features
+from alphaforge.h13_liquidity_replenishment import build_replenishment_features
 from alphaforge.h10_state_transitions import run_state_transition_experiment
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
@@ -178,10 +188,121 @@ if uploaded is not None:
             st.download_button("Download H10 predictions",
                 st.session_state["h10_predictions"].to_csv(index=False),
                 file_name="h10_oos_predictions.csv", mime="text/csv")
+
+        st.divider()
+        st.markdown("## Experiment 06 · Liquidity recovery asymmetry (H01)")
+        st.caption("Trade-price recovery proxy only; actual liquidity recovery requires order-book depth.")
+        if st.button("Run H01 experiment"):
+            h01_predictions, h01_report = run_recovery_asymmetry_experiment(
+                raw, bar_seconds=bar_seconds, horizon=horizon,
+                n_splits=folds, min_train_bars=50)
+            st.session_state["h01_report"] = h01_report
+            st.session_state["h01_predictions"] = h01_predictions
+        if "h01_report" in st.session_state:
+            st.write(st.session_state["h01_report"].get("results", st.session_state["h01_report"]))
+            st.download_button("Download H01 predictions",
+                st.session_state["h01_predictions"].to_csv(index=False),
+                file_name="h01_oos_predictions.csv", mime="text/csv")
+
+        st.divider()
+        st.markdown("## Experiment 07 · Shock recovery half-life (H09)")
+        st.caption("Half-recovery is estimated from observed trade-price displacement; unresolved shocks are censored.")
+        if st.button("Run H09 experiment"):
+            h09_predictions, h09_report = run_shock_recovery_experiment(
+                raw, bar_seconds=bar_seconds, horizon=horizon,
+                n_splits=folds, min_train_bars=50)
+            st.session_state["h09_report"] = h09_report
+            st.session_state["h09_predictions"] = h09_predictions
+        if "h09_report" in st.session_state:
+            st.write(st.session_state["h09_report"].get("results", st.session_state["h09_report"]))
+            st.download_button("Download H09 predictions",
+                st.session_state["h09_predictions"].to_csv(index=False),
+                file_name="h09_oos_predictions.csv", mime="text/csv")
     except Exception as exc:
         st.error(f"Could not process the uploaded file: {exc}")
 else:
     st.info("No empirical result is displayed until timestamped trade data is supplied and the experiment is run.")
+
+
+st.divider()
+st.markdown("## Daily-data research")
+st.caption("Upload daily OHLCV with date, open, high, low, close and volume. These experiments use daily bars and are separate from the trade-print upload.")
+daily_uploaded = st.file_uploader("Daily OHLCV (.csv)", type=["csv"], key="daily_ohlcv")
+if daily_uploaded is not None:
+    try:
+        daily_bars = pd.read_csv(BytesIO(daily_uploaded.getvalue()))
+        daily_left, daily_mid, daily_right = st.columns(3)
+        daily_horizon = daily_left.selectbox("Daily forecast horizon", [1, 3, 5, 10], index=2)
+        daily_folds = daily_mid.selectbox("Daily walk-forward folds", [3, 4, 5], index=1)
+        daily_min_train = daily_right.selectbox("Minimum daily training rows", [80, 100, 150, 200], index=1)
+        daily_experiment = st.selectbox(
+            "Daily experiment",
+            ["H06 · Liquidity volatility", "H11 · Symbolic discovery",
+             "H14 · Forecast disagreement", "H15 · Mechanism ensemble"])
+        if st.button("Run selected daily experiment"):
+            with st.spinner("Running expanding walk-forward daily experiment..."):
+                if daily_experiment.startswith("H06"):
+                    daily_predictions, daily_report = run_liquidity_volatility_experiment(
+                        daily_bars, daily_horizon, daily_folds, daily_min_train)
+                elif daily_experiment.startswith("H11"):
+                    daily_predictions, daily_report = run_symbolic_discovery(
+                        daily_bars, daily_horizon, daily_folds, daily_min_train)
+                elif daily_experiment.startswith("H14"):
+                    daily_predictions, daily_report = run_forecast_disagreement_experiment(
+                        daily_bars, daily_horizon, daily_folds, daily_min_train)
+                else:
+                    daily_predictions, daily_report = run_mechanism_ensemble_experiment(
+                        daily_bars, daily_horizon, daily_folds, daily_min_train)
+            st.session_state["daily_suite_predictions"] = daily_predictions
+            st.session_state["daily_suite_report"] = daily_report
+        if "daily_suite_report" in st.session_state:
+            st.write(st.session_state["daily_suite_report"])
+            st.dataframe(st.session_state["daily_suite_predictions"].head(100),
+                         use_container_width=True, hide_index=True)
+            st.download_button("Download daily OOS predictions",
+                st.session_state["daily_suite_predictions"].to_csv(index=False),
+                file_name="alphaforge_daily_oos_predictions.csv", mime="text/csv")
+    except Exception as exc:
+        st.error(f"Daily experiment failed: {exc}")
+
+st.markdown("## Cross-asset transfer (H12)")
+st.caption("Upload two daily OHLCV files. The first is the target asset; the second is a source asset. This is a daily-data transfer baseline, not order-book microstructure transfer.")
+target_upload = st.file_uploader("Target asset OHLCV", type=["csv"], key="h12_target")
+source_upload = st.file_uploader("Source asset OHLCV", type=["csv"], key="h12_source")
+if target_upload is not None and source_upload is not None:
+    if st.button("Run H12 transfer experiment"):
+        target_bars = pd.read_csv(BytesIO(target_upload.getvalue()))
+        source_bars = pd.read_csv(BytesIO(source_upload.getvalue()))
+        h12_predictions, h12_report = run_microstructure_transfer_experiment(
+            {"target": target_bars, "source": source_bars}, "target",
+            horizon=5, n_splits=3, min_train=80)
+        st.write(h12_report)
+        st.dataframe(h12_predictions.head(100), use_container_width=True, hide_index=True)
+        st.download_button("Download H12 predictions",
+            h12_predictions.to_csv(index=False), file_name="h12_oos_predictions.csv",
+            mime="text/csv")
+
+st.divider()
+st.markdown("## Data-gated feature laboratory · H05 / H08 / H13")
+st.caption("These builders require actual multi-venue or order-book fields. They do not infer depth or replenishment from OHLCV.")
+book_upload = st.file_uploader("Order-book / multi-venue snapshots (.csv)", type=["csv"], key="book_snapshots")
+book_kind = st.selectbox("Feature builder", ["H05 · Multi-venue lead-lag",
+                                             "H08 · Entropy imbalance",
+                                             "H13 · Liquidity replenishment"])
+if book_upload is not None and st.button("Build data-gated features"):
+    try:
+        snapshots = pd.read_csv(BytesIO(book_upload.getvalue()))
+        if book_kind.startswith("H05"):
+            gated_features = build_fragmentation_leadlag_features(snapshots)
+        elif book_kind.startswith("H08"):
+            gated_features = build_entropy_imbalance_features(snapshots)
+        else:
+            gated_features = build_replenishment_features(snapshots)
+        st.dataframe(gated_features.tail(100), use_container_width=True)
+        st.download_button("Download gated features", gated_features.to_csv(index=True),
+                           file_name="alphaforge_data_gated_features.csv", mime="text/csv")
+    except Exception as exc:
+        st.error(f"Required market-data schema not satisfied: {exc}")
 
 st.markdown("### Research discipline")
 st.info("No alpha is assumed. All claims require out-of-sample validation, explicit execution assumptions, realistic costs, regime stability and multiple-testing controls.")
