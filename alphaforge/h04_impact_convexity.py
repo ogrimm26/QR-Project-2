@@ -21,9 +21,9 @@ def _rolling_quadratic_impact(ofi: pd.Series, returns: pd.Series,
         valid = np.isfinite(xx) & np.isfinite(yy)
         if valid.sum() < min_periods:
             continue
-        design = np.column_stack([xx[valid], xx[valid] ** 2])
+        design = np.column_stack([np.ones(valid.sum()), xx[valid], xx[valid] ** 2])
         try:
-            result[end] = np.linalg.lstsq(design, yy[valid], rcond=None)[0][1]
+            result[end] = np.linalg.lstsq(design, yy[valid], rcond=None)[0][2]
         except np.linalg.LinAlgError:
             continue
     return pd.Series(result, index=ofi.index)
