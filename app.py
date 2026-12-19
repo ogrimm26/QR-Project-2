@@ -648,6 +648,10 @@ with st.expander("Pre-register a research variant before running it", expanded=F
 trials = list_trials(ledger_path)
 if trials:
     with st.expander("Record a trial lifecycle event", expanded=False):
+        st.caption(
+            "Append 'started' immediately before execution. Register the result only "
+            "after the run completes. A changed configuration requires a new trial."
+        )
         trial_labels = {
             trial["trial_id"]: (
                 f"{trial['hypothesis_id']} · {trial['family_id']} · "
