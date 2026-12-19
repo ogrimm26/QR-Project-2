@@ -128,6 +128,61 @@ def block_bootstrap_ic_ci(
 
 
 
+
+def block_bootstrap_ic_sensitivity(
+    prediction,
+    target,
+    *,
+    block_lengths,
+    horizon: int = 1,
+    n_bootstrap: int = 1000,
+    confidence: float = 0.95,
+    random_state: int = 19,
+) -> list[dict[str, float | int | bool]]:
+    """Evaluate IC intervals across defensible moving-block lengths.
+
+    The caller supplies the sensitivity grid. Every block must be at least as
+    long as the forward-label horizon, since shorter blocks cannot preserve
+    even the mechanical overlap induced by that horizon. This is a lower
+    bound, not a claim that a block of length H captures all dependence.
+    Missing pairs remain on the original timestamp axis during resampling.
+    """
+    if not isinstance(horizon, (int, np.integer)) or isinstance(horizon, bool) or horizon < 1:
+        raise ValueError("horizon must be a positive integer")
+    lengths = list(block_lengths)
+    if not lengths:
+        raise ValueError("block_lengths cannot be empty")
+    if any(
+        not isinstance(length, (int, np.integer))
+        or isinstance(length, bool)
+        or length < horizon
+        for length in lengths
+    ):
+        raise ValueError("each block length must be an integer >= horizon")
+    if len(set(lengths)) != len(lengths):
+        raise ValueError("block_lengths must be unique")
+
+    results = []
+    for index, length in enumerate(lengths):
+        result = block_bootstrap_ic_ci(
+            prediction,
+            target,
+            block_length=int(length),
+            n_bootstrap=n_bootstrap,
+            confidence=confidence,
+            random_state=random_state + index,
+        )
+        results.append({
+            **result,
+            "horizon": int(horizon),
+            "ci_excludes_zero": bool(
+                result["lower"] > 0.0 or result["upper"] < 0.0
+            ),
+            "interval_width": float(result["upper"] - result["lower"]),
+        })
+    return results
+
+
 def paired_block_bootstrap_ic_difference(
     challenger_prediction, baseline_prediction, target, *,
     block_length: int = 10, n_bootstrap: int = 1000,
