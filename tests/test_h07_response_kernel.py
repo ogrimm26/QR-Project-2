@@ -12,7 +12,6 @@ def _trades(n_bars=520, seed=73):
     timestamps, prices, sizes, sides = [], [], [], []
     price = 100.0
     start = pd.Timestamp("2026-03-01", tz="UTC")
-    previous_flow = 0.0
     for bar in range(n_bars):
         count = int(rng.poisson(10)) + 1
         for event in range(count):
