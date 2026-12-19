@@ -109,6 +109,8 @@ def test_pbo_rejects_invalid_matrix_and_partition_settings():
         probability_of_backtest_overfitting(np.ones(100))
     with pytest.raises(ValueError, match="even integer"):
         probability_of_backtest_overfitting(np.ones((100, 3)), n_blocks=7)
+    with pytest.raises(ValueError, match="even integer"):
+        probability_of_backtest_overfitting(np.ones((100, 3)), n_blocks=8.0)
     with pytest.raises(ValueError, match="non-zero volatility"):
         probability_of_backtest_overfitting(np.ones((100, 3)))
     with pytest.raises(ValueError, match="exceed"):
