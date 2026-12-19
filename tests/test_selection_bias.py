@@ -8,6 +8,7 @@ from alphaforge.selection_bias import (
     expected_max_sharpe,
     probabilistic_sharpe_ratio,
     probability_of_backtest_overfitting,
+    white_reality_check,
 )
 
 
@@ -118,3 +119,42 @@ def test_pbo_rejects_invalid_matrix_and_partition_settings():
             np.random.default_rng(2).normal(size=(100, 3)),
             n_blocks=16, max_combinations=100,
         )
+
+
+
+def test_white_reality_check_controls_a_null_strategy_family():
+    rng = np.random.default_rng(1)
+    benchmark = rng.normal(0.0, 0.01, 500)
+    strategies = benchmark[:, None] + rng.normal(0.0, 0.01, (500, 20))
+    result = white_reality_check(
+        strategies, benchmark, n_bootstrap=499,
+        average_block_length=5, random_state=7,
+    )
+    assert result["n_strategies"] == 20
+    assert 0.0 <= result["p_value"] <= 1.0
+    assert result["p_value"] > 0.05
+
+
+def test_white_reality_check_detects_a_strong_best_strategy():
+    rng = np.random.default_rng(123)
+    benchmark = rng.normal(0.0, 0.01, 500)
+    strategies = benchmark[:, None] + rng.normal(0.0, 0.01, (500, 20))
+    strategies[:, 0] += 0.002
+    result = white_reality_check(
+        strategies, benchmark, n_bootstrap=499,
+        average_block_length=5, random_state=7,
+    )
+    assert result["best_strategy_index"] == 0
+    assert result["best_mean_excess_return"] > 0
+    assert result["p_value"] < 0.05
+
+
+def test_white_reality_check_rejects_misaligned_or_invalid_inputs():
+    with pytest.raises(ValueError, match="time-aligned"):
+        white_reality_check(np.ones((30, 2)), np.ones(29))
+    with pytest.raises(ValueError, match="finite"):
+        white_reality_check(
+            np.full((30, 2), np.nan), np.zeros(30)
+        )
+    with pytest.raises(ValueError, match="positive integer"):
+        white_reality_check(np.ones((30, 2)), np.zeros(30), n_bootstrap=0)
