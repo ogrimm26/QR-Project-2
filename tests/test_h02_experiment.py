@@ -26,5 +26,5 @@ def test_h02_runs_fold_isolated_models_and_reports_null_adjustment():
         trades, bar_seconds=10, horizon=1, n_splits=4, min_train_bars=50)
     assert report["status"] == "completed"
     assert not predictions.empty
-    assert {"spearman_ic", "shift_test_p", "bh_q_value"}.issubset(report["results"][0])
+    assert {"spearman_ic", "shift_test_p", "bh_q_value", "ic_ci_lower", "ic_ci_upper", "ic_block_length"}.issubset(report["results"][0])
     assert predictions["fold"].min() >= 1
