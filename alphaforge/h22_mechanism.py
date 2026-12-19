@@ -153,7 +153,7 @@ def run_h22_mechanism_ablation(
             coefficient_stability.append({
                 "family": family,
                 "feature": feature,
-                "fold_count": int(len(values)),
+                "fold_count": len(values),
                 "mean_coefficient": float(np.mean(values)),
                 "coefficient_std": float(np.std(values, ddof=1)) if len(values) > 1 else np.nan,
                 "positive_fold_fraction": float(np.mean(values > 0)),
