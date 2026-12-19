@@ -5,6 +5,7 @@ import json
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+import requests
 from alphaforge.hypotheses import HYPOTHESES
 from alphaforge.experiment_ledger import ledger_test_results, list_runs, register_run
 from alphaforge.execution import simulate_execution
@@ -649,9 +650,10 @@ with data_tab_fred:
     fred_left, fred_middle, fred_right = st.columns(3)
     fred_start = fred_left.date_input("Observation start", value=pd.Timestamp("2000-01-01").date(), key="fred_start")
     fred_end = fred_middle.date_input("Observation end", value=pd.Timestamp.today().date(), key="fred_end")
-    use_vintage = fred_right.checkbox("Use historical ALFRED vintage")
+    use_vintage = fred_right.checkbox("Use one historical vintage")
+    use_all_vintages = st.checkbox("Download complete revision history (for point-in-time backtests)")
     vintage = st.date_input("Vintage date", value=pd.Timestamp("2020-03-15").date(),
-                            disabled=not use_vintage, key="fred_vintage")
+                            disabled=not use_vintage or use_all_vintages, key="fred_vintage")
     if st.button("Fetch FRED series", type="primary", key="fetch_fred"):
         try:
             with st.spinner("Fetching FRED observations..."):
@@ -659,11 +661,12 @@ with data_tab_fred:
                     [x.strip() for x in fred_ids.split(",") if x.strip()],
                     str(fred_start), str(fred_end),
                     api_key=fred_key or None,
-                    vintage_date=str(vintage) if use_vintage else None,
+                    vintage_date=str(vintage) if use_vintage and not use_all_vintages else None,
+                    all_vintages=use_all_vintages,
                 )
             st.session_state["public_fred_frame"] = frame
             st.session_state["public_fred_metadata"] = metadata
-        except Exception as exc:
+        except (ValueError, requests.RequestException) as exc:
             st.error(f"FRED download failed: {exc}")
     if "public_fred_frame" in st.session_state:
         frame = st.session_state["public_fred_frame"]
@@ -701,7 +704,7 @@ with data_tab_yahoo:
                 )
             st.session_state["public_yahoo_frame"] = frame
             st.session_state["public_yahoo_metadata"] = metadata
-        except Exception as exc:
+        except (ValueError, RuntimeError, requests.RequestException) as exc:
             st.error(f"Yahoo Finance download failed: {exc}")
     if "public_yahoo_frame" in st.session_state:
         frame = st.session_state["public_yahoo_frame"]
