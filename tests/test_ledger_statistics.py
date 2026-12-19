@@ -93,7 +93,7 @@ def test_ledger_bh_adjustment_spans_registered_runs(tmp_path):
     results = ledger_test_results(path)
     assert len(results) == 3
     assert len(list_runs(path, limit=None)) == 3
-    q_values = sorted(item["ledger_bh_q_value"] for item in results)
+    q_values = sorted(item["ledger_bh_q_value_global"] for item in results)
     assert np.allclose(q_values, [0.03, 0.04, 0.04])
 
 
@@ -216,3 +216,62 @@ def test_trial_registry_validates_family_and_direction(tmp_path):
             path, "H02", "FAMILY", {"horizon": 1},
             rationale="Test", primary_metric="IC", direction="up",
         )
+
+
+
+def test_ledger_bh_uses_exact_preregistered_trial_family(tmp_path):
+    path = tmp_path / "research.sqlite"
+    trial_a = preregister_trial(
+        path, "H02", "FLOW-FAMILY", {"variant": "a"},
+        rationale="Primary OFI baseline comparison.",
+        primary_metric="incremental_ic",
+    )
+    trial_b = preregister_trial(
+        path, "H02", "FLOW-FAMILY", {"variant": "b"},
+        rationale="Alternative predeclared entropy window.",
+        primary_metric="incremental_ic",
+    )
+    trial_c = preregister_trial(
+        path, "H03", "EVENT-FAMILY", {"variant": "c"},
+        rationale="Independent event clustering test.",
+        primary_metric="incremental_ic",
+    )
+    register_run(
+        path, {"hypothesis_id": "H02", "variant": "a"},
+        {"results": [{"family": "flow", "model": "ridge", "shift_test_p": 0.01}]},
+        trial_id=trial_a["trial_id"],
+    )
+    register_run(
+        path, {"hypothesis_id": "H02", "variant": "b"},
+        {"results": [{"family": "flow", "model": "ridge", "shift_test_p": 0.04}]},
+        trial_id=trial_b["trial_id"],
+    )
+    register_run(
+        path, {"hypothesis_id": "H03", "variant": "c"},
+        {"results": [{"family": "event", "model": "ridge", "shift_test_p": 0.03}]},
+        trial_id=trial_c["trial_id"],
+    )
+    results = ledger_test_results(path)
+    assert {item["family_id"] for item in results} == {
+        "FLOW-FAMILY", "EVENT-FAMILY"
+    }
+    flow = sorted(
+        (item for item in results if item["family_id"] == "FLOW-FAMILY"),
+        key=lambda item: item["p_value"],
+    )
+    assert np.allclose(
+        [item["ledger_bh_q_value_family"] for item in flow], [0.02, 0.04]
+    )
+    assert all(item["trial_id"] for item in results)
+    assert all("ledger_bh_q_value_global" in item for item in results)
+
+
+def test_legacy_runs_are_explicitly_unregistered_in_multiplicity_view(tmp_path):
+    path = tmp_path / "research.sqlite"
+    register_run(
+        path, {"hypothesis_id": "H02"},
+        {"results": [{"shift_test_p": 0.02}]},
+    )
+    result = ledger_test_results(path)[0]
+    assert result["family_id"] == "legacy-unregistered"
+    assert result["trial_id"] is None
