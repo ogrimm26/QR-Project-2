@@ -186,12 +186,19 @@ def register_run(
             if registration_time >= run_time:
                 raise ValueError("trial must be preregistered before the run")
             latest_event = connection.execute(
-                """SELECT event_type FROM trial_events
+                """SELECT event_type, occurred_at FROM trial_events
                    WHERE trial_id = ? ORDER BY occurred_at DESC, rowid DESC LIMIT 1""",
                 (trial_id,),
             ).fetchone()
             if latest_event is None or latest_event[0] != "started":
                 raise ValueError("append a started event before registering the run")
+            started_at = datetime.fromisoformat(
+                latest_event[1].replace("Z", "+00:00")
+            )
+            if started_at.tzinfo is None:
+                raise ValueError("trial started timestamp must include a timezone")
+            if not registration_time < started_at < run_time:
+                raise ValueError("started event must fall between preregistration and run")
             _append_trial_event(
                 connection, trial_id, "run_registered", timestamp,
                 run_id=run_id, details={"status": status},
@@ -272,12 +279,31 @@ def record_trial_event(path, trial_id, event_type, *, details=None,
         raise TypeError("details must be a dictionary")
     timestamp = occurred_at or datetime.now(timezone.utc).isoformat()
     initialise_ledger(path)
+    try:
+        event_time = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("occurred_at must be an ISO-8601 timestamp") from exc
+    if event_time.tzinfo is None:
+        raise ValueError("occurred_at must include a timezone")
     with sqlite3.connect(path) as connection:
-        exists = connection.execute(
-            "SELECT 1 FROM trial_registry WHERE trial_id = ?", (trial_id,)
+        trial = connection.execute(
+            "SELECT preregistered_at FROM trial_registry WHERE trial_id = ?",
+            (trial_id,),
         ).fetchone()
-        if exists is None:
+        if trial is None:
             raise KeyError(f"unknown preregistered trial: {trial_id}")
+        registered_time = datetime.fromisoformat(trial[0].replace("Z", "+00:00"))
+        latest = connection.execute(
+            """SELECT occurred_at FROM trial_events
+               WHERE trial_id = ? ORDER BY occurred_at DESC, rowid DESC LIMIT 1""",
+            (trial_id,),
+        ).fetchone()
+        if registered_time >= event_time:
+            raise ValueError("trial event must occur after preregistration")
+        if latest is not None:
+            previous_time = datetime.fromisoformat(latest[0].replace("Z", "+00:00"))
+            if previous_time >= event_time:
+                raise ValueError("trial events must be appended in chronological order")
         _append_trial_event(connection, trial_id, event_type, timestamp, details=details)
     return trial_id
 
