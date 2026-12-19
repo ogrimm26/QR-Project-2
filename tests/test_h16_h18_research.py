@@ -134,3 +134,21 @@ def test_h18_requires_participant_classified_message_data():
         assert "participant_class" in str(exc)
     else:
         raise AssertionError("unclassified messages were accepted")
+
+
+
+def test_h16_rejects_long_gaps_that_could_be_missing_archive_chunks():
+    trades = pd.DataFrame({
+        "timestamp": pd.to_datetime([
+            "2026-01-01T00:00:01Z", "2026-01-01T08:00:01Z"
+        ]),
+        "price": [100.0, 101.0], "size": [1.0, 1.0], "side": [1, -1],
+    })
+    try:
+        build_intraday_seasonality_features(
+            trades, bar_seconds=3600, lookback_days=8, min_history_days=3
+        )
+    except ValueError as exc:
+        assert "coverage gap" in str(exc)
+    else:
+        raise AssertionError("long archive gap was silently treated as zero activity")
