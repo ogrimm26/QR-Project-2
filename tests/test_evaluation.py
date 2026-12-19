@@ -105,3 +105,60 @@ def test_paired_multi_horizon_comparisons_match_baseline_by_model():
     assert {row["model"] for row in result} == {"ridge", "tree"}
     assert all(row["baseline"] == "momentum" for row in result)
     assert all(row["observations"] == n for row in result)
+
+
+def test_research_suite_evaluator_adjusts_across_experiments_without_mixing_units():
+    from alphaforge.evaluation import summarize_research_suite_predictions
+    from alphaforge.falsification import benjamini_hochberg
+
+    rng = np.random.default_rng(2026)
+    rows = []
+    for unit in ("event_bars", "clock_bars"):
+        for experiment in ("H01", "H03"):
+            target = rng.normal(size=120)
+            for family, scale in (("baseline", 1.0), ("challenger", 0.25)):
+                prediction = target + rng.normal(scale=scale, size=120)
+                for i, (pred, actual) in enumerate(zip(prediction, target)):
+                    rows.append({
+                        "timestamp": pd.Timestamp("2025-01-01") + pd.Timedelta(minutes=i),
+                        "experiment": experiment,
+                        "sampling_unit": unit,
+                        "horizon_bars": 1,
+                        "family": family,
+                        "prediction": pred,
+                        "target": actual,
+                    })
+    summaries, paired = summarize_research_suite_predictions(
+        pd.DataFrame(rows), n_bootstrap=100, n_permutations=30,
+    )
+    assert len(summaries) == 8
+    assert len(paired) == 4
+    assert {row["sampling_unit"] for row in summaries} == {
+        "event_bars", "clock_bars"
+    }
+    for unit in ("event_bars", "clock_bars"):
+        selected = [row for row in summaries if row["sampling_unit"] == unit]
+        expected = benjamini_hochberg([row["shift_test_p"] for row in selected])
+        assert [row["bh_q_value"] for row in selected] == pytest.approx(expected)
+    assert {row["experiment"] for row in paired} == {"H01", "H03"}
+    assert all(row["observations"] == 120 for row in paired)
+
+
+def test_research_suite_rejects_duplicate_identity_and_missing_sampling_unit():
+    from alphaforge.evaluation import summarize_research_suite_predictions
+
+    frame = pd.DataFrame({
+        "timestamp": pd.date_range("2025-01-01", periods=40, freq="min"),
+        "experiment": "H01",
+        "sampling_unit": "event_bars",
+        "horizon_bars": 1,
+        "family": "baseline",
+        "prediction": np.arange(40, dtype=float),
+        "target": np.arange(40, dtype=float),
+    })
+    duplicate = pd.concat([frame, frame.iloc[[0]]], ignore_index=True)
+    with pytest.raises(ValueError, match="duplicate"):
+        summarize_research_suite_predictions(duplicate)
+    frame.loc[0, "sampling_unit"] = None
+    with pytest.raises(ValueError, match="labels"):
+        summarize_research_suite_predictions(frame)
