@@ -26,10 +26,14 @@ def _score(prediction: np.ndarray, target: np.ndarray) -> dict[str, float | int]
     valid = np.isfinite(prediction) & np.isfinite(target)
     prediction, target = prediction[valid], target[valid]
     if len(target) < 3:
-        return {"observations": int(len(target)), "spearman_ic": np.nan, "mae": np.nan}
-    ic = spearmanr(prediction, target).statistic
+        return {"observations": len(target), "spearman_ic": np.nan, "mae": np.nan}
+    ic = (
+        spearmanr(prediction, target).statistic
+        if np.ptp(prediction) > 0 and np.ptp(target) > 0
+        else np.nan
+    )
     return {
-        "observations": int(len(target)),
+        "observations": len(target),
         "spearman_ic": float(ic) if np.isfinite(ic) else np.nan,
         "mae": float(np.mean(np.abs(prediction - target))),
     }
@@ -161,7 +165,7 @@ def run_leave_one_asset_out_transfer(
                     "target": float(target),
                     "domain_shift_rms": domain_shift,
                     "source_assets": tuple(sorted(source_assets)),
-                    "source_observations": int(len(training)),
+                    "source_observations": len(training),
                     "source_max_label_end": training["label_end_date"].max(),
                     "test_start": test_start,
                 })
@@ -172,7 +176,7 @@ def run_leave_one_asset_out_transfer(
                 "status": "completed",
                 "source_assets": sorted(source_assets),
                 "source_observations": int(len(training)),
-                "test_observations": int(len(test)),
+                "test_observations": len(test),
                 "source_max_label_end": training["label_end_date"].max(),
                 "test_start": test_start,
                 "domain_shift_rms": domain_shift,
@@ -194,7 +198,7 @@ def run_leave_one_asset_out_transfer(
         "held_out_assets": sorted(asset_bars),
         "feature_columns": list(_FEATURES),
         "fold_reports": fold_reports,
-        "predictions": int(len(predictions)),
+        "predictions": len(predictions),
         "scientific_boundary": (
             "Daily OHLCV proxies do not identify order-book mechanics. "
             "Domain shift is descriptive; no automatic fallback threshold is learned."
