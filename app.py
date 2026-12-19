@@ -31,7 +31,7 @@ from alphaforge.h19_world_order_flow import build_world_order_flow_features
 from alphaforge.public_data import fetch_fred_series, fetch_yahoo_history, metadata_json
 from alphaforge.macro_features import build_macro_market_panel
 from alphaforge.macro_experiment import run_macro_financial_experiment
-from alphaforge.evaluation import summarize_multi_horizon_predictions
+from alphaforge.evaluation import paired_multi_horizon_comparisons, summarize_multi_horizon_predictions
 from alphaforge.robustness import quantile_spread_report, regime_stability_report
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
@@ -147,12 +147,20 @@ if uploaded is not None:
                         group_columns=("family", "model"),
                         n_bootstrap=300, n_permutations=499, random_state=19,
                     ))
+                    paired_result = pd.DataFrame(paired_multi_horizon_comparisons(
+                        predictions, baseline="momentum",
+                        horizon_column="horizon_bars",
+                        family_column="family", strata_columns=("model",),
+                        n_bootstrap=300, random_state=19,
+                    ))
                     st.session_state["h02_results"] = result
+                    st.session_state["h02_paired_results"] = paired_result
                     st.session_state["h02_predictions"] = predictions
                     st.session_state["h02_report"] = {
                         "status": "completed",
                         "horizons_bars": sorted(predictions["horizon_bars"].unique().tolist()),
                         "per_horizon_reports": run_reports,
+                        "paired_comparisons_vs_momentum": paired_result.to_dict(orient="records"),
                         "multiplicity_family": "all horizon × feature-family × model comparisons",
                     }
                     st.session_state["h02_source_hash"] = hashlib.sha256(uploaded.getvalue()).hexdigest()
@@ -183,6 +191,27 @@ if uploaded is not None:
                         "model_family": "Feature family · model"},
             ).add_hline(y=0, line_dash="dash", opacity=0.6),
                 use_container_width=True)
+            st.markdown("### Incremental information versus momentum")
+            st.caption("Paired moving-block bootstrap on identical timestamps and realised targets. This tests whether the challenger adds predictive rank information; it is not a net-return comparison.")
+            paired_chart = st.session_state["h02_paired_results"].copy()
+            if not paired_chart.empty:
+                paired_chart["ci_plus"] = (
+                    paired_chart["delta_ic_ci_upper"] - paired_chart["delta_spearman_ic"]
+                ).clip(lower=0)
+                paired_chart["ci_minus"] = (
+                    paired_chart["delta_spearman_ic"] - paired_chart["delta_ic_ci_lower"]
+                ).clip(lower=0)
+                st.plotly_chart(px.line(
+                    paired_chart, x="horizon_bars", y="delta_spearman_ic",
+                    color="challenger", line_dash="model", markers=True,
+                    error_y="ci_plus", error_y_minus="ci_minus",
+                    title="Paired incremental rank IC versus momentum",
+                    labels={"horizon_bars": "Forecast horizon (bars)",
+                            "delta_spearman_ic": "Δ Spearman IC",
+                            "challenger": "Feature family", "model": "Model"},
+                ).add_hline(y=0, line_dash="dash", opacity=0.6),
+                    use_container_width=True)
+                st.dataframe(paired_chart, use_container_width=True, hide_index=True)
             st.download_button("Download predictions",
                 st.session_state["h02_predictions"].to_csv(index=False),
                 file_name="h02_oos_predictions.csv", mime="text/csv")
