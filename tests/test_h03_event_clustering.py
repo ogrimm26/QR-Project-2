@@ -34,7 +34,9 @@ def test_event_state_features_are_finite_and_causal():
     assert (bars["event_intensity"] >= 0).all()
     assert bars["liquidity_resilience_proxy"].dropna().between(0, 10).all()
     # Adding future observations must not alter the already-computed prefix.
-    prefix = build_event_state_bars(trades.iloc[:len(trades)//2], 60, 240)
+    cutoff = trades["timestamp"].iloc[len(trades)//2].floor("min")
+    prefix_trades = trades[trades["timestamp"] < cutoff]
+    prefix = build_event_state_bars(prefix_trades, 60, 240)
     combined = build_event_state_bars(trades, 60, 240)
     pd.testing.assert_series_equal(
         prefix["event_intensity"],
