@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from alphaforge.experiments import aggregate_trade_bars
 from alphaforge.evaluation import purged_walk_forward_splits
-from alphaforge.evaluation import summarize_oos_predictions
+from alphaforge.evaluation import summarize_oos_predictions, paired_oos_comparisons
 from alphaforge.falsification import circular_shift_test, benjamini_hochberg
 from alphaforge.experiments import _new_model
 
@@ -86,10 +86,15 @@ def run_recovery_asymmetry_experiment(
                         for ts, p, y in zip(valid.index, pred, valid["target"]))
     predictions = pd.DataFrame(rows)
     if predictions.empty:
-        return predictions, {"status": "insufficient_data", "bars": n}
+        paired_comparisons = paired_oos_comparisons(
+        predictions, baseline="baseline", horizon=horizon,
+        n_bootstrap=300, random_state=19,
+    )
+    return predictions, {"status": "insufficient_data", "bars": n}
     summaries = summarize_oos_predictions(
         predictions if "predictions" in locals() else output,
         horizon=horizon, n_bootstrap=300, n_permutations=499, random_state=19,
     )
     return predictions, {"status": "completed", "bars": n, "results": summaries,
+                         "paired_comparisons_vs_baseline": paired_comparisons,
                          "limitation": "Trade-price recovery proxy; not order-book liquidity recovery."}
