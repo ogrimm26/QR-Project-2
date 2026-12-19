@@ -123,10 +123,13 @@ def probability_of_backtest_overfitting(
         out_idx = np.concatenate([blocks[i] for i in out_slices])
         in_scores, out_scores = sharpes(matrix[in_idx]), sharpes(matrix[out_idx])
         winner = int(np.argmax(in_scores))
-        less = np.sum(out_scores < out_scores[winner])
-        equal = np.sum(out_scores == out_scores[winner])
-        rank = float((less + 0.5 * (equal - 1)) / (len(out_scores) - 1))
-        omega = float(np.clip(rank, 1e-6, 1.0 - 1e-6))
+        # Average ascending rank (1 = worst, N = best), normalized by
+        # N + 1 as in the standard CSCV/PBO construction. Midranks handle
+        # ties; zero-volatility strategies receive -inf and tie together.
+        less = int(np.sum(out_scores < out_scores[winner]))
+        equal = int(np.sum(out_scores == out_scores[winner]))
+        average_rank = less + (equal + 1) / 2.0
+        omega = float(average_rank / (len(out_scores) + 1))
         logits.append(math.log(omega / (1.0 - omega)))
         selected_ranks.append(rank)
 
