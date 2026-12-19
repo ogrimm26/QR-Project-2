@@ -3,7 +3,8 @@ from io import BytesIO
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from alphaforge.hypotheses import HYPOTHESES\nfrom alphaforge.execution import simulate_execution
+from alphaforge.hypotheses import HYPOTHESES
+from alphaforge.execution import simulate_execution
 from alphaforge.experiments import run_entropy_experiment
 from alphaforge.h03_event_clustering import run_event_clustering_experiment
 from alphaforge.h04_impact_convexity import run_impact_convexity_experiment
