@@ -31,9 +31,9 @@ def test_ledger_is_append_only(tmp_path):
             connection.execute("DELETE FROM runs WHERE run_id = ?", (run["run_id"],))
 
 
-def test_ledger_rejects_nonfinite_metrics(tmp_path):
-    with pytest.raises(ValueError):
-        register_run(tmp_path / "research.sqlite", {"hypothesis": "H01"}, {"ic": float("nan")})
+def test_ledger_normalizes_nonfinite_metrics_to_null(tmp_path):
+    register_run(tmp_path / "research.sqlite", {"hypothesis": "H01"}, {"ic": float("nan")})
+    assert list_runs(tmp_path / "research.sqlite")[0]["metrics"]["ic"] is None
 
 
 def test_block_bootstrap_is_reproducible_and_reports_ci():
