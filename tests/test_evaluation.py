@@ -52,6 +52,9 @@ def test_multi_horizon_report_separates_horizons_and_adjusts_one_family():
     assert len(report) == 3
     assert all("bh_q_value" in row for row in report)
     assert all(row["observations"] == n for row in report)
+    from alphaforge.falsification import benjamini_hochberg
+    expected_q = benjamini_hochberg([row["shift_test_p"] for row in report])
+    assert [row["bh_q_value"] for row in report] == pytest.approx(expected_q)
 
 
 def test_multi_horizon_report_rejects_duplicate_identity_and_invalid_horizons():
