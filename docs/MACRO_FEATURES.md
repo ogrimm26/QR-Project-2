@@ -72,3 +72,8 @@ For mixed-frequency datasets, pass a dictionary of observation lags rather
 than one global lag. The dashboard uses 252 observations for business-daily
 yield series and 12 observations for monthly CPI, unemployment and policy-rate
 series. This keeps the year-over-year transform tied to the source frequency.
+
+The dashboard exposes daily, weekly, monthly and quarterly series-ID groups
+for this mapping (252, 52, 12 and 4 observations respectively). If a series
+is not assigned to a group, the builder defaults to 12 observations; classify
+custom series explicitly before interpreting its annualised change feature.
