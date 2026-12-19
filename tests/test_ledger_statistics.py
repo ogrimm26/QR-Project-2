@@ -59,3 +59,14 @@ def test_paired_block_bootstrap_ic_ci():
 def test_bootstrap_rejects_invalid_block_length():
     with pytest.raises(ValueError):
         block_bootstrap_ci(np.arange(20), block_length=21)
+
+
+def test_bootstrap_rejects_multidimensional_values():
+    with pytest.raises(ValueError, match="one-dimensional"):
+        block_bootstrap_ci(np.ones((20, 2)))
+
+
+def test_rank_bootstrap_handles_constant_predictions():
+    result = block_bootstrap_ic_ci(np.ones(30), np.arange(30), n_bootstrap=100)
+    assert np.isnan(result["estimate"])
+    assert np.isnan(result["lower"])
