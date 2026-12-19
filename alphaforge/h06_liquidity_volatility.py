@@ -2,13 +2,12 @@
 from __future__ import annotations
 import numpy as np
 import pandas as pd
-from scipy.stats import spearmanr
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from alphaforge.evaluation import purged_walk_forward_splits
+from alphaforge.evaluation import (paired_oos_comparisons, purged_walk_forward_splits,\n                                    summarize_oos_predictions)
 from alphaforge.features import daily_features
 
 
@@ -53,12 +52,19 @@ def run_liquidity_volatility_experiment(
     predictions = pd.DataFrame(rows)
     if predictions.empty:
         return predictions, {"status": "insufficient_data", "observations": n}
-    report = []
-    for family, group in predictions.groupby("family"):
-        ic = spearmanr(group["prediction"], group["target"]).statistic
-        report.append({"family": family, "observations": len(group),
-                       "spearman_ic": float(ic) if np.isfinite(ic) else np.nan,
-                       "rmse": float(np.sqrt(np.mean((group["prediction"] - group["target"]) ** 2)))})
-    return predictions, {"status": "completed", "observations": n, "results": report,
-                         "target": f"forward {horizon}-day realised volatility",
-                         "limitation": "Amihud and range are daily proxies, not quoted spread or order-book depth."}
+    report = summarize_oos_predictions(
+        predictions, horizon=horizon, n_bootstrap=300,
+        n_permutations=499, random_state=19, directional_metric=False,
+    )
+    paired = paired_oos_comparisons(
+        predictions, baseline="baseline", horizon=horizon,
+        n_bootstrap=300, random_state=19,
+    )
+    return predictions, {
+        "status": "completed",
+        "observations": n,
+        "results": report,
+        "paired_comparisons_vs_baseline": paired,
+        "target": f"forward {horizon}-day realised volatility",
+        "limitation": "Amihud and range are daily proxies, not quoted spread or order-book depth.",
+    }
