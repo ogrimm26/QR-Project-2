@@ -18,7 +18,7 @@ This catalogue distinguishes executable prototypes from feature-only data-gated 
 | H12 | Transfer depends on market similarity | Target-only vs pooled-source daily OHLCV transfer baseline | Multi-asset daily bars; prototype, not true microstructure transfer |
 | H13 | Liquidity replenishment after aggressive flow | Opposite-side depth-change / replenishment feature builder | Order book + aggressive flow; data-gated |
 | H14 | Forecast disagreement helps timing | Ridge / gradient-boosting ensemble disagreement and confidence weighting | Daily OHLCV; prototype |
-| H15 | Mechanism-diverse ensembles improve robustness | Separate trend, range-risk and liquidity models with equal-weight aggregation | Daily OHLCV; prototype |
+| H15 | Mechanism-diverse ensembles improve robustness | Separate trend, range-risk and liquidity models with equal-weight aggregation | Daily OHLCV; prototype |\n| H16 | Intraday seasonal liquidity shocks | Prior-session same-UTC-slot robust surprises in event count, volume, OFI and absolute returns | Trades; executable prototype |\n| H17 | Cross-asset liquidity commonality | Cross-sectional median stress, breadth and dispersion of trailing-standardised daily Amihud proxies | Multi-asset daily OHLCV; executable prototype |\n| H18 | Unexpected message-traffic pressure | Participant-class signed pressure from aggressive/add/cancel messages, standardised causally | Classified order messages; feature-only data gate |
 
 ## Shared evaluation contract
 
@@ -30,7 +30,7 @@ This catalogue distinguishes executable prototypes from feature-only data-gated 
 - Multiple-testing adjustment and serial-dependence-aware null diagnostics are required before making discovery claims.
 - A forecast result is not a trading result. Turnover, spread, fees, market impact, capacity and latency must be modelled separately.
 
-## Explicit remaining research gaps
+## Common inference contract\n\nThe trade-based experiments H01-H04, H07, H09-H10 and H16 now use a shared OOS summary: pooled Spearman IC, moving-block confidence interval, circular-shift diagnostic, fold-level IC dispersion, directional accuracy, MAE/RMSE and BH adjustment within the returned comparison set. They also report paired moving-block IC differences versus the named baseline on matched timestamps. This is stronger than comparing two independent confidence intervals, but it is not a substitute for nested model selection or a programme-wide registry of every trial. H06, H12, H14 and H15 still have experiment-specific reporting and should be migrated to the same contract.\n\n## Explicit remaining research gaps
 
 1. Integrate a common execution simulator and cost model across experiments.
 2. Add nested model/feature selection and a global experiment registry to account for researcher degrees of freedom across all 15 hypotheses.
