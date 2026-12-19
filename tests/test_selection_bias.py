@@ -156,5 +156,7 @@ def test_white_reality_check_rejects_misaligned_or_invalid_inputs():
         white_reality_check(
             np.full((30, 2), np.nan), np.zeros(30)
         )
+    with pytest.raises(ValueError, match="at least two"):
+        white_reality_check(np.ones((30, 1)), np.zeros(30))
     with pytest.raises(ValueError, match="positive integer"):
         white_reality_check(np.ones((30, 2)), np.zeros(30), n_bootstrap=0)
