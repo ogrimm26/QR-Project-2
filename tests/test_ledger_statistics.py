@@ -294,3 +294,14 @@ def test_preregistered_run_requires_started_event(tmp_path):
             path, config, {"results": []}, trial_id=trial["trial_id"],
             created_at="2026-12-19T10:01:00+00:00",
         )
+
+
+
+def test_trial_preregistration_requires_timezone_aware_timestamp(tmp_path):
+    with pytest.raises(ValueError, match="timezone"):
+        preregister_trial(
+            tmp_path / "research.sqlite", "H02", "FLOW-FAMILY",
+            {"horizon": 1}, rationale="Predeclared test.",
+            primary_metric="incremental_ic",
+            preregistered_at="2026-12-19T10:00:00",
+        )
