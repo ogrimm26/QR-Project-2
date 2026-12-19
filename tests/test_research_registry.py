@@ -18,7 +18,7 @@ from alphaforge.research_registry import (
 def valid_manifest():
     return {
         "family_id": "FLOW-2026-001",
-        "registered_at": "2026-12-19T10:00:00+00:00",
+        "registered_at": "2026-12-17T10:00:00+00:00",
         "protocol_version": "1.0",
         "hypotheses": ["Flow imbalance predicts next-period returns."],
         "universe": {"instruments": ["BTCUSDT"], "venues": ["binance"]},
