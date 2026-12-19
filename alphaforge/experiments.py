@@ -10,6 +10,7 @@ from sklearn.preprocessing import StandardScaler
 from alphaforge.falsification import circular_shift_test, benjamini_hochberg
 
 from alphaforge.evaluation import purged_walk_forward_splits
+from alphaforge.statistics import block_bootstrap_ic_ci
 
 def aggregate_trade_bars(trades: pd.DataFrame, bar_seconds: int = 60) -> pd.DataFrame:
     """Aggregate timestamped trades into causal fixed-width bars."""
@@ -131,12 +132,20 @@ def run_entropy_experiment(trades: pd.DataFrame, bar_seconds: int = 60,
         group = group.sort_values("timestamp")
         null_test = circular_shift_test(group["prediction"], group["target"],
                                         n_permutations=499, min_shift=max(5, horizon * 2))
+        block_length = min(len(group), max(5, horizon * 2))
+        ic_interval = block_bootstrap_ic_ci(
+            group["prediction"], group["target"], block_length=block_length,
+            n_bootstrap=300, random_state=19,
+        )
         direction = np.sign(group["prediction"])
         hit_rate = float((direction == np.sign(group["target"])).mean())
         summary.append({"family": family, "model": model_name,
                         "observations": len(group), "spearman_ic": null_test["ic"],
                         "shift_test_p": null_test["p_value"],
                         "directional_accuracy": hit_rate,
+                        "ic_ci_lower": ic_interval["lower"],
+                        "ic_ci_upper": ic_interval["upper"],
+                        "ic_block_length": block_length,
                         "mean_abs_prediction": float(group["prediction"].abs().mean())})
     adjusted = benjamini_hochberg([item["shift_test_p"] for item in summary])
     for item, q_value in zip(summary, adjusted):
