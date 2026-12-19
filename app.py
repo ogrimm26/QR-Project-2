@@ -25,6 +25,7 @@ from alphaforge.h10_state_transitions import run_state_transition_experiment
 from alphaforge.h16_intraday_seasonality import run_intraday_seasonality_experiment
 from alphaforge.h17_liquidity_commonality import run_liquidity_commonality_experiment
 from alphaforge.h18_message_pressure import build_message_pressure_features
+from alphaforge.h19_world_order_flow import build_world_order_flow_features
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
 
@@ -417,6 +418,24 @@ if book_upload is not None and st.button("Build data-gated features"):
                            file_name="alphaforge_data_gated_features.csv", mime="text/csv")
     except Exception as exc:  # noqa: BLE001 - surface malformed uploads in the dashboard
         st.error(f"Required market-data schema not satisfied: {exc}")
+
+
+st.divider()
+st.markdown("## Data-gated feature laboratory · H19 World currency order flow")
+st.caption("Requires daily international currency net-order-flow data and a crypto asset/date return panel. Dates must be aligned to a common information cutoff.")
+h19_flow_file = st.file_uploader("Currency order-flow panel (date, currency, net_order_flow)", type=["csv"], key="h19_currency_flow")
+h19_crypto_file = st.file_uploader("Crypto asset panel (date, asset, return_1)", type=["csv"], key="h19_crypto_panel")
+if h19_flow_file is not None and h19_crypto_file is not None and st.button("Build H19 world-flow features"):
+    try:
+        h19_flows = read_uploaded_frame(h19_flow_file.getvalue(), h19_flow_file.name)
+        h19_crypto = read_uploaded_frame(h19_crypto_file.getvalue(), h19_crypto_file.name)
+        h19_features = build_world_order_flow_features(h19_flows, h19_crypto)
+        st.caption("Currency flow SHA-256: " + hashlib.sha256(h19_flow_file.getvalue()).hexdigest())
+        st.dataframe(h19_features.tail(100), use_container_width=True, hide_index=True)
+        st.download_button("Download H19 features", h19_features.to_csv(index=False),
+            file_name="h19_world_order_flow_features.csv", mime="text/csv")
+    except (ValueError, KeyError) as exc:
+        st.error(f"H19 inputs are invalid: {exc}")
 
 st.markdown("### Research discipline")
 st.info("No alpha is assumed. All claims require out-of-sample validation, explicit execution assumptions, realistic costs, regime stability and multiple-testing controls.")
