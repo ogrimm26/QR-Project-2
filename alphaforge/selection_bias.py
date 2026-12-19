@@ -16,7 +16,9 @@ _EULER_MASCHERONI = 0.5772156649015329
 
 
 def _clean_returns(returns) -> np.ndarray:
-    values = np.asarray(returns, dtype=float).reshape(-1)
+    values = np.asarray(returns, dtype=float)
+    if values.ndim != 1:
+        raise ValueError("returns must be one-dimensional")
     values = values[np.isfinite(values)]
     if len(values) < 4:
         raise ValueError("at least four finite return observations are required")
@@ -33,8 +35,11 @@ def probabilistic_sharpe_ratio(
 ) -> dict[str, float | int]:
     """Estimate P(Sharpe > benchmark) using sample skewness and kurtosis.
 
-    Sharpe values in the test are per-period, matching the input return
-    frequency. Annualised values are supplied for reporting only.
+    This standard PSR approximation assumes independent, identically
+    distributed periodic returns. Sharpe values are per-period, matching the
+    input frequency; annualised values are supplied for reporting only.
+    Overlapping labels, serial correlation and volatility clustering require
+    separate treatment and can make this probability overconfident.
     """
     values = _clean_returns(returns)
     if not np.isfinite(benchmark_sharpe):
@@ -79,7 +84,9 @@ def expected_max_sharpe(trial_sharpes) -> dict[str, float | int]:
     frequencies and evaluation lengths. This approximation is not suitable
     when the trial distribution is strongly non-Gaussian or highly dependent.
     """
-    values = np.asarray(trial_sharpes, dtype=float).reshape(-1)
+    values = np.asarray(trial_sharpes, dtype=float)
+    if values.ndim != 1:
+        raise ValueError("trial_sharpes must be one-dimensional")
     values = values[np.isfinite(values)]
     n_trials = len(values)
     if n_trials < 2:
