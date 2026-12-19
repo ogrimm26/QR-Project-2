@@ -40,3 +40,12 @@ A hypothesis cannot be marked empirically tested unless its required data tier i
 The SQLite ledger stores canonical configuration hashes and append-only run records. Identical configurations share a configuration identity but each execution receives its own run identifier. Dataset SHA-256 fingerprints should be recorded alongside source name, timestamp convention, filters and sampling rules. The ledger is local to the running application unless explicitly backed up or shared.
 
 Use moving-block bootstrap intervals for time-dependent statistics. The block length is a modelling choice and should be reported and stress-tested; a single block length does not establish robustness. Bootstrap intervals quantify sampling uncertainty conditional on the observed sample and do not correct data snooping. Apply family-wide multiple-testing adjustment across all attempted hypotheses, feature sets, model families and parameter variants.
+
+
+## Stronger comparative inference
+
+For feature-augmentation claims, compare the challenger with its baseline on the same out-of-sample timestamps and the same realised target. Report the paired difference in Spearman IC and a moving-block bootstrap interval for that difference. Independent confidence intervals are not a test of the difference. Report fold-level IC dispersion and the fraction of folds with positive IC; pooled results can conceal temporal concentration.
+
+Block resampling must retain missing timestamps in their original positions. Dropping missing rows before sampling can join observations separated by long gaps and create artificial adjacency. Block length is a sensitivity parameter, not a universal constant; test several plausible lengths and disclose the rule used.
+
+The walk-forward splitter's embargo parameter is a pre-test purge: it removes the final training observations so their forward labels do not overlap the test period. It is not a post-test embargo. For a label horizon H, use at least H observations of purge, and verify the actual label-end timestamps when panel data has asset-specific calendars.
