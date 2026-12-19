@@ -11,7 +11,7 @@ Continuous markets exhibit strong intraday variation in trading activity and liq
 - raw OFI and activity surprises;
 - robust seasonal deviations in event count, volume, absolute return and absolute OFI, plus their interactions.
 
-For each time slot, the seasonal reference is computed from prior observations at that same UTC slot. The current observation is excluded from the reference using a one-observation lag. Robust z-scores use the rolling median and median absolute deviation. Empty clock intervals are retained with zero activity and forward-filled last price.
+For each time slot, the seasonal reference is computed from prior observations at that same UTC slot. The current observation is excluded from the reference using a one-observation lag. Robust z-scores use the rolling median and median absolute deviation. Empty clock intervals are retained with zero activity and forward-filled last price. The builder rejects event-time gaps above six hours by default so a missing archive chunk is not silently converted into a long run of zero activity; the threshold is configurable and should be tightened for more liquid instruments.
 
 ## Falsifiable tests
 
