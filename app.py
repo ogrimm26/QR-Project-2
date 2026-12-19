@@ -8,6 +8,7 @@ from alphaforge.experiments import run_entropy_experiment
 from alphaforge.h03_event_clustering import run_event_clustering_experiment
 from alphaforge.h04_impact_convexity import run_impact_convexity_experiment
 from alphaforge.h07_response_kernel import run_response_kernel_experiment
+from alphaforge.h10_state_transitions import run_state_transition_experiment
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
 st.title("ALPHAFORGE")
@@ -147,6 +148,36 @@ if uploaded is not None:
             st.download_button("Download H07 predictions",
                 st.session_state["h07_predictions"].to_csv(index=False),
                 file_name="h07_oos_predictions.csv", mime="text/csv")
+
+        st.divider()
+        st.markdown("## Experiment 05 · State-transition discontinuity (H10)")
+        st.write("Do transitions between volatility, flow and entropy states add predictive information beyond knowing the current state?")
+        st.caption("Eight online states are built from trailing volatility, absolute trade-bar OFI and trade-sign entropy. State thresholds use no future observations.")
+        state_col1, state_col2 = st.columns(2)
+        state_window = state_col1.selectbox("State normalisation window", [30, 40, 60, 90, 120], index=2)
+        transition_window = state_col2.selectbox("Transition-history window", [30, 40, 60, 90, 120], index=2)
+        if st.button("Run H10 experiment"):
+            with st.spinner("Building online market states and fitting walk-forward models..."):
+                h10_predictions, h10_report = run_state_transition_experiment(
+                    raw, bar_seconds=bar_seconds, horizon=horizon,
+                    n_splits=folds, min_train_bars=50,
+                    state_window=state_window,
+                    transition_window=transition_window)
+            if h10_report["status"] != "completed":
+                st.warning(f"Insufficient sample: {h10_report}")
+            else:
+                st.session_state["h10_results"] = pd.DataFrame(h10_report["results"])
+                st.session_state["h10_predictions"] = h10_predictions
+        if "h10_results" in st.session_state:
+            st.markdown("### H10 out-of-sample comparison")
+            st.dataframe(st.session_state["h10_results"], use_container_width=True, hide_index=True)
+            st.plotly_chart(px.bar(st.session_state["h10_results"], x="family", y="spearman_ic",
+                                   title="H10 pooled walk-forward Spearman IC",
+                                   hover_data=["observations", "directional_accuracy", "bh_q_value"]),
+                            use_container_width=True)
+            st.download_button("Download H10 predictions",
+                st.session_state["h10_predictions"].to_csv(index=False),
+                file_name="h10_oos_predictions.csv", mime="text/csv")
     except Exception as exc:
         st.error(f"Could not process the uploaded file: {exc}")
 else:
