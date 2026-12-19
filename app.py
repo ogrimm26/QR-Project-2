@@ -648,7 +648,7 @@ with data_tab_fred:
     st.caption("This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. [FRED API Terms of Use](https://fred.stlouisfed.org/docs/api/terms_of_use.html).")
     fred_key = st.text_input("FRED API key", value="", type="password",
                              help="Session-only input; preferably configure FRED_API_KEY as an environment variable.")
-    fred_ids = st.text_input("FRED series IDs", value="DGS10,DGS2,CPIAUCSL,UNRATE")
+    fred_ids = st.text_input("FRED series IDs", value="DGS10,DGS2,DGS3MO,BAA10Y,AAA10Y,CPIAUCSL,UNRATE,FEDFUNDS")
     fred_left, fred_middle, fred_right = st.columns(3)
     fred_start = fred_left.date_input("Observation start", value=pd.Timestamp("2000-01-01").date(), key="fred_start")
     fred_end = fred_middle.date_input("Observation end", value=pd.Timestamp.today().date(), key="fred_end")
