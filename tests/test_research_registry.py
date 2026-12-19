@@ -5,7 +5,8 @@ import json
 import pytest
 
 from alphaforge.experiment_ledger import (
-    list_runs, preregister_trial, record_trial_event, register_confirmatory_run,
+    ledger_test_results, list_runs, preregister_trial, record_trial_event,
+    register_confirmatory_run,
 )
 from alphaforge.research_registry import (
     load_manifest,
@@ -123,21 +124,23 @@ def test_confirmatory_ledger_run_requires_matching_registered_manifest(tmp_path)
         ledger_path, "HXX", manifest["family_id"], confirmatory_config,
         rationale="Test exact manifest-bound configuration.",
         primary_metric="primary_metric",
-        preregistered_at="2026-12-18T00:00:00+00:00",
+        preregistered_at="2026-12-19T10:01:00+00:00",
     )
     record_trial_event(
         ledger_path, trial["trial_id"], "started",
-        occurred_at="2026-12-18T00:01:00+00:00",
+        occurred_at="2026-12-19T10:02:00+00:00",
     )
     result = register_confirmatory_run(
         ledger_path, {"family_id": manifest["family_id"], "hypothesis_id": "HXX"},
-        {"primary_metric": 0.12}, manifest_path=manifest_path,
+        {"primary_metric": 0.12, "results": [{"p_value": 0.02}]},
+        manifest_path=manifest_path,
         trial_id=trial["trial_id"],
     )
     run = list_runs(ledger_path)[0]
     assert result["run_id"] == run["run_id"]
     assert run["status"] == "confirmatory"
     assert run["config"]["manifest_hash"] == load_manifest(manifest_path)["manifest_hash"]
+    assert ledger_test_results(ledger_path)[0]["family_id"] == manifest["family_id"]
 
 
 def test_confirmatory_ledger_rejects_mismatched_family_id(tmp_path):
