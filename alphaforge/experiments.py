@@ -7,7 +7,6 @@ from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
-from scipy.stats import spearmanr
 from alphaforge.falsification import circular_shift_test, benjamini_hochberg
 
 from alphaforge.evaluation import purged_walk_forward_splits
