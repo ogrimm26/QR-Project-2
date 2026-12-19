@@ -154,3 +154,22 @@ def test_h16_rejects_long_gaps_that_could_be_missing_archive_chunks():
         assert "coverage gap" in str(exc)
     else:
         raise AssertionError("long archive gap was silently treated as zero activity")
+
+
+
+def test_h18_rejects_long_message_feed_coverage_gaps():
+    events = pd.DataFrame({
+        "timestamp": pd.to_datetime([
+            "2026-01-01T00:00:01Z", "2026-01-01T02:00:01Z"
+        ]),
+        "participant_class": ["high_speed", "high_speed"],
+        "event_type": ["aggressive", "aggressive"],
+        "side": [1, -1],
+        "size": [1.0, 1.0],
+    })
+    try:
+        build_message_pressure_features(events, window=20, min_periods=5)
+    except ValueError as exc:
+        assert "coverage gap" in str(exc)
+    else:
+        raise AssertionError("long message-feed gap was silently zero-filled")
