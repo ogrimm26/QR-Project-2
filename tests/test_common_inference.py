@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from alphaforge.evaluation import summarize_oos_predictions
+from alphaforge.evaluation import paired_oos_comparisons, summarize_oos_predictions
 from alphaforge.statistics import (
     block_bootstrap_ic_ci,
     paired_block_bootstrap_ic_difference,
@@ -64,3 +64,25 @@ def test_common_oos_summary_reports_fold_stability_and_uncertainty():
 def test_common_oos_summary_rejects_missing_contract_columns():
     with pytest.raises(ValueError, match="missing columns"):
         summarize_oos_predictions(pd.DataFrame({"prediction": [1], "target": [1]}))
+
+
+
+def test_paired_comparison_keeps_timestamps_missing_from_challenger():
+    rng = np.random.default_rng(22)
+    target = rng.normal(size=300)
+    baseline = target + rng.normal(size=300)
+    challenger = target + rng.normal(scale=0.4, size=300)
+    rows = []
+    for index in range(300):
+        rows.append({"timestamp": index, "family": "baseline",
+                     "prediction": baseline[index], "target": target[index]})
+        if not 100 <= index < 120:
+            rows.append({"timestamp": index, "family": "challenger",
+                         "prediction": challenger[index], "target": target[index]})
+    result = paired_oos_comparisons(
+        pd.DataFrame(rows), baseline="baseline", horizon=1,
+        n_bootstrap=120, random_state=4,
+    )[0]
+    assert result["observations"] == 280
+    assert result["delta_ic_ci_lower"] <= result["delta_spearman_ic"]
+    assert result["delta_spearman_ic"] > 0
