@@ -175,7 +175,7 @@ def run_leave_one_asset_out_transfer(
                 "fold": fold,
                 "status": "completed",
                 "source_assets": sorted(source_assets),
-                "source_observations": int(len(training)),
+                "source_observations": len(training),
                 "test_observations": len(test),
                 "source_max_label_end": training["label_end_date"].max(),
                 "test_start": test_start,

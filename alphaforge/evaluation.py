@@ -216,3 +216,230 @@ def paired_oos_comparisons(
             "block_length": block_length,
         })
     return results
+
+
+
+def summarize_multi_horizon_predictions(
+    predictions: pd.DataFrame,
+    *,
+    horizon_column: str = "horizon_bars",
+    group_columns: tuple[str, ...] = ("family",),
+    n_bootstrap: int = 300,
+    n_permutations: int = 499,
+    random_state: int = 19,
+) -> list[dict]:
+    """Summarise OOS forecasts by horizon with one BH family across all horizons.
+
+    Input must contain one row per timestamp/horizon/group combination. The
+    horizon is measured in the caller's native observation units (e.g. event
+    bars or trading sessions); horizons from different sampling schemes must
+    not be mixed in one report.
+    """
+    from alphaforge.falsification import benjamini_hochberg
+
+    required = {"timestamp", "prediction", "target", horizon_column, *group_columns}
+    missing = required.difference(predictions.columns)
+    if missing:
+        raise ValueError(f"predictions missing columns: {sorted(missing)}")
+    if predictions.empty:
+        raise ValueError("predictions must not be empty")
+    if not group_columns or group_columns[0] != "family":
+        raise ValueError("group_columns must start with 'family'")
+    frame = predictions.copy()
+    horizon_values = pd.to_numeric(frame[horizon_column], errors="coerce")
+    if (horizon_values.isna().any() or not np.isfinite(horizon_values).all()
+            or (horizon_values < 1).any()
+            or not np.equal(horizon_values, np.floor(horizon_values)).all()):
+        raise ValueError("horizons must be finite positive integers")
+    frame[horizon_column] = horizon_values.astype(int)
+    identity = [horizon_column, "timestamp", *group_columns]
+    if frame.duplicated(identity).any():
+        raise ValueError("duplicate timestamp/horizon/group prediction rows")
+
+    records = []
+    for horizon, horizon_frame in frame.groupby(horizon_column, sort=True):
+        summaries = summarize_oos_predictions(
+            horizon_frame,
+            group_columns=group_columns,
+            horizon=int(horizon),
+            n_bootstrap=n_bootstrap,
+            n_permutations=n_permutations,
+            random_state=random_state,
+        )
+        for record in summaries:
+            records.append({horizon_column: int(horizon), **record})
+
+    # Recompute adjustment over the full horizon × model/family search family.
+    p_values = [row["shift_test_p"] for row in records]
+    q_values = benjamini_hochberg(p_values)
+    for row, q_value in zip(records, q_values):
+        row["bh_q_value"] = float(q_value) if np.isfinite(q_value) else np.nan
+    return records
+
+
+def summarize_research_suite_predictions(
+    predictions: pd.DataFrame,
+    *,
+    experiment_column: str = "experiment",
+    sampling_unit_column: str = "sampling_unit",
+    horizon_column: str = "horizon_bars",
+    group_columns: tuple[str, ...] = ("family",),
+    baseline: str = "baseline",
+    n_bootstrap: int = 300,
+    n_permutations: int = 499,
+    random_state: int = 19,
+) -> tuple[list[dict], list[dict]]:
+    """Evaluate several experiments with multiplicity controlled by sampling unit.
+
+    Each row must be a frozen OOS prediction. Experiments are scored separately
+    because their feature construction and target mechanisms differ. BH
+    correction is then applied jointly across every reported experiment,
+    horizon and model family within each sampling unit. Event-time bars and
+    clock-time bars are never placed in the same correction family.
+
+    Paired comparisons are computed only within each experiment/horizon and
+    use that experiment's declared baseline family. The helper does not pool
+    raw predictions across hypotheses or imply that IC values are economically
+    interchangeable across targets.
+    """
+    required = {
+        "timestamp", "prediction", "target", experiment_column,
+        sampling_unit_column, horizon_column, *group_columns,
+    }
+    missing = required.difference(predictions.columns)
+    if missing:
+        raise ValueError(f"predictions missing columns: {sorted(missing)}")
+    if predictions.empty:
+        raise ValueError("predictions must not be empty")
+    frame = predictions.copy()
+    horizons = pd.to_numeric(frame[horizon_column], errors="coerce")
+    if (horizons.isna().any() or not np.isfinite(horizons).all()
+            or (horizons < 1).any()
+            or not np.equal(horizons, np.floor(horizons)).all()):
+        raise ValueError("horizons must be finite positive integers")
+    frame[horizon_column] = horizons.astype(int)
+    identity = [
+        experiment_column, sampling_unit_column, horizon_column,
+        "timestamp", *group_columns,
+    ]
+    if frame.duplicated(identity).any():
+        raise ValueError("duplicate experiment/sampling-unit/horizon prediction rows")
+    if frame[[experiment_column, sampling_unit_column]].isna().any().any():
+        raise ValueError("experiment and sampling unit labels must be present")
+
+    summaries: list[dict] = []
+    paired: list[dict] = []
+    keys = [experiment_column, sampling_unit_column, horizon_column]
+    for (experiment, sampling_unit, horizon), group in frame.groupby(
+        keys, dropna=False, sort=True
+    ):
+        result = summarize_oos_predictions(
+            group,
+            group_columns=group_columns,
+            horizon=int(horizon),
+            n_bootstrap=n_bootstrap,
+            n_permutations=n_permutations,
+            random_state=random_state,
+        )
+        for record in result:
+            summaries.append({
+                experiment_column: experiment,
+                sampling_unit_column: sampling_unit,
+                horizon_column: int(horizon),
+                **record,
+            })
+        strata_columns = group_columns[1:]
+        strata_groups = (
+            group.groupby(list(strata_columns), dropna=False, sort=True)
+            if strata_columns else [((), group)]
+        )
+        for strata_key, strata_frame in strata_groups:
+            if not isinstance(strata_key, tuple):
+                strata_key = (strata_key,)
+            strata_metadata = dict(zip(strata_columns, strata_key))
+            if baseline not in set(strata_frame["family"].dropna()):
+                continue
+            comparisons = paired_oos_comparisons(
+                strata_frame,
+                baseline=baseline,
+                family_column="family",
+                horizon=int(horizon),
+                n_bootstrap=max(100, n_bootstrap),
+                random_state=random_state,
+            )
+            paired.extend({
+                experiment_column: experiment,
+                sampling_unit_column: sampling_unit,
+                horizon_column: int(horizon),
+                **strata_metadata,
+                **record,
+            } for record in comparisons)
+
+    # Correct across the complete experiment × horizon × family search set,
+    # but keep event-time and clock-time units separate.
+    from alphaforge.falsification import benjamini_hochberg
+    for sampling_unit in frame[sampling_unit_column].dropna().unique():
+        indices = [
+            index for index, row in enumerate(summaries)
+            if row[sampling_unit_column] == sampling_unit
+        ]
+        q_values = benjamini_hochberg([
+            summaries[index]["shift_test_p"] for index in indices
+        ])
+        for index, q_value in zip(indices, q_values):
+            summaries[index]["bh_q_value"] = (
+                float(q_value) if np.isfinite(q_value) else np.nan
+            )
+    return summaries, paired
+
+
+
+def paired_multi_horizon_comparisons(
+    predictions: pd.DataFrame,
+    *,
+    baseline: str,
+    horizon_column: str = "horizon_bars",
+    family_column: str = "family",
+    strata_columns: tuple[str, ...] = ("model",),
+    n_bootstrap: int = 500,
+    random_state: int = 19,
+) -> list[dict]:
+    """Compare each family with a baseline separately at every horizon/stratum."""
+    required = {
+        "timestamp", "prediction", "target", horizon_column,
+        family_column, *strata_columns,
+    }
+    missing = required.difference(predictions.columns)
+    if missing:
+        raise ValueError(f"predictions missing columns: {sorted(missing)}")
+    frame = predictions.copy()
+    horizons = pd.to_numeric(frame[horizon_column], errors="coerce")
+    if (horizons.isna().any() or not np.isfinite(horizons).all()
+            or (horizons < 1).any()
+            or not np.equal(horizons, np.floor(horizons)).all()):
+        raise ValueError("horizons must be finite positive integers")
+    frame[horizon_column] = horizons.astype(int)
+    identity = [horizon_column, "timestamp", family_column, *strata_columns]
+    if frame.duplicated(identity).any():
+        raise ValueError("duplicate timestamp/horizon/family/stratum rows")
+
+    records = []
+    for horizon, horizon_frame in frame.groupby(horizon_column, sort=True):
+        strata = list(strata_columns)
+        groups = (
+            horizon_frame.groupby(strata, dropna=False, sort=True)
+            if strata else [((), horizon_frame)]
+        )
+        for key, group in groups:
+            if not isinstance(key, tuple):
+                key = (key,)
+            metadata = dict(zip(strata_columns, key))
+            comparisons = paired_oos_comparisons(
+                group, baseline=baseline, family_column=family_column,
+                horizon=int(horizon), n_bootstrap=n_bootstrap,
+                random_state=random_state,
+            )
+            records.extend({
+                horizon_column: int(horizon), **metadata, **comparison,
+            } for comparison in comparisons)
+    return records
