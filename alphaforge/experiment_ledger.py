@@ -394,6 +394,7 @@ def register_confirmatory_run(
     metrics: dict[str, Any],
     *,
     manifest_path: str | Path,
+    trial_id: str,
     git_commit: str | None = None,
     artifacts: dict[str, Any] | None = None,
     notes: str = "",
@@ -401,9 +402,9 @@ def register_confirmatory_run(
 ) -> dict[str, str]:
     """Register a confirmatory result only when its immutable family manifest verifies.
 
-    The manifest binds the run to a predeclared family. The caller must include
-    the matching family_id in config; exploratory runs should continue to use
-    register_run and must not be described as confirmatory.
+    The manifest binds the run to a predeclared family. The exact configuration
+    must also have been preregistered as a trial and explicitly started. The
+    caller must include the matching family_id in config.
     """
     manifest = load_manifest(manifest_path)
     family_id = config.get("family_id")
@@ -415,5 +416,5 @@ def register_confirmatory_run(
     return register_run(
         path, confirmatory_config, metrics, status="confirmatory",
         git_commit=git_commit, artifacts=artifacts, notes=notes,
-        created_at=created_at,
+        created_at=created_at, trial_id=trial_id,
     )
