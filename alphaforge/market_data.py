@@ -1,7 +1,10 @@
 """Public-market data adapters. Raw exchange responses are persisted as tabular data."""
 from __future__ import annotations
+from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
 import pandas as pd
+import requests
 
 def fetch_recent_trades(symbol: str = "BTC/USDT", exchange_id: str = "binance",
                         limit: int = 1000, pages: int = 5) -> pd.DataFrame:
@@ -67,3 +70,54 @@ def save_trades(trades: pd.DataFrame, path: str | Path) -> Path:
     else:
         raise ValueError("Use .parquet or .csv")
     return path
+
+def fetch_binance_monthly_aggtrades(symbol: str, start_month: str,
+                                    end_month: str) -> pd.DataFrame:
+    """Download Binance Spot monthly aggTrades archives for YYYY-MM bounds.
+
+    Binance Spot timestamps are milliseconds before 2025-01 and microseconds
+    from 2025-01 onward. Buyer-maker=True means the aggressor was a seller.
+    """
+    start = pd.Period(start_month, freq="M")
+    end = pd.Period(end_month, freq="M")
+    if start > end:
+        raise ValueError("start_month must not be after end_month")
+    market_symbol = symbol.replace("/", "").replace("-", "").upper()
+    frames = []
+    month = start
+    while month <= end:
+        label = str(month)
+        filename = f"{market_symbol}-aggTrades-{label}.zip"
+        url = (f"https://data.binance.vision/data/spot/monthly/aggTrades/"
+               f"{market_symbol}/{filename}")
+        response = requests.get(url, timeout=90)
+        if response.status_code == 404:
+            raise FileNotFoundError(f"Binance archive not found: {url}")
+        response.raise_for_status()
+        with ZipFile(BytesIO(response.content)) as archive:
+            csv_names = [name for name in archive.namelist() if name.endswith(".csv")]
+            if not csv_names:
+                raise ValueError(f"No CSV found in archive {filename}")
+            raw = pd.read_csv(archive.open(csv_names[0]), header=None,
+                              names=["trade_id", "price", "size", "first_trade_id",
+                                     "last_trade_id", "timestamp_raw",
+                                     "is_buyer_maker", "is_best_match"])
+        raw["timestamp_raw"] = pd.to_numeric(raw["timestamp_raw"], errors="coerce")
+        raw = raw.dropna(subset=["timestamp_raw", "price", "size"])
+        unit = "us" if month >= pd.Period("2025-01", freq="M") else "ms"
+        buyer_maker = raw["is_buyer_maker"].astype(str).str.lower().isin(
+            {"true", "1"})
+        frame = pd.DataFrame({
+            "timestamp": pd.to_datetime(raw["timestamp_raw"].astype("int64"),
+                                        unit=unit, utc=True),
+            "price": pd.to_numeric(raw["price"]),
+            "size": pd.to_numeric(raw["size"]),
+            "side": (~buyer_maker).map({True: 1, False: -1}).to_numpy(),
+            "trade_id": raw["trade_id"].astype(str),
+        })
+        frames.append(frame)
+        month += 1
+    if not frames:
+        return pd.DataFrame(columns=["timestamp", "price", "size", "side", "trade_id"])
+    return pd.concat(frames, ignore_index=True).sort_values(
+        "timestamp").drop_duplicates("trade_id").reset_index(drop=True)
