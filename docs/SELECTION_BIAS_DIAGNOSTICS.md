@@ -109,6 +109,9 @@ report = white_reality_check(
 
 The p-value is selection-adjusted across the submitted strategy columns. It
 depends on the completeness of that family and on the block-length choice.
+The dashboard can append the complete diagnostics and input fingerprint to the
+experiment ledger; pre-register the displayed configuration and append a
+`started` event before running it to bind the result to a trial family.
 Report sensitivity to plausible average block lengths. This implementation
 is White's Reality Check, not Hansen's SPA test; the latter's studentisation
 and consistent treatment of poor alternatives remain separate work. Neither
