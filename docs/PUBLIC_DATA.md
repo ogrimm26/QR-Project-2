@@ -18,8 +18,11 @@ Example:
     )
 
 Pass vintage_date="2020-03-15" to request values known at that historical
-vintage (ALFRED semantics). The output retains realtime_start and realtime_end.
-Missing values represented by a dot remain NaN; no interpolation is performed.
+vintage (ALFRED semantics). Pass all_vintages=True to retrieve the full
+revision history, including realtime_start and realtime_end, with offset
+pagination. Full vintage history is required to reconstruct point-in-time
+features; a single vintage is only a snapshot. Missing values represented by
+a dot remain NaN; no interpolation is performed.
 
 ## Yahoo Finance
 
