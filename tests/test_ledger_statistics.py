@@ -123,7 +123,7 @@ def test_preregistered_trial_is_frozen_and_run_must_match(tmp_path):
         preregistered_at="2026-12-19T10:00:00+00:00",
     )
     assert trial["config_hash"] == configuration_hash(
-        {"hypothesis_id": "H02", **config}
+        {"hypothesis_id": "H02", "evidence_stage": "exploratory", **config}
     )
     record_trial_event(
         path, trial["trial_id"], "started",
