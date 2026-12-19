@@ -80,6 +80,7 @@ def run_macro_financial_experiment(
     timestamps = usable["decision_date"].to_numpy()
     prediction_rows = []
     folds_used = 0
+    threshold_history = {}
     test_size = max(10, len(usable) // (n_splits + 2))
     for fold, (train_idx, test_idx) in enumerate(purged_walk_forward_splits(
         len(usable), n_splits=n_splits, test_size=test_size, embargo=horizon
@@ -89,7 +90,44 @@ def run_macro_financial_experiment(
         if not np.isfinite(y[train_idx]).all() or not np.isfinite(y[test_idx]).all():
             continue
         volatility_cut = float(np.median(x_base[train_idx, 2]))
-        regimes = np.where(x_base[test_idx, 2] >= volatility_cut, "high_volatility", "low_volatility")
+        regimes = np.where(
+            x_base[test_idx, 2] >= volatility_cut, "high_volatility", "low_volatility"
+        )
+        regime_axes = {"volatility": regimes}
+        macro_regime_specs = {
+            "policy": ("FEDFUNDS__change", "absolute_upper_quartile",
+                       "policy_shift", "policy_stable"),
+            "inflation": ("CPIAUCSL__yoy_pct_change", "upper_median",
+                          "inflation_acceleration", "lower_inflation_momentum"),
+            "credit": ("BAA10Y_AAA10Y_spread", "upper_median",
+                       "credit_stress", "lower_credit_stress"),
+        }
+        fold_thresholds = {}
+        for axis, (feature, rule, high_label, low_label) in macro_regime_specs.items():
+            if feature not in usable.columns:
+                continue
+            train_values = pd.to_numeric(
+                usable.iloc[train_idx][feature], errors="coerce"
+            ).to_numpy(dtype=float)
+            test_values = pd.to_numeric(
+                usable.iloc[test_idx][feature], errors="coerce"
+            ).to_numpy(dtype=float)
+            finite_train = train_values[np.isfinite(train_values)]
+            if not len(finite_train):
+                continue
+            if rule == "absolute_upper_quartile":
+                threshold = float(np.quantile(np.abs(finite_train), 0.75))
+                high_mask = np.abs(test_values) >= threshold
+            else:
+                threshold = float(np.median(finite_train))
+                high_mask = test_values >= threshold
+            labels = np.where(high_mask, high_label, low_label).astype(object)
+            labels[~np.isfinite(test_values)] = "unclassified"
+            regime_axes[axis] = labels
+            fold_thresholds[axis] = {
+                "feature": feature, "rule": rule, "threshold": threshold,
+                "high_state": high_label, "low_state": low_label,
+            }
         models = {
             "market_only": (x_base, make_pipeline(
                 SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=alpha)
@@ -102,13 +140,17 @@ def run_macro_financial_experiment(
         for family, (features, model) in models.items():
             model.fit(features[train_idx], y[train_idx])
             predicted = model.predict(features[test_idx])
-            prediction_rows.extend({
-                "timestamp": timestamps[index], "fold": fold,
-                "family": family, "prediction": float(value),
-                "target": float(y[index]),
-                "regime": str(regime),
-            } for index, value, regime in zip(test_idx, predicted, regimes))
+            for offset, (index, value) in enumerate(zip(test_idx, predicted)):
+                row = {
+                    "timestamp": timestamps[index], "fold": fold,
+                    "family": family, "prediction": float(value),
+                    "target": float(y[index]),
+                }
+                for axis, labels in regime_axes.items():
+                    row[f"{axis}_regime"] = str(labels[offset])
+                prediction_rows.append(row)
         folds_used += 1
+        threshold_history[str(fold)] = fold_thresholds
     predictions = pd.DataFrame(prediction_rows)
     if predictions.empty:
         return predictions, {"status": "insufficient_data", "folds": 0}
@@ -117,18 +159,28 @@ def run_macro_financial_experiment(
         n_bootstrap=n_bootstrap, n_permutations=n_permutations,
         random_state=random_state, directional_metric=True,
     )
-    regime_results = summarize_oos_predictions(
-        predictions, group_columns=("family", "regime"), horizon=horizon,
-        n_bootstrap=n_bootstrap, n_permutations=n_permutations,
-        random_state=random_state, directional_metric=True,
-    )
+    regime_results = []
     regime_comparisons = []
-    for regime, group in predictions.groupby("regime", sort=True):
-        for comparison in paired_oos_comparisons(
-            group, baseline="market_only", horizon=horizon,
-            n_bootstrap=n_bootstrap, random_state=random_state,
-        ):
-            regime_comparisons.append({"regime": regime, **comparison})
+    axes = sorted(
+        column.removesuffix("_regime")
+        for column in predictions.columns if column.endswith("_regime")
+    )
+    for axis in axes:
+        column = f"{axis}_regime"
+        axis_results = summarize_oos_predictions(
+            predictions, group_columns=("family", column), horizon=horizon,
+            n_bootstrap=n_bootstrap, n_permutations=n_permutations,
+            random_state=random_state, directional_metric=True,
+        )
+        regime_results.extend({"regime_axis": axis, **item} for item in axis_results)
+        for state, group in predictions.groupby(column, sort=True):
+            for comparison in paired_oos_comparisons(
+                group, baseline="market_only", horizon=horizon,
+                n_bootstrap=n_bootstrap, random_state=random_state,
+            ):
+                regime_comparisons.append({
+                    "regime_axis": axis, "regime": state, **comparison
+                })
     paired = paired_oos_comparisons(
         predictions, baseline="market_only", horizon=horizon,
         n_bootstrap=n_bootstrap, random_state=random_state,
@@ -141,6 +193,7 @@ def run_macro_financial_experiment(
         "results": results, "paired_comparisons": paired,
         "regime_results": regime_results,
         "regime_comparisons": regime_comparisons,
+        "regime_thresholds": threshold_history,
         "target": "forward_log_return",
         "decision_time": "market close; macro vintage strictly before decision date",
         "horizon": horizon, "fold_embargo": horizon, "ridge_alpha": alpha,
