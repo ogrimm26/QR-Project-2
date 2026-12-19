@@ -31,7 +31,8 @@ A market can exhibit little directional information in raw returns while its *re
 | H15 | Combining weak, conditionally independent mechanisms improves net alpha more robustly than selecting the strongest standalone signal. | Conditional ensemble and redundancy penalty |
 | H16 | Activity and price-response surprises relative to prior same-time-of-day norms add information. | Intraday seasonal robust z-scores |
 | H17 | Common cross-asset liquidity stress forecasts target-asset risk. | Cross-sectional commonality, stress breadth and dispersion |
-| H18 | Unexpected participant-class message pressure forecasts illiquidity. | Aggressive/add/cancel message pressure surprise |
+| H18 | Unexpected participant-class message pressure forecasts illiquidity. | Aggressive/add/cancel/update message pressure surprise |
+| H19 | Common international currency order flow predicts crypto cross-sectional returns. | World-flow factor, breadth and dispersion |
 
 These are falsifiable research questions, not presumed findings. H05/H13 require multi-venue or order-book data; H18 requires participant-classified order messages. They remain explicitly data-gated.
 
@@ -52,11 +53,11 @@ See the [scientific audit](docs/SCIENTIFIC_AUDIT.md) for a measurement-by-measur
 
 The first executable study compares momentum, order-flow imbalance, trade-sign entropy, and entropy-conditioned flow interactions. It uses fold-isolated Ridge and histogram gradient boosting models, expanding walk-forward folds, circular-shift null diagnostics, and Benjamini-Hochberg adjustment across the model family. The preferred research input is the Binance monthly Spot aggTrades archive; a recent CCXT fetcher is retained for quick smoke tests. The archive loader accounts for the Spot timestamp change to microseconds from 2025-01 onward.
 
-Protocols: [H01](docs/EXPERIMENT_H01.md), [H02](docs/EXPERIMENT_H02.md), [H03](docs/EXPERIMENT_H03.md), [H04](docs/EXPERIMENT_H04.md), [H06](docs/EXPERIMENT_H06.md), [H07](docs/EXPERIMENT_H07.md), [H09](docs/EXPERIMENT_H09.md), [H10](docs/EXPERIMENT_H10.md), [H11](docs/EXPERIMENT_H11.md), [H12](docs/EXPERIMENT_H12.md), [H14](docs/EXPERIMENT_H14.md), [H15](docs/EXPERIMENT_H15.md), [H16](docs/EXPERIMENT_H16.md), [H17](docs/EXPERIMENT_H17.md), [H18](docs/EXPERIMENT_H18.md), and the [H05/H08/H13 data-gated specifications](docs/DATA_GATED_HYPOTHESES.md). H03 tests event intensity conditioned on a trade-based resilience proxy; H04 compares linear OFI with a trailing quadratic impact specification; H07 estimates the lagged flow-to-return response profile; H10 tests whether transitions between online market states add information beyond state levels.
+Protocols: [H01](docs/EXPERIMENT_H01.md), [H02](docs/EXPERIMENT_H02.md), [H03](docs/EXPERIMENT_H03.md), [H04](docs/EXPERIMENT_H04.md), [H06](docs/EXPERIMENT_H06.md), [H07](docs/EXPERIMENT_H07.md), [H09](docs/EXPERIMENT_H09.md), [H10](docs/EXPERIMENT_H10.md), [H11](docs/EXPERIMENT_H11.md), [H12](docs/EXPERIMENT_H12.md), [H14](docs/EXPERIMENT_H14.md), [H15](docs/EXPERIMENT_H15.md), [H16](docs/EXPERIMENT_H16.md), [H17](docs/EXPERIMENT_H17.md), [H18](docs/EXPERIMENT_H18.md), [H19](docs/EXPERIMENT_H19.md), and the [H05/H08/H13 data-gated specifications](docs/DATA_GATED_HYPOTHESES.md). H03 tests event intensity conditioned on a trade-based resilience proxy; H04 compares linear OFI with a trailing quadratic impact specification; H07 estimates the lagged flow-to-return response profile; H10 tests whether transitions between online market states add information beyond state levels.
 
 ## Additional research directions
 
-H16 controls for intraday periodicity before calling activity unusual. H17 tests cross-asset liquidity commonality using daily Amihud proxies and is explicitly a risk-forecasting exercise. H18 builds participant-class message-pressure features but does not run a forecast without the required classified order-message feed. Recent literature motivating these designs is linked in the individual protocols.
+H16 controls for intraday periodicity before calling activity unusual. H17 tests cross-asset liquidity commonality using daily Amihud proxies and is explicitly a risk-forecasting exercise. H18 builds participant-class message-pressure features but does not run a forecast without the required classified order-message feed. H19 builds global currency-flow features but requires international currency order-flow data, not spot FX returns. Recent literature motivating these designs is linked in the individual protocols.
 
 ## Shared execution layer
 
@@ -64,7 +65,7 @@ All experiments can export timestamped OOS predictions for the common execution 
 
 ## Initial implementation
 
-The current executable research suite includes H01-H04, H06-H07, H09-H12, H14-H17; H05/H08/H13/H18 remain data-gated or feature-only as described in their protocols. Daily OHLCV can validate lower-frequency hypotheses; order-book claims require message-level data and must not be inferred from OHLCV.
+The current executable research suite includes H01-H04, H06-H07, H09-H12, H14-H17; H05/H08/H13/H18/H19 remain data-gated or feature-only as described in their protocols. Daily OHLCV can validate lower-frequency hypotheses; order-book claims require message-level data and must not be inferred from OHLCV.
 
 ## Data provenance
 
