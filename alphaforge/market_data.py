@@ -121,3 +121,45 @@ def fetch_binance_monthly_aggtrades(symbol: str, start_month: str,
         return pd.DataFrame(columns=["timestamp", "price", "size", "side", "trade_id"])
     return pd.concat(frames, ignore_index=True).sort_values(
         "timestamp").drop_duplicates("trade_id").reset_index(drop=True)
+
+def fetch_binance_daily_aggtrades(symbol: str, start_date: str,
+                                  end_date: str) -> pd.DataFrame:
+    """Download Binance Spot daily aggTrades archives for inclusive YYYY-MM-DD bounds."""
+    start = pd.Timestamp(start_date).normalize()
+    end = pd.Timestamp(end_date).normalize()
+    if start > end:
+        raise ValueError("start_date must not be after end_date")
+    market_symbol = symbol.replace("/", "").replace("-", "").upper()
+    frames = []
+    for day in pd.date_range(start, end, freq="D"):
+        label = day.strftime("%Y-%m-%d")
+        filename = f"{market_symbol}-aggTrades-{label}.zip"
+        url = (f"https://data.binance.vision/data/spot/daily/aggTrades/"
+               f"{market_symbol}/{filename}")
+        response = requests.get(url, timeout=90)
+        if response.status_code == 404:
+            raise FileNotFoundError(f"Binance archive not found: {url}")
+        response.raise_for_status()
+        with ZipFile(BytesIO(response.content)) as archive:
+            csv_names = [name for name in archive.namelist() if name.endswith(".csv")]
+            if not csv_names:
+                raise ValueError(f"No CSV found in archive {filename}")
+            raw = pd.read_csv(archive.open(csv_names[0]), header=None,
+                              names=["trade_id", "price", "size", "first_trade_id",
+                                     "last_trade_id", "timestamp_raw",
+                                     "is_buyer_maker", "is_best_match"])
+        raw["timestamp_raw"] = pd.to_numeric(raw["timestamp_raw"], errors="coerce")
+        raw = raw.dropna(subset=["timestamp_raw", "price", "size"])
+        unit = "us" if day >= pd.Timestamp("2025-01-01") else "ms"
+        buyer_maker = raw["is_buyer_maker"].astype(str).str.lower().isin(
+            {"true", "1"})
+        frames.append(pd.DataFrame({
+            "timestamp": pd.to_datetime(raw["timestamp_raw"].astype("int64"),
+                                        unit=unit, utc=True),
+            "price": pd.to_numeric(raw["price"]),
+            "size": pd.to_numeric(raw["size"]),
+            "side": (~buyer_maker).map({True: 1, False: -1}).to_numpy(),
+            "trade_id": raw["trade_id"].astype(str),
+        }))
+    return pd.concat(frames, ignore_index=True).sort_values(
+        "timestamp").drop_duplicates("trade_id").reset_index(drop=True)
