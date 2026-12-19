@@ -137,7 +137,9 @@ def register_run(
         raise TypeError("metrics must be a dictionary")
     if not status.strip():
         raise ValueError("status must be non-empty")
-    config_json = _canonical_json(config)
+    stored_config = dict(config)
+    stored_config.setdefault("evidence_stage", "exploratory")
+    config_json = _canonical_json(stored_config)
     metrics_json = _canonical_json(metrics)
     artifacts_json = _canonical_json(artifacts or {})
     config_hash = hashlib.sha256(config_json.encode("utf-8")).hexdigest()
