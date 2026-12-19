@@ -49,3 +49,78 @@ def strategy_metrics(signal: pd.Series, forward_return: pd.Series,
             "net_return": float(wealth.iloc[-1] - 1),
             "turnover": float(turnover.mean()),
             "max_drawdown": float(drawdown.min())}
+
+
+
+def summarize_oos_predictions(
+    predictions: pd.DataFrame,
+    *,
+    group_columns: tuple[str, ...] = ("family",),
+    horizon: int = 1,
+    n_bootstrap: int = 300,
+    n_permutations: int = 499,
+    random_state: int = 19,
+) -> list[dict]:
+    """Apply a common OOS reporting contract to timestamped prediction rows."""
+    from scipy.stats import spearmanr
+    from alphaforge.falsification import benjamini_hochberg, circular_shift_test
+    from alphaforge.statistics import block_bootstrap_ic_ci
+
+    required = {"prediction", "target", "timestamp", *group_columns}
+    missing = required.difference(predictions.columns)
+    if missing:
+        raise ValueError(f"predictions missing columns: {sorted(missing)}")
+    if horizon < 1:
+        raise ValueError("horizon must be positive")
+    reports = []
+    grouped = predictions.groupby(list(group_columns), dropna=False, sort=True)
+    for key, group in grouped:
+        group = group.sort_values("timestamp", kind="mergesort")
+        x = pd.to_numeric(group["prediction"], errors="coerce").to_numpy(dtype=float)
+        y = pd.to_numeric(group["target"], errors="coerce").to_numpy(dtype=float)
+        valid = np.isfinite(x) & np.isfinite(y)
+        x_valid, y_valid = x[valid], y[valid]
+        if len(x_valid) < 10:
+            continue
+        ic = float(spearmanr(x_valid, y_valid).statistic)
+        block_length = min(len(x), max(5, 2 * horizon))
+        interval = block_bootstrap_ic_ci(
+            x, y, block_length=block_length, n_bootstrap=n_bootstrap,
+            random_state=random_state,
+        )
+        null = circular_shift_test(
+            x, y, n_permutations=n_permutations,
+            min_shift=max(5, 2 * horizon), random_state=random_state,
+        )
+        fold_ics = []
+        if "fold" in group:
+            for _, fold_group in group.groupby("fold", sort=True):
+                pair = fold_group[["prediction", "target"]].apply(
+                    pd.to_numeric, errors="coerce"
+                ).dropna()
+                if len(pair) >= 10 and pair.nunique().min() > 1:
+                    fold_ics.append(float(spearmanr(
+                        pair["prediction"], pair["target"]
+                    ).statistic))
+        label = key if isinstance(key, tuple) else (key,)
+        record = dict(zip(group_columns, label))
+        record.update({
+            "observations": int(valid.sum()),
+            "spearman_ic": ic,
+            "ic_ci_lower": interval["lower"],
+            "ic_ci_upper": interval["upper"],
+            "ic_block_length": int(block_length),
+            "shift_test_p": null["p_value"],
+            "directional_accuracy": float((np.sign(x_valid) == np.sign(y_valid)).mean()),
+            "mae": float(np.mean(np.abs(x_valid - y_valid))),
+            "rmse": float(np.sqrt(np.mean((x_valid - y_valid) ** 2))),
+            "fold_count": len(fold_ics),
+            "fold_ic_mean": float(np.mean(fold_ics)) if fold_ics else np.nan,
+            "fold_ic_std": float(np.std(fold_ics, ddof=1)) if len(fold_ics) > 1 else np.nan,
+            "positive_fold_fraction": float(np.mean(np.asarray(fold_ics) > 0)) if fold_ics else np.nan,
+        })
+        reports.append(record)
+    q_values = benjamini_hochberg([item["shift_test_p"] for item in reports])
+    for item, q_value in zip(reports, q_values):
+        item["bh_q_value"] = float(q_value) if np.isfinite(q_value) else np.nan
+    return reports
