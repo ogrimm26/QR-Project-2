@@ -159,7 +159,13 @@ def run_macro_financial_experiment(
             "credit": ("BAA10Y_AAA10Y_spread", "upper_median",
                        "credit_stress", "lower_credit_stress"),
         }
-        fold_thresholds = {}
+        fold_thresholds = {
+            "volatility": {
+                "feature": "market_volatility_20", "rule": "training_median",
+                "threshold": volatility_cut,
+                "high_state": "high_volatility", "low_state": "low_volatility",
+            }
+        }
         for axis, (feature, rule, high_label, low_label) in macro_regime_specs.items():
             if feature not in usable.columns:
                 continue
