@@ -218,7 +218,7 @@ if uploaded is not None:
             st.download_button("Download H09 predictions",
                 st.session_state["h09_predictions"].to_csv(index=False),
                 file_name="h09_oos_predictions.csv", mime="text/csv")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - surface malformed uploads in the dashboard
         st.error(f"Could not process the uploaded file: {exc}")
 else:
     st.info("No empirical result is displayed until timestamped trade data is supplied and the experiment is run.")
@@ -262,15 +262,14 @@ if daily_uploaded is not None:
             st.download_button("Download daily OOS predictions",
                 st.session_state["daily_suite_predictions"].to_csv(index=False),
                 file_name="alphaforge_daily_oos_predictions.csv", mime="text/csv")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - surface malformed uploads in the dashboard
         st.error(f"Daily experiment failed: {exc}")
 
 st.markdown("## Cross-asset transfer (H12)")
 st.caption("Upload two daily OHLCV files. The first is the target asset; the second is a source asset. This is a daily-data transfer baseline, not order-book microstructure transfer.")
 target_upload = st.file_uploader("Target asset OHLCV", type=["csv"], key="h12_target")
 source_upload = st.file_uploader("Source asset OHLCV", type=["csv"], key="h12_source")
-if target_upload is not None and source_upload is not None:
-    if st.button("Run H12 transfer experiment"):
+if target_upload is not None and source_upload is not None and st.button("Run H12 transfer experiment"):
         target_bars = pd.read_csv(BytesIO(target_upload.getvalue()))
         source_bars = pd.read_csv(BytesIO(source_upload.getvalue()))
         h12_predictions, h12_report = run_microstructure_transfer_experiment(
@@ -301,7 +300,7 @@ if book_upload is not None and st.button("Build data-gated features"):
         st.dataframe(gated_features.tail(100), use_container_width=True)
         st.download_button("Download gated features", gated_features.to_csv(index=True),
                            file_name="alphaforge_data_gated_features.csv", mime="text/csv")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - surface malformed uploads in the dashboard
         st.error(f"Required market-data schema not satisfied: {exc}")
 
 st.markdown("### Research discipline")
