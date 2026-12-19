@@ -94,7 +94,8 @@ def block_bootstrap_ic_ci(
     if np.ptp(valid_pairs[:, 0]) == 0 or np.ptp(valid_pairs[:, 1]) == 0:
         return {"estimate": float("nan"), "lower": float("nan"), "upper": float("nan"),
                 "confidence": confidence, "block_length": block_length,
-                "n_bootstrap": n_bootstrap, "observations": int(valid.sum())}
+                "n_bootstrap": n_bootstrap, "observations": int(valid.sum()),
+                "time_axis_observations": len(pairs)}
     estimate = float(spearmanr(valid_pairs[:, 0], valid_pairs[:, 1]).statistic)
     if not np.isfinite(estimate):
         return {"estimate": float("nan"), "lower": float("nan"), "upper": float("nan"),
@@ -124,6 +125,7 @@ def block_bootstrap_ic_ci(
         "block_length": block_length,
         "n_bootstrap": n_bootstrap,
         "observations": int(valid.sum()),
+        "time_axis_observations": len(pairs),
     }
 
 
