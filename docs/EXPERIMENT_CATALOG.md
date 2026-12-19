@@ -20,12 +20,12 @@ This catalogue distinguishes executable prototypes from feature-only data-gated 
 | H14 | Forecast disagreement helps timing | Ridge / gradient-boosting ensemble disagreement and confidence weighting | Daily OHLCV; prototype |
 | H15 | Mechanism-diverse ensembles improve robustness | Separate trend, range-risk and liquidity models with equal-weight aggregation | Daily OHLCV; prototype |
 | H16 | Intraday seasonal liquidity shocks | Prior-session same-UTC-slot robust surprises in event count, volume, OFI and absolute returns | Trades; executable prototype |
-| H17 | Cross-asset liquidity commonality | Cross-sectional median stress, breadth and dispersion of trailing-standardised daily Amihud proxies | Multi-asset daily OHLCV; executable prototype |
-| H18 | Unexpected message-traffic pressure | Participant-class signed pressure from aggressive/add/cancel/update messages, standardised causally | Classified order messages; feature-only data gate |
-| H19 | World currency order-flow transmission | Lagged-standardised global currency flow, breadth and dispersion merged into crypto panel | International currency order flow; feature-only data gate |
 | H16 | Intraday seasonal liquidity shocks | Prior-session same-UTC-slot robust surprises in event count, volume, OFI and absolute returns | Trades; executable prototype |
 | H17 | Cross-asset liquidity commonality | Cross-sectional median stress, breadth and dispersion of trailing-standardised daily Amihud proxies | Multi-asset daily OHLCV; executable prototype |
+| H17 | Cross-asset liquidity commonality | Cross-sectional median stress, breadth and dispersion of trailing-standardised daily Amihud proxies | Multi-asset daily OHLCV; executable prototype |
+| H18 | Unexpected message-traffic pressure | Participant-class signed pressure from aggressive/add/cancel/update messages, standardised causally | Classified order messages; feature-only data gate |
 | H18 | Unexpected message-traffic pressure | Participant-class signed pressure from aggressive/add/cancel messages, standardised causally | Classified order messages; feature-only data gate |
+| H19 | World currency order-flow transmission | Lagged-standardised global currency flow, breadth and dispersion merged into crypto panel | International currency order flow; feature-only data gate |
 
 ## Shared evaluation contract
 
