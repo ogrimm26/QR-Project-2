@@ -13,9 +13,22 @@ from typing import Any
 SCHEMA_VERSION = 1
 
 
+def _json_safe(value: Any) -> Any:
+    """Convert common scientific Python values to strict, portable JSON values."""
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if hasattr(value, "item"):
+        return _json_safe(value.item())
+    if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+        return None
+    return value
+
+
 def _canonical_json(value: Any) -> str:
-    """Serialize configuration/results deterministically; reject NaN and infinity."""
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    """Serialize configuration/results deterministically with strict JSON semantics."""
+    return json.dumps(_json_safe(value), sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 def configuration_hash(config: dict[str, Any]) -> str:
