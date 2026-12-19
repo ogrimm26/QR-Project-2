@@ -92,6 +92,8 @@ def test_h17_experiment_compares_commonality_with_target_baseline():
     )
     assert report["status"] == "completed"
     assert set(predictions.family) == {"baseline", "commonality"}
+    assert "A" not in report["peer_assets"]
+    assert report["target_excluded_from_common_factor"]
     assert report["paired_comparisons_vs_baseline"]
 
 
