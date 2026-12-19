@@ -870,6 +870,25 @@ else:
                     labels={"state": "Held-out state", "delta_spearman_ic": "Δ Spearman IC"},
                 ), use_container_width=True)
                 st.dataframe(regime_comparisons, use_container_width=True, hide_index=True)
+            conditional_loss = pd.DataFrame(report.get("conditional_loss_tests", []))
+            if not conditional_loss.empty:
+                st.markdown("### Conditional forecast-loss test")
+                st.caption("Positive MAE improvement means the macro model has lower absolute forecast error. HAC standard errors use at least five lags; groups with fewer than 20 observations are descriptive only.")
+                st.dataframe(conditional_loss, use_container_width=True, hide_index=True)
+                eligible_loss = conditional_loss.dropna(subset=["hac_t"])
+                if not eligible_loss.empty:
+                    eligible_loss = eligible_loss.copy()
+                    eligible_loss["state"] = (
+                        eligible_loss["regime_axis"] + " · " + eligible_loss["regime"]
+                    )
+                    st.plotly_chart(px.bar(
+                        eligible_loss, x="mae_improvement", y="state",
+                        orientation="h",
+                        error_x=(eligible_loss["ci_upper"] - eligible_loss["mae_improvement"]).clip(lower=0),
+                        error_x_minus=(eligible_loss["mae_improvement"] - eligible_loss["ci_lower"]).clip(lower=0),
+                        title="Paired MAE improvement by held-out state · HAC 95% CI",
+                        labels={"state": "Held-out state", "mae_improvement": "Baseline MAE − macro MAE"},
+                    ), use_container_width=True)
             with st.expander("Fold-specific regime thresholds"):
                 st.json(report.get("regime_thresholds", {}))
             st.download_button(
@@ -890,6 +909,7 @@ else:
                      "regime_results": report["regime_results"],
                      "regime_comparisons": report["regime_comparisons"],
                      "regime_thresholds": report["regime_thresholds"],
+                     "conditional_loss_tests": report["conditional_loss_tests"],
                      "folds": report["folds"], "observations": report["observations"]},
                     notes="Exploratory macro-financial test. Not an untouched holdout; review publication timing and regime stability.",
                 )
