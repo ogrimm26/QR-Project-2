@@ -38,7 +38,7 @@ from alphaforge.macro_features import build_macro_market_panel
 from alphaforge.macro_experiment import run_macro_financial_experiment
 from alphaforge.selection_bias import (
     deflated_sharpe_ratio, probabilistic_sharpe_ratio,
-    probability_of_backtest_overfitting,
+    probability_of_backtest_overfitting, white_reality_check,
 )
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
@@ -836,32 +836,53 @@ if selection_returns_file is not None:
         periods_per_year = pbo_right.selectbox(
             "Periods per year", [12, 52, 252, 365], index=2
         )
+        benchmark_choice = st.selectbox(
+            "Reality Check benchmark", ["Zero benchmark", *strategy_returns.columns]
+        )
+        strategy_variants = (
+            strategy_returns if benchmark_choice == "Zero benchmark"
+            else strategy_returns.drop(columns=[benchmark_choice])
+        )
+        if strategy_variants.shape[1] < 2:
+            raise ValueError("at least two strategy columns must remain after selecting the benchmark")
         candidate = st.selectbox(
-            "Candidate strategy for PSR / DSR", list(strategy_returns.columns)
+            "Candidate strategy for PSR / DSR", list(strategy_variants.columns)
+        )
+        average_block_length = st.selectbox(
+            "Reality Check average block length", [5, 10, 20], index=1
         )
         if st.button("Run selection-bias diagnostics", key="run_selection_bias"):
             try:
                 pbo_report = probability_of_backtest_overfitting(
-                    strategy_returns.to_numpy(),
+                    strategy_variants.to_numpy(),
                     n_blocks=pbo_blocks,
                     metric=pbo_metric,
                 )
                 trial_sharpes = (
-                    strategy_returns.mean(axis=0)
-                    / strategy_returns.std(axis=0, ddof=1)
+                    strategy_variants.mean(axis=0)
+                    / strategy_variants.std(axis=0, ddof=1)
                 ).to_numpy(dtype=float)
+                candidate_returns = strategy_variants[candidate].to_numpy()
                 psr_report = probabilistic_sharpe_ratio(
-                    strategy_returns[candidate].to_numpy(),
-                    periods_per_year=periods_per_year,
+                    candidate_returns, periods_per_year=periods_per_year,
                 )
                 dsr_report = deflated_sharpe_ratio(
-                    strategy_returns[candidate].to_numpy(),
-                    trial_sharpes,
+                    candidate_returns, trial_sharpes,
                     periods_per_year=periods_per_year,
+                )
+                benchmark_returns = (
+                    np.zeros(len(strategy_variants))
+                    if benchmark_choice == "Zero benchmark"
+                    else strategy_returns[benchmark_choice].to_numpy()
+                )
+                reality_check_report = white_reality_check(
+                    strategy_variants.to_numpy(), benchmark_returns,
+                    n_bootstrap=999, average_block_length=average_block_length,
                 )
                 st.session_state["selection_bias_report"] = {
                     "pbo": pbo_report, "psr": psr_report, "dsr": dsr_report,
-                    "candidate": str(candidate),
+                    "reality_check": reality_check_report,
+                    "candidate": str(candidate), "benchmark": str(benchmark_choice),
                     "input_sha256": hashlib.sha256(
                         selection_returns_file.getvalue()
                     ).hexdigest(),
@@ -874,7 +895,8 @@ if selection_returns_file is not None:
             pbo_report = report["pbo"]
             psr_report = report["psr"]
             dsr_report = report["dsr"]
-            metric_cols = st.columns(4)
+            reality_check_report = report["reality_check"]
+            metric_cols = st.columns(5)
             metric_cols[0].metric("PBO", f"{pbo_report['pbo']:.1%}")
             metric_cols[1].metric(
                 "PSR · Sharpe > 0",
@@ -885,11 +907,15 @@ if selection_returns_file is not None:
                 f"{dsr_report['deflated_sharpe_ratio']:.1%}",
             )
             metric_cols[3].metric(
+                "White RC p-value", f"{reality_check_report['p_value']:.3f}"
+            )
+            metric_cols[4].metric(
                 "Declared variants", dsr_report["n_trials"]
             )
             st.caption(
                 f"Candidate: {report['candidate']} · "
                 f"{pbo_report['n_partitions']} CSCV partitions · "
+                f"benchmark: {report['benchmark']} · "
                 f"annualised Sharpe {dsr_report['sharpe_annualised']:.3f} · "
                 f"expected maximum benchmark {dsr_report['expected_max_sharpe']:.5f} per period"
             )
@@ -903,8 +929,11 @@ if selection_returns_file is not None:
                 use_container_width=True,
             )
             st.dataframe(logits, use_container_width=True, hide_index=True)
-            with st.expander("Full PSR / DSR reports"):
-                st.json({"psr": psr_report, "dsr": dsr_report})
+            with st.expander("Full PSR / DSR / Reality Check reports"):
+                st.json({
+                    "psr": psr_report, "dsr": dsr_report,
+                    "white_reality_check": reality_check_report,
+                })
     except (ValueError, pd.errors.ParserError) as exc:
         st.error(f"Return matrix is invalid: {exc}")
 
