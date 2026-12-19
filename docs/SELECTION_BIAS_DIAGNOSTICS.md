@@ -90,8 +90,10 @@ including discarded candidates.
 
 ## White's Reality Check
 
-The module implements a max-statistic White Reality Check for a declared
-strategy family against an aligned benchmark. It uses a circular stationary
+The module and dashboard implement a max-statistic White Reality Check for a
+declared strategy family against an aligned benchmark. In the dashboard,
+choose a benchmark column (which is excluded from the candidate family) or
+use a zero-return benchmark. It uses a circular stationary
 bootstrap with geometric block lengths, recentres each strategy's excess
 returns under the joint null, and compares the observed best mean excess return
 with the bootstrap distribution of the maximum across all submitted variants.
