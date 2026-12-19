@@ -969,6 +969,12 @@ if selection_returns_file is not None:
                     "psr": psr_report, "dsr": dsr_report,
                     "white_reality_check": reality_check_report,
                 })
+            st.download_button(
+                "Download selection-bias report (JSON)",
+                json.dumps(report, indent=2, allow_nan=False),
+                file_name="alphaforge_selection_bias_report.json",
+                mime="application/json",
+            )
             if st.button(
                 "Register selection-bias diagnostics in ledger",
                 key="register_selection_bias",
