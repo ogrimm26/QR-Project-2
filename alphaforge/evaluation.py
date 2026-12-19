@@ -166,15 +166,24 @@ def paired_oos_comparisons(
         ].copy()
         if challenger["timestamp"].duplicated().any():
             raise ValueError(f"family {family!r} has duplicate timestamps")
-        aligned = base.merge(challenger, on="timestamp", suffixes=("_base", "_challenger"))
+        aligned = base.merge(
+            challenger, on="timestamp", how="outer",
+            suffixes=("_base", "_challenger"),
+        ).sort_values("timestamp", kind="mergesort")
         if aligned.empty:
             continue
         target_base = aligned["target_base"].to_numpy(dtype=float)
         target_challenger = aligned["target_challenger"].to_numpy(dtype=float)
-        same_target = np.isclose(target_base, target_challenger, rtol=1e-10, atol=1e-12,
-                                 equal_nan=True)
-        aligned = aligned.loc[same_target].sort_values("timestamp", kind="mergesort")
-        if len(aligned) < 10:
+        both_targets = np.isfinite(target_base) & np.isfinite(target_challenger)
+        same_target = both_targets & np.isclose(
+            target_base, target_challenger, rtol=1e-10, atol=1e-12
+        )
+        # Keep the full union time axis. Missing or mismatched predictions stay
+        # as NaN so the moving-block bootstrap cannot bridge those gaps.
+        aligned.loc[~same_target, [
+            "prediction_base", "prediction_challenger", "target_base"
+        ]] = np.nan
+        if int(same_target.sum()) < 10:
             continue
         block_length = min(len(aligned), max(5, 2 * horizon))
         interval = paired_block_bootstrap_ic_difference(
