@@ -36,6 +36,9 @@ def test_macro_experiment_returns_matched_walk_forward_predictions():
     assert report["paired_comparisons"][0]["challenger"] == "macro_augmented"
     assert set(predictions["volatility_regime"]) == {"high_volatility", "low_volatility"}
     assert {"policy_regime", "inflation_regime", "credit_regime"}.issubset(predictions)
+    assert predictions["policy_regime"].nunique() == 2
+    assert predictions["inflation_regime"].nunique() == 2
+    assert predictions["credit_regime"].nunique() == 2
     assert report["regime_results"]
     assert {item["regime_axis"] for item in report["regime_results"]} == {
         "volatility", "policy", "inflation", "credit"
