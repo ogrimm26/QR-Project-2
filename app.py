@@ -31,7 +31,7 @@ from alphaforge.h19_world_order_flow import build_world_order_flow_features
 from alphaforge.public_data import fetch_fred_series, fetch_yahoo_history, metadata_json
 from alphaforge.macro_features import build_macro_market_panel
 from alphaforge.macro_experiment import run_macro_financial_experiment
-from alphaforge.evaluation import paired_multi_horizon_comparisons, summarize_multi_horizon_predictions
+from alphaforge.evaluation import paired_multi_horizon_comparisons, summarize_multi_horizon_predictions, summarize_research_suite_predictions
 from alphaforge.robustness import quantile_spread_report, regime_stability_report
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
@@ -306,6 +306,105 @@ if uploaded is not None:
             st.download_button("Download H07 predictions",
                 st.session_state["h07_predictions"].to_csv(index=False),
                 file_name="h07_oos_predictions.csv", mime="text/csv")
+
+
+        st.divider()
+        st.markdown("## Cross-hypothesis trade-mechanism suite · H01 / H03 / H04 / H07")
+        st.write("Run the four trade-based mechanisms on the same upload, then apply one shared inference contract. Each hypothesis remains a separate experiment; clock-time and event-time results receive separate multiple-testing correction.")
+        st.caption("H03 uses a complete clock-time grid including zero-trade intervals. H01, H04 and H07 use event-time trade bars. Their IC values are not pooled into one score.")
+        if st.button("Run shared H01 / H03 / H04 / H07 suite", type="primary"):
+            suite_predictions = []
+            suite_runs = [
+                ("H01", "event_bars", run_recovery_asymmetry_experiment, {
+                    "bar_seconds": bar_seconds, "horizon": horizon,
+                    "n_splits": folds, "min_train_bars": 50,
+                }),
+                ("H03", "clock_bars", run_event_clustering_experiment, {
+                    "bar_seconds": bar_seconds, "horizon": horizon,
+                    "n_splits": folds, "min_train_bars": 50,
+                    "decay_seconds": 300.0,
+                }),
+                ("H04", "event_bars", run_impact_convexity_experiment, {
+                    "bar_seconds": bar_seconds, "horizon": horizon,
+                    "n_splits": folds, "min_train_bars": 50,
+                    "impact_window": 30,
+                }),
+                ("H07", "event_bars", run_response_kernel_experiment, {
+                    "bar_seconds": bar_seconds, "horizon": horizon,
+                    "n_splits": folds, "min_train_bars": 50,
+                    "kernel_lags": 6, "estimation_window": 120,
+                }),
+            ]
+            suite_reports = {}
+            with st.spinner("Running four independent walk-forward experiments and shared inference..."):
+                for experiment_id, sampling_unit, runner, kwargs in suite_runs:
+                    predictions, report = runner(raw, **kwargs)
+                    suite_reports[experiment_id] = report
+                    if report.get("status") == "completed" and not predictions.empty:
+                        enriched = predictions.copy()
+                        enriched["experiment"] = experiment_id
+                        enriched["sampling_unit"] = sampling_unit
+                        enriched["horizon_bars"] = int(horizon)
+                        suite_predictions.append(enriched)
+            if not suite_predictions:
+                st.warning("No experiment produced sufficient out-of-sample predictions.")
+            else:
+                suite_frame = pd.concat(suite_predictions, ignore_index=True)
+                suite_summary, suite_paired = summarize_research_suite_predictions(
+                    suite_frame,
+                    experiment_column="experiment",
+                    sampling_unit_column="sampling_unit",
+                    horizon_column="horizon_bars",
+                    group_columns=("family",),
+                    baseline="baseline",
+                    n_bootstrap=300,
+                    n_permutations=499,
+                    random_state=19,
+                )
+                st.session_state["trade_suite_predictions"] = suite_frame
+                st.session_state["trade_suite_summary"] = pd.DataFrame(suite_summary)
+                st.session_state["trade_suite_paired"] = pd.DataFrame(suite_paired)
+                st.session_state["trade_suite_reports"] = suite_reports
+                st.session_state["trade_suite_source_hash"] = hashlib.sha256(uploaded.getvalue()).hexdigest()
+        if st.session_state.get("trade_suite_source_hash") == hashlib.sha256(uploaded.getvalue()).hexdigest():
+            suite_summary = st.session_state["trade_suite_summary"]
+            suite_paired = st.session_state["trade_suite_paired"]
+            st.markdown("### Shared out-of-sample results")
+            st.caption("BH q-values are corrected across all available experiment × feature-family results within each sampling unit. Paired ΔIC uses matched timestamps and targets within each experiment.")
+            if not suite_summary.empty:
+                st.dataframe(suite_summary, use_container_width=True, hide_index=True)
+                st.plotly_chart(px.bar(
+                    suite_summary, x="family", y="spearman_ic", color="experiment",
+                    facet_col="sampling_unit", barmode="group",
+                    title="Cross-hypothesis OOS rank IC (separate sampling units)",
+                    hover_data=["observations", "ic_ci_lower", "ic_ci_upper", "bh_q_value"],
+                    labels={"family": "Feature family", "spearman_ic": "Spearman IC"},
+                ).add_hline(y=0, line_dash="dash", opacity=0.6),
+                    use_container_width=True)
+            if not suite_paired.empty:
+                st.markdown("### Incremental information versus each experiment's baseline")
+                st.dataframe(suite_paired, use_container_width=True, hide_index=True)
+                st.plotly_chart(px.bar(
+                    suite_paired, x="delta_spearman_ic", y="challenger",
+                    color="experiment", facet_col="sampling_unit",
+                    orientation="h", barmode="group",
+                    title="Paired incremental rank IC by mechanism",
+                    hover_data=["observations", "delta_ic_ci_lower", "delta_ic_ci_upper"],
+                    labels={"challenger": "Feature family", "delta_spearman_ic": "Δ Spearman IC"},
+                ).add_vline(x=0, line_dash="dash", opacity=0.6),
+                    use_container_width=True)
+            st.download_button(
+                "Download cross-hypothesis predictions",
+                st.session_state["trade_suite_predictions"].to_csv(index=False),
+                file_name="alphaforge_trade_mechanism_suite_predictions.csv",
+                mime="text/csv",
+            )
+            st.download_button(
+                "Download shared inference summary",
+                suite_summary.to_csv(index=False),
+                file_name="alphaforge_trade_mechanism_suite_summary.csv",
+                mime="text/csv",
+            )
 
         st.divider()
         st.markdown("## Experiment 05 · State-transition discontinuity (H10)")
