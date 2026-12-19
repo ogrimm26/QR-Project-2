@@ -168,6 +168,21 @@ def register_run(
                 raise KeyError(f"unknown preregistered trial: {trial_id}")
             if trial[0] != config_hash:
                 raise ValueError("run configuration does not match preregistered trial")
+            registered_at = connection.execute(
+                "SELECT preregistered_at FROM trial_registry WHERE trial_id = ?",
+                (trial_id,),
+            ).fetchone()[0]
+            try:
+                registration_time = datetime.fromisoformat(
+                    registered_at.replace("Z", "+00:00")
+                )
+                run_time = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("trial and run timestamps must be ISO-8601") from exc
+            if registration_time.tzinfo is None or run_time.tzinfo is None:
+                raise ValueError("trial and run timestamps must include timezones")
+            if registration_time >= run_time:
+                raise ValueError("trial must be preregistered before the run")
             _append_trial_event(
                 connection, trial_id, "run_registered", timestamp,
                 run_id=run_id, details={"status": status},
