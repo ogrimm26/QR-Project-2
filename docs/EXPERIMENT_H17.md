@@ -6,7 +6,7 @@ Does the common component of liquidity stress across assets forecast a target as
 
 ## Construction
 
-For each asset, compute the daily Amihud proxy and log-transform it. Standardise against that asset's trailing rolling mean and standard deviation. At each date, aggregate the available asset z-scores into:
+For each asset, compute the daily Amihud proxy and log-transform it. Standardise against that asset's trailing rolling mean and standard deviation. At each date, aggregate the available peer-asset z-scores into a leave-one-target-out factor (the target asset is excluded to avoid mechanical self-inclusion) and compute:
 - cross-sectional median common liquidity stress;
 - breadth: fraction of assets more than one trailing standard deviation above their own liquidity baseline;
 - cross-asset dispersion.
