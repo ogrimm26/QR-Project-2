@@ -79,3 +79,12 @@ Circular-shift inference assumes approximate stationarity of the evaluated segme
 - Nikolopoulos (2026), *Spurious Predictability in Financial Machine Learning*. https://arxiv.org/abs/2604.15531
 
 The first two motivate richer, state-aware microstructure features; the third motivates treating the entire search process as a potential source of spurious predictability.
+
+
+## Uncertainty and reproducibility record
+
+The current H02 summary adds a paired moving-block bootstrap 95% interval for pooled out-of-sample Spearman IC. The default block length is max(5, 2 × forecast horizon), capped at the available sample length. This is a transparent starting convention, not an optimised or universally valid block length; sensitivity to alternative lengths should be examined. The interval is conditional on the pooled OOS sample and does not correct model selection or nonstationarity.
+
+The experiment report records bar width, forward-return horizon, expanding-fold count, training minimum, embargo, target expression, decision timestamp, feature-family names and random seeds (17 for histogram gradient boosting; 19 for circular-shift and block-bootstrap resampling). The dashboard ledger additionally fingerprints the uploaded trade file with SHA-256 and stores the configuration separately from each run.
+
+The in-experiment BH adjustment covers the eight model/feature-family comparisons in one H02 run. The ledger's separate family-wide BH view recomputes adjusted values across p-values from all registered runs. It cannot account for experiments that were run but never registered; register every attempted variant, including failed and null results.
