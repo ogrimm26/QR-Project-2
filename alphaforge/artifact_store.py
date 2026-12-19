@@ -30,9 +30,22 @@ def _json_default(value: Any) -> Any:
     raise TypeError(f"unsupported artifact value: {type(value).__name__}")
 
 
+def _json_safe(value: Any) -> Any:
+    """Convert scientific scalar values and non-finite floats to strict JSON."""
+    if isinstance(value, Mapping):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if hasattr(value, "item"):
+        return _json_safe(value.item())
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
 def _write_json(path: Path, payload: Any) -> None:
     path.write_text(
-        json.dumps(payload, sort_keys=True, indent=2, allow_nan=False,
+        json.dumps(_json_safe(payload), sort_keys=True, indent=2, allow_nan=False,
                    default=_json_default) + "\n",
         encoding="utf-8",
     )
