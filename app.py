@@ -883,6 +883,12 @@ if selection_returns_file is not None:
                     "pbo": pbo_report, "psr": psr_report, "dsr": dsr_report,
                     "reality_check": reality_check_report,
                     "candidate": str(candidate), "benchmark": str(benchmark_choice),
+                    "settings": {
+                        "candidate": str(candidate), "benchmark": str(benchmark_choice),
+                        "n_blocks": pbo_blocks, "metric": pbo_metric,
+                        "periods_per_year": periods_per_year,
+                        "average_block_length": average_block_length,
+                    },
                     "input_sha256": hashlib.sha256(
                         selection_returns_file.getvalue()
                     ).hexdigest(),
@@ -891,7 +897,17 @@ if selection_returns_file is not None:
                 st.error(f"Selection-bias diagnostics could not run: {exc}")
         report = st.session_state.get("selection_bias_report")
         current_hash = hashlib.sha256(selection_returns_file.getvalue()).hexdigest()
-        if report and report.get("input_sha256") == current_hash:
+        current_settings = {
+            "candidate": str(candidate), "benchmark": str(benchmark_choice),
+            "n_blocks": pbo_blocks, "metric": pbo_metric,
+            "periods_per_year": periods_per_year,
+            "average_block_length": average_block_length,
+        }
+        if (
+            report
+            and report.get("input_sha256") == current_hash
+            and report.get("settings") == current_settings
+        ):
             pbo_report = report["pbo"]
             psr_report = report["psr"]
             dsr_report = report["dsr"]
@@ -934,6 +950,8 @@ if selection_returns_file is not None:
                     "psr": psr_report, "dsr": dsr_report,
                     "white_reality_check": reality_check_report,
                 })
+        elif report:
+            st.warning("The return matrix or diagnostic settings changed. Rerun the selection-bias analysis.")
     except (ValueError, pd.errors.ParserError) as exc:
         st.error(f"Return matrix is invalid: {exc}")
 
