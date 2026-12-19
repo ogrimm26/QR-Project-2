@@ -7,6 +7,7 @@ from alphaforge.hypotheses import HYPOTHESES
 from alphaforge.experiments import run_entropy_experiment
 from alphaforge.h03_event_clustering import run_event_clustering_experiment
 from alphaforge.h04_impact_convexity import run_impact_convexity_experiment
+from alphaforge.h07_response_kernel import run_response_kernel_experiment
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
 st.title("ALPHAFORGE")
@@ -117,6 +118,35 @@ if uploaded is not None:
             st.download_button("Download H04 predictions",
                 st.session_state["h04_predictions"].to_csv(index=False),
                 file_name="h04_oos_predictions.csv", mime="text/csv")
+
+        st.divider()
+        st.markdown("## Experiment 04 · Response-kernel term structure (H07)")
+        st.write("Does the lagged response profile of signed-flow innovations contain information beyond current flow, momentum and volatility?")
+        st.caption("Kernel coefficients are rolling reduced-form slopes estimated only from flow/return pairs observable by each bar close. Bars are event-time, not equally spaced clock-time.")
+        kernel_col1, kernel_col2 = st.columns(2)
+        kernel_lags = kernel_col1.selectbox("Response lags", [3, 4, 6, 8, 10], index=2)
+        kernel_window = kernel_col2.selectbox("Kernel estimation window (bars)", [60, 90, 120, 180, 240], index=2)
+        if st.button("Run H07 experiment"):
+            with st.spinner("Estimating rolling response kernels and fitting walk-forward models..."):
+                h07_predictions, h07_report = run_response_kernel_experiment(
+                    raw, bar_seconds=bar_seconds, horizon=horizon,
+                    n_splits=folds, min_train_bars=50,
+                    kernel_lags=kernel_lags, estimation_window=kernel_window)
+            if h07_report["status"] != "completed":
+                st.warning(f"Insufficient sample: {h07_report}")
+            else:
+                st.session_state["h07_results"] = pd.DataFrame(h07_report["results"])
+                st.session_state["h07_predictions"] = h07_predictions
+        if "h07_results" in st.session_state:
+            st.markdown("### H07 out-of-sample comparison")
+            st.dataframe(st.session_state["h07_results"], use_container_width=True, hide_index=True)
+            st.plotly_chart(px.bar(st.session_state["h07_results"], x="family", y="spearman_ic",
+                                   title="H07 pooled walk-forward Spearman IC",
+                                   hover_data=["observations", "directional_accuracy", "bh_q_value"]),
+                            use_container_width=True)
+            st.download_button("Download H07 predictions",
+                st.session_state["h07_predictions"].to_csv(index=False),
+                file_name="h07_oos_predictions.csv", mime="text/csv")
     except Exception as exc:
         st.error(f"Could not process the uploaded file: {exc}")
 else:
