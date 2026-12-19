@@ -642,6 +642,7 @@ data_tab_fred, data_tab_yahoo = st.tabs(["FRED / ALFRED · Macro", "Yahoo Financ
 
 with data_tab_fred:
     st.caption("FRED requires a free API key. Set FRED_API_KEY in the environment or enter it for this session. ALFRED vintage mode requests the historical values known at a selected vintage date.")
+    st.caption("This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. [FRED API Terms of Use](https://fred.stlouisfed.org/docs/api/terms_of_use.html).")
     fred_key = st.text_input("FRED API key", value="", type="password",
                              help="Session-only input; preferably configure FRED_API_KEY as an environment variable.")
     fred_ids = st.text_input("FRED series IDs", value="DGS10,DGS2,CPIAUCSL,UNRATE")
