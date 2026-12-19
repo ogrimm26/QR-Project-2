@@ -7,3 +7,7 @@ data/raw/
 data/processed/
 *.parquet
 *.csv
+
+# Local experiment state (export JSON snapshots deliberately when needed)
+data/*.sqlite
+data/*.db
