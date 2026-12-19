@@ -128,3 +128,5 @@ A comparative review of public quant research repositories and an ALPHAFORGE-spe
 ## Confirmatory research registration
 
 ALPHAFORGE now includes an immutable family-manifest contract for confirmatory research. See [the registry workflow](docs/RESEARCH_REGISTRY.md) and [example manifest](docs/templates/confirmatory_manifest.example.json). Exploratory runs remain distinct from confirmatory ledger entries.
+
+The [experiment artifact format](docs/EXPERIMENT_ARTIFACTS.md) preserves code/data provenance, OOS predictions and metrics in a hash-verifiable run directory.
