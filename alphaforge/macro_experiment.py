@@ -8,6 +8,7 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from alphaforge.falsification import benjamini_hochberg
 from alphaforge.evaluation import (
     paired_oos_comparisons,
     purged_walk_forward_splits,
@@ -181,6 +182,13 @@ def run_macro_financial_experiment(
                 regime_comparisons.append({
                     "regime_axis": axis, "regime": state, **comparison
                 })
+    conditional_q = benjamini_hochberg(
+        [item["shift_test_p"] for item in regime_results]
+    )
+    for item, q_value in zip(regime_results, conditional_q):
+        item["bh_q_value_global_regimes"] = (
+            float(q_value) if np.isfinite(q_value) else np.nan
+        )
     paired = paired_oos_comparisons(
         predictions, baseline="market_only", horizon=horizon,
         n_bootstrap=n_bootstrap, random_state=random_state,
