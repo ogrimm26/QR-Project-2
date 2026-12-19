@@ -43,17 +43,24 @@ These are falsifiable research questions, not presumed findings. H05/H13 require
 - Synthetic data is for unit tests and pipeline validation only. Never present it as empirical evidence.
 - Every result records data source, universe, timestamp convention, costs, code version and parameters.
 
+## First empirical experiment: H02
+
+The first executable study compares momentum, order-flow imbalance, trade-sign entropy, and entropy-conditioned flow interactions. It uses fold-isolated Ridge and histogram gradient boosting models, expanding walk-forward folds, circular-shift null diagnostics, and Benjamini-Hochberg adjustment across the model family. Recent CCXT trade retrieval is a convenience sample only; exchange retention limits mean it is not a substitute for a historical archive.
+
+See [the H02 protocol](docs/EXPERIMENT_H02.md).
+
 ## Initial implementation
 
 The first milestone builds a reusable event/feature layer, an explicit hypothesis registry, and a research dashboard. Daily OHLCV can validate lower-frequency hypotheses; order-book claims require message-level data and must not be inferred from OHLCV.
 
 ## Research references
 
-- Nagy et al. (2025), **LOB-Bench: Benchmarking Generative AI for Finance**, ICML / PMLR 267. https://proceedings.mlr.press/v267/nagy25a.html
+- Briola, Bartolucci & Aste (2025), **Deep limit order book forecasting: a microstructural guide**, *Quantitative Finance*. https://doi.org/10.1080/14697688.2025.2522911
 - Xiao et al. (2025), **LiT: Limit Order Book Transformer**, Frontiers in AI. https://doi.org/10.3389/frai.2025.1616485
 - Dai, Shi & Zhang (2026), **Estimating market liquidity from daily data: Marrying microstructure models and machine learning**, Journal of Financial Markets 79. https://doi.org/10.1016/j.finmar.2025.101019
 - Pindza (2026), **Microstructure alpha: hierarchical learning and cross-asset transfer in cryptocurrency markets**, Frontiers in Blockchain. https://doi.org/10.3389/fbloc.2026.1811716
-- Zhao & Sha (2026), **GoAnt: Quality-Diversity Multi-Agent Search for Alpha Factor Discovery in Market Microstructure Data**, arXiv:2609.08719. https://arxiv.org/abs/2609.08719
+- Xu et al. (2026), **Ascertaining price formation in financial markets with machine learning: Evidence from Chinese stocks**, *Pacific-Basin Finance Journal*. https://doi.org/10.1016/j.pacfin.2025.103029
+- Nikolopoulos (2026), **Spurious Predictability in Financial Machine Learning**, arXiv:2604.15531. https://arxiv.org/abs/2604.15531
 
 The literature motivates the questions and evaluation design; it does not validate ALPHAFORGE's hypotheses. In particular, impressive forecast metrics are not equivalent to executable net alpha.
 
@@ -62,7 +69,7 @@ The literature motivates the questions and evaluation design; it does not valida
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev,data]"
 pytest
 streamlit run app.py
 ```
