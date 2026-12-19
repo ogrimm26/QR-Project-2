@@ -29,7 +29,7 @@ The public Binance aggTrades archive is an execution archive, not a full market-
 - **H15:** mechanism names refer to feature groups. Equal weighting does not establish independent mechanisms or conditional diversification.
 - **H16:** same-UTC-slot activity baselines use only earlier sessions, with median/MAD scaling. The implementation assumes continuous 24/7 markets.
 - **H17:** common liquidity stress is a leave-one-target-out cross-sectional factor built from trailing-standardised daily Amihud proxies. It is a low-frequency risk proxy, not a direct book measure.
-- **H18:** message pressure is a schema-strict feature builder only. It requires actual participant-classified order messages and is not forecast-tested.
+- **H18: message pressure is a schema-strict feature builder only. It requires actual participant-classified order messages and is not forecast-tested.
 
 ## 3. Statistical controls now shared across experiments
 
