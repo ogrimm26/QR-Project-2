@@ -33,7 +33,6 @@ with st.sidebar:
     st.divider()
     st.caption("Evidence standard")
     st.markdown("No result without provenance · Walk-forward OOS · Costs · Falsification · Multiple-testing control")
-st.title("ALPHAFORGE")
 st.caption("Information-driven · nonlinear · event-aware alpha research")
 c1, c2, c3 = st.columns(3)
 c1.metric("Research hypotheses", len(HYPOTHESES))
@@ -82,9 +81,13 @@ if uploaded is not None:
             st.dataframe(st.session_state["h02_results"], use_container_width=True, hide_index=True)
             chart = st.session_state["h02_results"].copy()
             chart["model_family"] = chart["family"] + " · " + chart["model"]
+            chart["ic_ci_plus"] = (chart["ic_ci_upper"] - chart["spearman_ic"]).clip(lower=0)
+            chart["ic_ci_minus"] = (chart["spearman_ic"] - chart["ic_ci_lower"]).clip(lower=0)
             st.plotly_chart(px.bar(chart, x="model_family", y="spearman_ic",
-                                   title="Pooled walk-forward Spearman IC",
-                                   hover_data=["observations", "directional_accuracy"]),
+                                   error_y="ic_ci_plus", error_y_minus="ic_ci_minus",
+                                   title="Pooled walk-forward Spearman IC · 95% block-bootstrap CI",
+                                   labels={"spearman_ic": "Spearman IC", "model_family": "Feature family · model"},
+                                   hover_data=["observations", "directional_accuracy", "ic_ci_lower", "ic_ci_upper", "bh_q_value"]),
                             use_container_width=True)
             st.download_button("Download predictions",
                 st.session_state["h02_predictions"].to_csv(index=False),
