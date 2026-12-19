@@ -28,25 +28,31 @@ def test_loao_transfer_excludes_held_out_asset_and_respects_label_maturity():
     assert set(predictions["asset"]) == set(assets)
     for row in predictions.itertuples():
         assert row.asset not in row.source_assets
+        assert set(row.source_assets) == set(assets) - {row.asset}
         assert row.source_max_label_end < row.test_start
         assert row.source_observations >= 40
     assert predictions["domain_shift_rms"].notna().all()
 
 
-def test_loao_does_not_use_held_out_asset_rows_for_training():
+def test_held_out_asset_changes_cannot_change_source_training_metadata():
     assets = {"AAA": _bars(11), "BBB": _bars(12), "CCC": _bars(13)}
     first, _ = run_leave_one_asset_out_transfer(
         assets, horizon=2, n_splits=2, min_train=40, min_test=5,
     )
     changed = dict(assets)
+    # Held-out features and outcomes may legitimately change its predictions;
+    # they must not change the source pool or its label-maturity cutoff.
     changed["AAA"] = _bars(999, drift=0.02)
     second, _ = run_leave_one_asset_out_transfer(
         changed, horizon=2, n_splits=2, min_train=40, min_test=5,
     )
-    # AAA is held out, so perturbing AAA cannot change its source-only forecasts.
-    left = first.loc[first["asset"] == "AAA", "prediction"].to_numpy()
-    right = second.loc[second["asset"] == "AAA", "prediction"].to_numpy()
-    assert left == pytest.approx(right)
+    left = first.loc[first["asset"] == "AAA"].reset_index(drop=True)
+    right = second.loc[second["asset"] == "AAA"].reset_index(drop=True)
+    assert len(left) == len(right)
+    assert left["source_assets"].tolist() == right["source_assets"].tolist()
+    assert left["source_observations"].tolist() == right["source_observations"].tolist()
+    assert left["source_max_label_end"].tolist() == right["source_max_label_end"].tolist()
+    assert left["test_start"].tolist() == right["test_start"].tolist()
 
 
 def test_loao_requires_multiple_assets_and_valid_parameters():
