@@ -52,9 +52,9 @@ when their source series are present:
 - **Policy shifts:** absolute change in FEDFUNDS above the training-fold
   75th percentile. This is a coarse policy-rate-change proxy, not a meeting-day
   or monetary-policy-surprise indicator.
-- **Inflation acceleration:** annual CPI inflation rate above
-  the training-fold median. This is annual inflation level, not the inflation level
-  or a real-time inflation surprise.
+- **Inflation level:** CPI year-over-year inflation rate above the
+  training-fold median. This is a broad inflation-state proxy, not an inflation
+  surprise or a measure of the rate of acceleration.
 - **Credit stress:** BAA10Y minus AAA10Y spread above the training-fold
   median. This is a broad corporate-credit spread proxy, not a default-risk
   measure or recession label.
