@@ -24,8 +24,10 @@ def block_bootstrap_ci(
 ) -> dict[str, float | int | str]:
     """Moving-block bootstrap CI for a mean or annualisation-free Sharpe estimate."""
     data = np.asarray(values, dtype=float)
+    if data.ndim != 1:
+        raise ValueError("values must be one-dimensional")
     data = data[np.isfinite(data)]
-    if data.ndim != 1 or len(data) < 10:
+    if len(data) < 10:
         raise ValueError("values must contain at least 10 finite observations")
     if not 1 <= block_length <= len(data):
         raise ValueError("block_length must be between 1 and sample length")
