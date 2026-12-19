@@ -6,7 +6,7 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 from alphaforge.hypotheses import HYPOTHESES
-from alphaforge.experiment_ledger import list_runs, register_run
+from alphaforge.experiment_ledger import ledger_test_results, list_runs, register_run
 from alphaforge.execution import simulate_execution
 from alphaforge.experiments import run_entropy_experiment
 from alphaforge.h03_event_clustering import run_event_clustering_experiment
@@ -428,6 +428,11 @@ if 'execution_report' in st.session_state and st.session_state['execution_report
         register_run(ledger_path, config, st.session_state['execution_report'], notes='Execution assumptions are user-supplied; see execution protocol.')
         st.success('Execution run appended to the experiment ledger.')
 runs = list_runs(ledger_path, limit=100)
+family_tests = ledger_test_results(ledger_path, limit=1000)
+if family_tests:
+    st.markdown("### Registered test family · Benjamini–Hochberg")
+    st.caption("Recomputed across all p-values currently registered in this ledger. Unregistered trials are not included.")
+    st.dataframe(pd.DataFrame(family_tests), use_container_width=True, hide_index=True)
 if runs:
     ledger_view = pd.DataFrame([{'Created (UTC)': run['created_at'], 'Status': run['status'], 'Hypothesis / experiment': run['config'].get('hypothesis_id', run['config'].get('experiment', 'unspecified')), 'Config hash': run['config_hash'][:12], 'Run ID': run['run_id'][:12]} for run in runs])
     st.dataframe(ledger_view, use_container_width=True, hide_index=True)
