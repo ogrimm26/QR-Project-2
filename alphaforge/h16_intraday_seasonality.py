@@ -25,7 +25,7 @@ def _trailing_robust_z_by_slot(values, slots, lookback_days, min_history_days):
     return values.groupby(slots, sort=False).transform(transform)
 
 
-def build_intraday_seasonality_features(trades, *, bar_seconds=300, lookback_days=20, min_history_days=5):
+def build_intraday_seasonality_features(trades, *, bar_seconds=300, lookback_days=20, min_history_days=5, max_gap_seconds=21600):
     """Build clock-time bars with seasonal references from prior days only."""
     required = {"timestamp", "price", "size", "side"}
     missing = required.difference(trades.columns)
@@ -35,6 +35,8 @@ def build_intraday_seasonality_features(trades, *, bar_seconds=300, lookback_day
         raise ValueError("bar_seconds must be a positive divisor of 86400")
     if lookback_days < 2 or not 1 <= min_history_days < lookback_days:
         raise ValueError("invalid seasonal lookback settings")
+    if max_gap_seconds < bar_seconds:
+        raise ValueError("max_gap_seconds must be at least one bar")
     frame = trades.copy()
     frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True, errors="coerce")
     for column in ("price", "size", "side"):
@@ -49,6 +51,9 @@ def build_intraday_seasonality_features(trades, *, bar_seconds=300, lookback_day
     if not frame["side"].isin([-1, 1]).all():
         raise ValueError("side must be +1 or -1")
     frame = frame.sort_values("timestamp", kind="mergesort")
+    max_gap = frame["timestamp"].diff().dt.total_seconds().max()
+    if pd.notna(max_gap) and max_gap > max_gap_seconds:
+        raise ValueError("trade timestamps contain a coverage gap above max_gap_seconds")
     frame["bar"] = frame["timestamp"].dt.floor(f"{bar_seconds}s")
     frame["signed_size"] = frame["size"] * frame["side"]
     grouped = frame.groupby("bar", sort=True)
@@ -84,13 +89,14 @@ def build_intraday_seasonality_features(trades, *, bar_seconds=300, lookback_day
 
 def run_intraday_seasonality_experiment(trades, *, bar_seconds=300, horizon=1,
                                         n_splits=5, min_train_bars=100,
-                                        lookback_days=20, min_history_days=5):
+                                        lookback_days=20, min_history_days=5,
+                                        max_gap_seconds=21600):
     """Test whether activity surprises versus clock-time norms add OOS value."""
     if horizon < 1 or n_splits < 1 or min_train_bars < 1:
         raise ValueError("horizon, folds and minimum training size must be positive")
     bars = build_intraday_seasonality_features(
         trades, bar_seconds=bar_seconds, lookback_days=lookback_days,
-        min_history_days=min_history_days)
+        min_history_days=min_history_days, max_gap_seconds=max_gap_seconds)
     bars["target"] = np.log(bars["close"].shift(-horizon) / bars["close"])
     baseline = ["momentum_5", "momentum_20", "volatility_20", "tod_sin", "tod_cos"]
     raw = baseline + ["ofi", "event_count_tod_z", "volume_tod_z"]
@@ -125,7 +131,8 @@ def run_intraday_seasonality_experiment(trades, *, bar_seconds=300, horizon=1,
         n_bootstrap=300, random_state=19)
     return predictions, {"status": "completed", "bars": n, "bar_seconds": bar_seconds,
         "horizon_bars": horizon, "seasonal_lookback_days": lookback_days,
-        "min_history_days": min_history_days, "decision_time": "UTC bar close",
+        "min_history_days": min_history_days, "max_gap_seconds": max_gap_seconds,
+        "decision_time": "UTC bar close",
         "random_state": 19, "results": results,
         "paired_comparisons_vs_baseline": paired,
         "limitation": "UTC time-of-day controls for continuous markets; not an exchange-calendar model."}
