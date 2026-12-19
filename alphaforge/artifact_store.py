@@ -119,7 +119,7 @@ def write_run_artifact(
             writer.writeheader()
             for row in rows:
                 writer.writerow({
-                    key: json.dumps(value, sort_keys=True, default=_json_default)
+                    key: json.dumps(_json_safe(value), sort_keys=True, default=_json_default)
                     if isinstance(value, (dict, list, tuple)) else _json_safe(value)
                     for key, value in row.items()
                 })
