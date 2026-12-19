@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from alphaforge.falsification import benjamini_hochberg
+from alphaforge.research_registry import load_manifest
 
 
 SCHEMA_VERSION = 1
@@ -190,3 +191,35 @@ def ledger_test_results(path: str | Path, *, limit: int | None = None) -> list[d
     for record, q_value in zip(records, adjusted):
         record["ledger_bh_q_value"] = float(q_value)
     return records
+
+
+
+def register_confirmatory_run(
+    path: str | Path,
+    config: dict[str, Any],
+    metrics: dict[str, Any],
+    *,
+    manifest_path: str | Path,
+    git_commit: str | None = None,
+    artifacts: dict[str, Any] | None = None,
+    notes: str = "",
+    created_at: str | None = None,
+) -> dict[str, str]:
+    """Register a confirmatory result only when its immutable family manifest verifies.
+
+    The manifest binds the run to a predeclared family. The caller must include
+    the matching family_id in config; exploratory runs should continue to use
+    register_run and must not be described as confirmatory.
+    """
+    manifest = load_manifest(manifest_path)
+    family_id = config.get("family_id")
+    if family_id != manifest["family_id"]:
+        raise ValueError("config family_id does not match registered manifest")
+    confirmatory_config = dict(config)
+    confirmatory_config["evidence_stage"] = "confirmatory"
+    confirmatory_config["manifest_hash"] = manifest["manifest_hash"]
+    return register_run(
+        path, confirmatory_config, metrics, status="confirmatory",
+        git_commit=git_commit, artifacts=artifacts, notes=notes,
+        created_at=created_at,
+    )
