@@ -4,7 +4,10 @@ import json
 
 import pytest
 
-from alphaforge.experiment_ledger import (\n    list_runs, preregister_trial, record_trial_event, register_confirmatory_run,\n)\nfrom alphaforge.research_registry import (
+from alphaforge.experiment_ledger import (
+    list_runs, preregister_trial, record_trial_event, register_confirmatory_run,
+)
+from alphaforge.research_registry import (
     load_manifest,
     manifest_hash,
     register_manifest,
