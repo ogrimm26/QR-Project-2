@@ -162,3 +162,33 @@ def test_research_suite_rejects_duplicate_identity_and_missing_sampling_unit():
     frame.loc[0, "sampling_unit"] = None
     with pytest.raises(ValueError, match="labels"):
         summarize_research_suite_predictions(frame)
+
+
+def test_research_suite_paired_comparisons_preserve_model_strata():
+    from alphaforge.evaluation import summarize_research_suite_predictions
+
+    rng = np.random.default_rng(91)
+    rows = []
+    for model in ("ridge", "tree"):
+        target = rng.normal(size=120)
+        for family, scale in (("baseline", 1.0), ("challenger", 0.2)):
+            prediction = target + rng.normal(scale=scale, size=120)
+            for i, (pred, actual) in enumerate(zip(prediction, target)):
+                rows.append({
+                    "timestamp": pd.Timestamp("2025-01-01") + pd.Timedelta(minutes=i),
+                    "experiment": "H03",
+                    "sampling_unit": "clock_bars",
+                    "horizon_bars": 1,
+                    "family": family,
+                    "model": model,
+                    "prediction": pred,
+                    "target": actual,
+                })
+    summaries, paired = summarize_research_suite_predictions(
+        pd.DataFrame(rows), group_columns=("family", "model"),
+        n_bootstrap=100, n_permutations=30,
+    )
+    assert len(summaries) == 4
+    assert len(paired) == 2
+    assert {row["model"] for row in paired} == {"ridge", "tree"}
+    assert all(row["observations"] == 120 for row in paired)
