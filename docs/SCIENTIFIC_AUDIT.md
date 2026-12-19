@@ -90,7 +90,11 @@ reports prespecified conditional partitions for volatility, policy-rate
 changes, inflation momentum and credit spreads; each threshold is estimated
 inside the training fold and applied unchanged to its test fold. These are
 observable proxies, not latent Markov states or identified structural shocks.
-It is a prototype: daily market returns may be too noisy for macro predictors, the
+H20 also reports paired absolute-error improvements within each state using
+Newey-West/HAC uncertainty with at least five lags, and applies a global
+Benjamini-Hochberg adjustment across conditional state-level loss tests. This
+is not a full Giacomini-White conditional predictive-ability test. It is a
+prototype: daily market returns may be too noisy for macro predictors, the
 current model is not a recession classifier, and a final untouched holdout,
 regime stability, and economic-cost evaluation remain outstanding.
 
