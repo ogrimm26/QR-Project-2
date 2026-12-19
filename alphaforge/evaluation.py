@@ -229,6 +229,8 @@ def summarize_multi_horizon_predictions(
         raise ValueError(f"predictions missing columns: {sorted(missing)}")
     if predictions.empty:
         raise ValueError("predictions must not be empty")
+    if not group_columns:
+        raise ValueError("group_columns must include the family column")
     frame = predictions.copy()
     horizon_values = pd.to_numeric(frame[horizon_column], errors="coerce")
     if (horizon_values.isna().any() or not np.isfinite(horizon_values).all()
@@ -332,7 +334,7 @@ def summarize_research_suite_predictions(
                 horizon_column: int(horizon),
                 **record,
             })
-        if baseline in set(group[group_columns[0]].dropna()) if group_columns else False:
+        if baseline in set(group[group_columns[0]].dropna()):
             comparisons = paired_oos_comparisons(
                 group,
                 baseline=baseline,
