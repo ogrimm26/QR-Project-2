@@ -720,7 +720,7 @@ if trials:
         mime="application/json",
     )
 if runs:
-    ledger_view = pd.DataFrame([{'Created (UTC)': run['created_at'], 'Status': run['status'], 'Hypothesis / experiment': run['config'].get('hypothesis_id', run['config'].get('experiment', 'unspecified')), 'Config hash': run['config_hash'][:12], 'Run ID': run['run_id'][:12]} for run in runs])
+    ledger_view = pd.DataFrame([{'Created (UTC)': run['created_at'], 'Evidence stage': run['config'].get('evidence_stage', 'exploratory'), 'Status': run['status'], 'Hypothesis / experiment': run['config'].get('hypothesis_id', run['config'].get('experiment', 'unspecified')), 'Config hash': run['config_hash'][:12], 'Run ID': run['run_id'][:12]} for run in runs])
     st.dataframe(ledger_view, use_container_width=True, hide_index=True)
     all_runs = list_runs(ledger_path, limit=None)
     st.download_button("Export complete ledger (JSON)", json.dumps(all_runs, indent=2, allow_nan=False), file_name="alphaforge_experiment_ledger.json", mime="application/json")
@@ -730,6 +730,35 @@ if runs:
 else:
     st.info('No runs registered yet. Run an experiment, then append it here.')
 
+with st.expander("Register a confirmatory research family"):
+    st.caption(
+        "Upload a completed family manifest. Registration is immutable; exploratory "
+        "runs remain exploratory and cannot be promoted retroactively."
+    )
+    family_manifest_file = st.file_uploader(
+        "Confirmatory family manifest (JSON)", type=["json"],
+        key="confirmatory_family_manifest",
+    )
+    if family_manifest_file is not None:
+        try:
+            family_manifest = json.loads(family_manifest_file.getvalue())
+            validate_manifest(family_manifest)
+            st.success(
+                f"Manifest valid · {family_manifest['family_id']} · "
+                f"{family_manifest['primary_endpoint']}"
+            )
+            if st.button("Register immutable family", key="register_confirmatory_family"):
+                family_path = (
+                    "data/research_families/"
+                    + family_manifest["family_id"] + ".json"
+                )
+                registration = register_manifest(family_path, family_manifest)
+                st.success(
+                    "Family registered · SHA-256 "
+                    + registration["manifest_hash"]
+                )
+        except (json.JSONDecodeError, TypeError, ValueError, FileExistsError) as exc:
+            st.error(f"Manifest cannot be registered: {exc}")
 
 st.divider()
 st.markdown('<div id="public-data-workbench"></div>', unsafe_allow_html=True)
