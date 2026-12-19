@@ -8,6 +8,7 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from scipy.stats import spearmanr
+from alphaforge.falsification import circular_shift_test, benjamini_hochberg
 
 from alphaforge.evaluation import purged_walk_forward_splits
 
@@ -122,13 +123,19 @@ def run_entropy_experiment(trades: pd.DataFrame, bar_seconds: int = 60,
                               "minimum_training_bars": min_train_bars}
     summary = []
     for (family, model_name), group in predictions.groupby(["family", "model"]):
-        ic = spearmanr(group["prediction"], group["target"]).statistic
+        group = group.sort_values("timestamp")
+        null_test = circular_shift_test(group["prediction"], group["target"],
+                                        n_permutations=499, min_shift=max(5, horizon * 2))
         direction = np.sign(group["prediction"])
         hit_rate = float((direction == np.sign(group["target"])).mean())
-        summary.append({"family": family, "model": model_name, "observations": len(group),
-                        "spearman_ic": float(ic) if np.isfinite(ic) else np.nan,
+        summary.append({"family": family, "model": model_name,
+                        "observations": len(group), "spearman_ic": null_test["ic"],
+                        "shift_test_p": null_test["p_value"],
                         "directional_accuracy": hit_rate,
                         "mean_abs_prediction": float(group["prediction"].abs().mean())})
+    adjusted = benjamini_hochberg([item["shift_test_p"] for item in summary])
+    for item, q_value in zip(summary, adjusted):
+        item["bh_q_value"] = float(q_value) if np.isfinite(q_value) else np.nan
     return predictions, {"status": "completed", "bars": n,
                           "results": sorted(summary, key=lambda x: x["spearman_ic"]
                                             if np.isfinite(x["spearman_ic"]) else -np.inf,
