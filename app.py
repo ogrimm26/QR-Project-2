@@ -825,7 +825,10 @@ if selection_returns_file is not None:
         strategy_frame = pd.read_csv(BytesIO(selection_returns_file.getvalue()))
         date_columns = [
             column for column in strategy_frame.columns
-            if str(column).lower() in {"date", "timestamp", "datetime"}
+            if (
+                str(column).lower() in {"date", "timestamp", "datetime", "time"}
+                or str(column).lower().startswith("unnamed:")
+            )
         ]
         if date_columns:
             strategy_frame = strategy_frame.drop(columns=date_columns)
