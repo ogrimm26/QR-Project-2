@@ -18,13 +18,14 @@ def _metadata(provider: str, request: dict[str, Any], frame: pd.DataFrame) -> di
     return {
         "provider": provider, "request": request,
         "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
-        "rows": int(len(frame)), "columns": list(frame.columns),
+        "rows": len(frame), "columns": list(frame.columns),
         "sha256": _fingerprint(frame),
     }
 
 def fetch_fred_series(series_ids: list[str] | tuple[str, ...], start_date: str,
                       end_date: str, *, api_key: str | None = None,
-                      vintage_date: str | None = None, timeout: int = 30
+                      vintage_date: str | None = None, all_vintages: bool = False,
+                      timeout: int = 30
                       ) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Fetch tidy FRED observations; vintage_date requests an ALFRED vintage."""
     key = api_key or os.getenv("FRED_API_KEY")
@@ -36,32 +37,43 @@ def fetch_fred_series(series_ids: list[str] | tuple[str, ...], start_date: str,
     start, end = pd.Timestamp(start_date).date(), pd.Timestamp(end_date).date()
     if start > end:
         raise ValueError("start_date must not be after end_date")
+    if vintage_date and all_vintages:
+        raise ValueError("Choose either one vintage_date or all_vintages, not both.")
     vintage = pd.Timestamp(vintage_date).date().isoformat() if vintage_date else None
     rows: list[dict[str, Any]] = []
     for series_id in ids:
         params = {"series_id": series_id, "api_key": key, "file_type": "json",
-                  "observation_start": start.isoformat(), "observation_end": end.isoformat()}
+                  "observation_start": start.isoformat(), "observation_end": end.isoformat(),
+                  "limit": 100000, "offset": 0}
         if vintage:
             params.update({"realtime_start": vintage, "realtime_end": vintage})
-        response = requests.get(FRED_OBSERVATIONS_URL, params=params, timeout=timeout)
-        response.raise_for_status()
-        payload = response.json()
-        if "error_code" in payload:
-            raise ValueError(f"FRED {series_id}: {payload.get('error_message', 'API error')}")
-        for obs in payload.get("observations", []):
-            rows.append({
-                "date": pd.Timestamp(obs["date"]), "series_id": series_id,
-                "value": pd.to_numeric(obs.get("value"), errors="coerce"),
-                "realtime_start": obs.get("realtime_start"),
-                "realtime_end": obs.get("realtime_end"),
-            })
+        elif all_vintages:
+            params.update({"realtime_start": "1776-07-04", "realtime_end": "9999-12-31"})
+        while True:
+            response = requests.get(FRED_OBSERVATIONS_URL, params=params, timeout=timeout)
+            response.raise_for_status()
+            payload = response.json()
+            if "error_code" in payload:
+                raise ValueError(f"FRED {series_id}: {payload.get('error_message', 'API error')}")
+            observations = payload.get("observations", [])
+            for obs in observations:
+                rows.append({
+                    "date": pd.Timestamp(obs["date"]), "series_id": series_id,
+                    "value": pd.to_numeric(obs.get("value"), errors="coerce"),
+                    "realtime_start": obs.get("realtime_start"),
+                    "realtime_end": obs.get("realtime_end"),
+                })
+            count = int(payload.get("count", len(observations)))
+            params["offset"] += len(observations)
+            if not observations or params["offset"] >= count:
+                break
     columns = ["date", "series_id", "value", "realtime_start", "realtime_end"]
     frame = pd.DataFrame(rows, columns=columns)
     if not frame.empty:
         frame = frame.sort_values(["date", "series_id"]).reset_index(drop=True)
     request = {"series_ids": ids, "start_date": start.isoformat(),
                "end_date": end.isoformat(), "vintage_date": vintage,
-               "endpoint": FRED_OBSERVATIONS_URL}
+               "all_vintages": all_vintages, "endpoint": FRED_OBSERVATIONS_URL}
     return frame, _metadata("FRED/ALFRED", request, frame)
 
 def fetch_yahoo_history(tickers: list[str] | tuple[str, ...], start_date: str,
