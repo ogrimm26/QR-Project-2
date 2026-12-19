@@ -27,6 +27,7 @@ from alphaforge.h16_intraday_seasonality import run_intraday_seasonality_experim
 from alphaforge.h17_liquidity_commonality import run_liquidity_commonality_experiment
 from alphaforge.h18_message_pressure import build_message_pressure_features
 from alphaforge.h19_world_order_flow import build_world_order_flow_features
+from alphaforge.public_data import fetch_fred_series, fetch_yahoo_history, metadata_json
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
 
@@ -631,3 +632,90 @@ if runs:
         st.json(runs[selected_run])
 else:
     st.info('No runs registered yet. Run an experiment, then append it here.')
+
+
+st.divider()
+st.markdown('<div id="public-data-workbench"></div>', unsafe_allow_html=True)
+st.markdown("## Public data workbench")
+st.write("Acquire macroeconomic and market-price data directly from free public sources. Every download includes request metadata and a SHA-256 fingerprint.")
+data_tab_fred, data_tab_yahoo = st.tabs(["FRED / ALFRED · Macro", "Yahoo Finance · Market prices"])
+
+with data_tab_fred:
+    st.caption("FRED requires a free API key. Set FRED_API_KEY in the environment or enter it for this session. ALFRED vintage mode requests the historical values known at a selected vintage date.")
+    fred_key = st.text_input("FRED API key", value="", type="password",
+                             help="Session-only input; preferably configure FRED_API_KEY as an environment variable.")
+    fred_ids = st.text_input("FRED series IDs", value="DGS10,DGS2,CPIAUCSL,UNRATE")
+    fred_left, fred_middle, fred_right = st.columns(3)
+    fred_start = fred_left.date_input("Observation start", value=pd.Timestamp("2000-01-01").date(), key="fred_start")
+    fred_end = fred_middle.date_input("Observation end", value=pd.Timestamp.today().date(), key="fred_end")
+    use_vintage = fred_right.checkbox("Use historical ALFRED vintage")
+    vintage = st.date_input("Vintage date", value=pd.Timestamp("2020-03-15").date(),
+                            disabled=not use_vintage, key="fred_vintage")
+    if st.button("Fetch FRED series", type="primary", key="fetch_fred"):
+        try:
+            with st.spinner("Fetching FRED observations..."):
+                frame, metadata = fetch_fred_series(
+                    [x.strip() for x in fred_ids.split(",") if x.strip()],
+                    str(fred_start), str(fred_end),
+                    api_key=fred_key or None,
+                    vintage_date=str(vintage) if use_vintage else None,
+                )
+            st.session_state["public_fred_frame"] = frame
+            st.session_state["public_fred_metadata"] = metadata
+        except Exception as exc:
+            st.error(f"FRED download failed: {exc}")
+    if "public_fred_frame" in st.session_state:
+        frame = st.session_state["public_fred_frame"]
+        metadata = st.session_state["public_fred_metadata"]
+        st.caption(f"{metadata['rows']:,} observations · SHA-256 {metadata['sha256']}")
+        if not frame.empty:
+            chart_data = frame.pivot(index="date", columns="series_id", values="value")
+            st.plotly_chart(px.line(chart_data, title="FRED observations",
+                                    labels={"value": "Value", "date": "Observation date"}),
+                            use_container_width=True)
+            st.dataframe(frame, use_container_width=True, hide_index=True)
+        else:
+            st.info("The provider returned no observations for this request.")
+        st.download_button("Download FRED CSV", frame.to_csv(index=False),
+                           file_name="alphaforge_fred_observations.csv", mime="text/csv")
+        st.download_button("Download FRED provenance", metadata_json(metadata),
+                           file_name="alphaforge_fred_provenance.json", mime="application/json")
+
+with data_tab_yahoo:
+    st.caption("Examples: SPY, QQQ, ^VIX, EURUSD=X, BTC-USD. End date is exclusive. Intraday history is limited by Yahoo's retention rules.")
+    yahoo_tickers = st.text_input("Yahoo tickers", value="SPY,QQQ,^VIX,EURUSD=X,BTC-USD")
+    yahoo_left, yahoo_middle, yahoo_right = st.columns(3)
+    yahoo_start = yahoo_left.date_input("Start date", value=pd.Timestamp("2018-01-01").date(), key="yahoo_start")
+    yahoo_end = yahoo_middle.date_input("End date (exclusive)", value=pd.Timestamp.today().date(), key="yahoo_end")
+    yahoo_interval = yahoo_right.selectbox("Interval", ["1d", "1wk", "1mo", "1h", "30m", "15m", "5m", "1m"])
+    adjusted = st.checkbox("Auto-adjust OHLC prices", value=False,
+                           help="Off by default: retain raw OHLC and adjusted close separately.")
+    if st.button("Fetch Yahoo history", type="primary", key="fetch_yahoo"):
+        try:
+            with st.spinner("Downloading historical market prices..."):
+                frame, metadata = fetch_yahoo_history(
+                    [x.strip() for x in yahoo_tickers.split(",") if x.strip()],
+                    str(yahoo_start), str(yahoo_end),
+                    interval=yahoo_interval, auto_adjust=adjusted,
+                )
+            st.session_state["public_yahoo_frame"] = frame
+            st.session_state["public_yahoo_metadata"] = metadata
+        except Exception as exc:
+            st.error(f"Yahoo Finance download failed: {exc}")
+    if "public_yahoo_frame" in st.session_state:
+        frame = st.session_state["public_yahoo_frame"]
+        metadata = st.session_state["public_yahoo_metadata"]
+        st.caption(f"{metadata['rows']:,} rows · SHA-256 {metadata['sha256']}")
+        if not frame.empty:
+            chosen = st.selectbox("Chart ticker", sorted(frame["ticker"].unique()), key="public_yahoo_chart_ticker")
+            chart = frame[frame["ticker"] == chosen].set_index("timestamp")
+            st.plotly_chart(px.line(chart, y="close", title=f"{chosen} · Close price",
+                                    labels={"timestamp": "Timestamp (UTC)", "close": "Close"}),
+                            use_container_width=True)
+            st.dataframe(frame, use_container_width=True, hide_index=True)
+        else:
+            st.info("The provider returned no rows. Check ticker symbols and interval availability.")
+        st.download_button("Download Yahoo CSV", frame.to_csv(index=False),
+                           file_name="alphaforge_yahoo_history.csv", mime="text/csv")
+        st.download_button("Download Yahoo provenance", metadata_json(metadata),
+                           file_name="alphaforge_yahoo_provenance.json", mime="application/json")
