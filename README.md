@@ -28,11 +28,16 @@ A market can exhibit little directional information in raw returns while its *re
 | H12 | Cross-asset transfer works only between assets with similar microstructure fingerprints. | Representation distance × transfer performance |
 | H13 | Liquidity replenishment after aggressive flow predicts execution-adjusted returns. | Replenishment rate conditional on signed flow |
 | H14 | Forecast uncertainty is itself informative about when a signal should be traded. | Ensemble disagreement / calibrated predictive dispersion |
-| H15 | Combining weak, conditionally independent mechanisms improves net alpha more robustly than selecting the strongest standalone signal. | Conditional ensemble and redundancy penalty |\n| H16 | Activity and price-response surprises relative to prior same-time-of-day norms add information. | Intraday seasonal robust z-scores |\n| H17 | Common cross-asset liquidity stress forecasts target-asset risk. | Cross-sectional commonality, stress breadth and dispersion |\n| H18 | Unexpected participant-class message pressure forecasts illiquidity. | Aggressive/add/cancel message pressure surprise |
+| H15 | Combining weak, conditionally independent mechanisms improves net alpha more robustly than selecting the strongest standalone signal. | Conditional ensemble and redundancy penalty |
+| H16 | Activity and price-response surprises relative to prior same-time-of-day norms add information. | Intraday seasonal robust z-scores |
+| H17 | Common cross-asset liquidity stress forecasts target-asset risk. | Cross-sectional commonality, stress breadth and dispersion |
+| H18 | Unexpected participant-class message pressure forecasts illiquidity. | Aggressive/add/cancel message pressure surprise |
 
 These are falsifiable research questions, not presumed findings. H05/H13 require multi-venue or order-book data; H18 requires participant-classified order messages. They remain explicitly data-gated.
 
-See the [scientific audit](docs/SCIENTIFIC_AUDIT.md) for a measurement-by-measurement review of what the suite does and does not establish.\n\n## Research standards
+See the [scientific audit](docs/SCIENTIFIC_AUDIT.md) for a measurement-by-measurement review of what the suite does and does not establish.
+
+## Research standards
 
 - Features are computed using information available at the decision timestamp only.
 - Labels are forward returns with explicit horizons and overlap-aware purging/embargo.
@@ -49,7 +54,11 @@ The first executable study compares momentum, order-flow imbalance, trade-sign e
 
 Protocols: [H01](docs/EXPERIMENT_H01.md), [H02](docs/EXPERIMENT_H02.md), [H03](docs/EXPERIMENT_H03.md), [H04](docs/EXPERIMENT_H04.md), [H06](docs/EXPERIMENT_H06.md), [H07](docs/EXPERIMENT_H07.md), [H09](docs/EXPERIMENT_H09.md), [H10](docs/EXPERIMENT_H10.md), [H11](docs/EXPERIMENT_H11.md), [H12](docs/EXPERIMENT_H12.md), [H14](docs/EXPERIMENT_H14.md), [H15](docs/EXPERIMENT_H15.md), [H16](docs/EXPERIMENT_H16.md), [H17](docs/EXPERIMENT_H17.md), [H18](docs/EXPERIMENT_H18.md), and the [H05/H08/H13 data-gated specifications](docs/DATA_GATED_HYPOTHESES.md). H03 tests event intensity conditioned on a trade-based resilience proxy; H04 compares linear OFI with a trailing quadratic impact specification; H07 estimates the lagged flow-to-return response profile; H10 tests whether transitions between online market states add information beyond state levels.
 
-## Additional research directions\n\nH16 controls for intraday periodicity before calling activity unusual. H17 tests cross-asset liquidity commonality using daily Amihud proxies and is explicitly a risk-forecasting exercise. H18 builds participant-class message-pressure features but does not run a forecast without the required classified order-message feed. Recent literature motivating these designs is linked in the individual protocols.\n\n## Shared execution layer
+## Additional research directions
+
+H16 controls for intraday periodicity before calling activity unusual. H17 tests cross-asset liquidity commonality using daily Amihud proxies and is explicitly a risk-forecasting exercise. H18 builds participant-class message-pressure features but does not run a forecast without the required classified order-message feed. Recent literature motivating these designs is linked in the individual protocols.
+
+## Shared execution layer
 
 All experiments can export timestamped OOS predictions for the common execution laboratory. The simulator applies configurable execution delay, sign or linear exposure, fees, half-spread, slippage and a square-root participation impact proxy. It reports gross/net returns, Sharpe, drawdown, turnover, exposure and cost drag. See [execution protocol](docs/EXECUTION_PROTOCOL.md).
 
