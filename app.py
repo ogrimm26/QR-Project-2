@@ -31,6 +31,7 @@ from alphaforge.h19_world_order_flow import build_world_order_flow_features
 from alphaforge.public_data import fetch_fred_series, fetch_yahoo_history, metadata_json
 from alphaforge.macro_features import build_macro_market_panel
 from alphaforge.macro_experiment import run_macro_financial_experiment
+from alphaforge.robustness import regime_stability_report
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
 
@@ -469,6 +470,120 @@ if h19_flow_file is not None and h19_crypto_file is not None and st.button("Buil
             file_name="h19_world_order_flow_features.csv", mime="text/csv")
     except (ValueError, KeyError) as exc:
         st.error(f"H19 inputs are invalid: {exc}")
+
+st.divider()
+st.markdown("## Regime robustness workbench")
+st.write(
+    "Check whether an out-of-sample signal behaves consistently across market "
+    "states. Upload predictions with their realised targets and a regime label "
+    "computed using information available at each decision timestamp."
+)
+st.caption(
+    "Required columns: timestamp, prediction, target, regime. Optional columns: "
+    "family (or another grouping field) and net_return_bps. This is a conditional "
+    "diagnostic, not a causal regime-discovery model or proof of tradability."
+)
+regime_file = st.file_uploader(
+    "Regime-labelled OOS predictions (.csv or .parquet)",
+    type=["csv", "parquet"], key="regime_oos_predictions",
+)
+if regime_file is not None:
+    try:
+        regime_frame = read_uploaded_frame(regime_file.getvalue(), regime_file.name)
+        required_regime_columns = {"timestamp", "prediction", "target", "regime"}
+        missing_regime_columns = required_regime_columns.difference(regime_frame.columns)
+        if missing_regime_columns:
+            st.error(f"Missing required columns: {sorted(missing_regime_columns)}")
+        else:
+            optional_groups = [column for column in regime_frame.columns
+                               if column not in required_regime_columns
+                               and column != "net_return_bps"]
+            group_choice = st.selectbox(
+                "Group results by (optional)",
+                ["No grouping"] + optional_groups,
+                key="regime_group_column",
+            )
+            minimum_regime_n = st.number_input(
+                "Minimum observations per reported group",
+                min_value=10, max_value=1000, value=30, step=10,
+                key="regime_minimum_n",
+            )
+            regime_hash = hashlib.sha256(regime_file.getvalue()).hexdigest()
+            if st.button("Evaluate regime stability", type="primary",
+                         key="run_regime_stability"):
+                group_columns = () if group_choice == "No grouping" else (group_choice,)
+                regime_results = regime_stability_report(
+                    regime_frame,
+                    group_columns=group_columns,
+                    min_observations=int(minimum_regime_n),
+                )
+                st.session_state["regime_stability_results"] = regime_results
+                st.session_state["regime_stability_hash"] = regime_hash
+                st.session_state["regime_stability_config"] = {
+                    "experiment": "regime_stability_diagnostic",
+                    "dataset_sha256": regime_hash,
+                    "group_columns": list(group_columns),
+                    "min_observations": int(minimum_regime_n),
+                    "regime_column": "regime",
+                    "net_return_column": (
+                        "net_return_bps" if "net_return_bps" in regime_frame.columns else None
+                    ),
+                }
+            if (st.session_state.get("regime_stability_hash") == regime_hash
+                    and "regime_stability_results" in st.session_state):
+                regime_results = pd.DataFrame(
+                    st.session_state["regime_stability_results"]
+                )
+                completed = regime_results[regime_results["status"] == "completed"]
+                if completed.empty:
+                    st.warning("No group meets the minimum observation threshold.")
+                else:
+                    st.metric("Completed regime/group rows", len(completed))
+                    if "spearman_ic" in completed:
+                        chart = completed.copy()
+                        chart["display_group"] = chart.apply(
+                            lambda row: " · ".join(
+                                str(row[column]) for column in chart.columns
+                                if column not in {
+                                    "regime", "observations", "status", "spearman_ic",
+                                    "directional_accuracy", "mae", "target_std",
+                                    "net_return_observations", "mean_net_return_bps",
+                                    "positive_net_fraction",
+                                }
+                            ) + " · " + str(row["regime"]), axis=1
+                        )
+                        st.plotly_chart(
+                            px.bar(
+                                chart, x="display_group", y="spearman_ic",
+                                title="Out-of-sample rank IC by observed regime",
+                                labels={"display_group": "Group · regime",
+                                        "spearman_ic": "Spearman IC"},
+                            ).add_hline(y=0, line_dash="dash", opacity=0.6),
+                            use_container_width=True,
+                        )
+                    st.dataframe(regime_results, use_container_width=True,
+                                 hide_index=True)
+                    st.download_button(
+                        "Download regime diagnostics",
+                        regime_results.to_csv(index=False),
+                        file_name="alphaforge_regime_stability.csv",
+                        mime="text/csv",
+                    )
+                    if st.button("Register regime diagnostic in ledger",
+                                 key="register_regime_stability"):
+                        register_run(
+                            ledger_path,
+                            st.session_state["regime_stability_config"],
+                            {"results": st.session_state["regime_stability_results"]},
+                            notes=(
+                                "Conditional OOS diagnostic. Regime labels are user-supplied; "
+                                "verify point-in-time construction. Not a causal or tradability claim."
+                            ),
+                        )
+                        st.success("Regime diagnostic appended to the experiment ledger.")
+    except (ValueError, KeyError, TypeError) as exc:
+        st.error(f"Regime diagnostic inputs are invalid: {exc}")
+
 
 st.markdown("### Research discipline")
 st.info("No alpha is assumed. All claims require out-of-sample validation, explicit execution assumptions, realistic costs, regime stability and multiple-testing controls.")
