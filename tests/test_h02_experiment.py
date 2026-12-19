@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 from alphaforge.experiments import run_entropy_experiment
 
 def test_h02_runs_fold_isolated_models_and_reports_null_adjustment():
@@ -31,3 +32,15 @@ def test_h02_runs_fold_isolated_models_and_reports_null_adjustment():
     assert not predictions.empty
     assert {"spearman_ic", "shift_test_p", "bh_q_value", "ic_ci_lower", "ic_ci_upper", "ic_block_length"}.issubset(report["results"][0])
     assert predictions["fold"].min() >= 1
+
+
+def test_h02_trade_bars_reject_nonfinite_prices_and_invalid_timestamps():
+    from alphaforge.experiments import aggregate_trade_bars
+
+    trades = pd.DataFrame({"timestamp": ["2025-01-01T00:00:00Z"], "price": [np.nan], "size": [1.0], "side": [1]})
+    with pytest.raises(ValueError, match="finite numeric"):
+        aggregate_trade_bars(trades)
+    trades["price"] = 100.0
+    trades["timestamp"] = "not-a-time"
+    with pytest.raises(ValueError, match="timestamp"):
+        aggregate_trade_bars(trades)
