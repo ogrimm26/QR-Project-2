@@ -67,9 +67,13 @@ def run_microstructure_transfer_experiment(
                 continue
             fingerprint = source_train[features].median()
             scale = target_train[features].std().replace(0, np.nan)
-            distance = float(np.sqrt((((fingerprint - target_fingerprint) / scale)
-                                      .replace([np.inf, -np.inf], np.nan)
-                                      .dropna() ** 2).mean()))
+            scaled_distance = ((fingerprint - target_fingerprint) / scale).replace(
+                [np.inf, -np.inf], np.nan
+            ).dropna()
+            distance = (
+                float(np.sqrt(np.square(scaled_distance).mean()))
+                if not scaled_distance.empty else float("inf")
+            )
             source_frames.append((distance, source_train))
             source_cutoffs.append({
                 "fold": fold,
@@ -77,7 +81,10 @@ def run_microstructure_transfer_experiment(
                 "max_source_label_end": source_train["label_end_date"].max(),
                 "test_start": test_dates.min(),
             })
-        nearest_sources = sorted(source_frames, key=lambda item: item[0])[:nearest_k]
+        nearest_sources = sorted(
+            (item for item in source_frames if np.isfinite(item[0])),
+            key=lambda item: item[0],
+        )[:nearest_k]
         donor_selection.append({
             "fold": fold,
             "nearest_sources": [item[1]["asset"].iloc[0] for item in nearest_sources],
