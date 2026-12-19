@@ -124,3 +124,69 @@ def summarize_oos_predictions(
     for item, q_value in zip(reports, q_values):
         item["bh_q_value"] = float(q_value) if np.isfinite(q_value) else np.nan
     return reports
+
+
+
+def paired_oos_comparisons(
+    predictions: pd.DataFrame,
+    *,
+    baseline: str,
+    family_column: str = "family",
+    horizon: int = 1,
+    n_bootstrap: int = 500,
+    random_state: int = 19,
+) -> list[dict]:
+    """Compare each OOS model family with a baseline on matched timestamps.
+
+    Reports paired differences in Spearman IC using a moving-block bootstrap.
+    Comparisons are restricted to common timestamps and identical realised
+    targets; this avoids attributing sample-composition changes to a model.
+    """
+    from alphaforge.statistics import paired_block_bootstrap_ic_difference
+
+    required = {family_column, "timestamp", "prediction", "target"}
+    missing = required.difference(predictions.columns)
+    if missing:
+        raise ValueError(f"predictions missing columns: {sorted(missing)}")
+    base = predictions.loc[predictions[family_column] == baseline,
+                           ["timestamp", "prediction", "target"]].copy()
+    if base.empty:
+        raise ValueError(f"baseline family {baseline!r} not found")
+    if base["timestamp"].duplicated().any():
+        raise ValueError("baseline must have one prediction per timestamp")
+    results = []
+    for family in sorted(predictions[family_column].dropna().unique()):
+        if family == baseline:
+            continue
+        challenger = predictions.loc[
+            predictions[family_column] == family,
+            ["timestamp", "prediction", "target"],
+        ].copy()
+        if challenger["timestamp"].duplicated().any():
+            raise ValueError(f"family {family!r} has duplicate timestamps")
+        aligned = base.merge(challenger, on="timestamp", suffixes=("_base", "_challenger"))
+        if aligned.empty:
+            continue
+        target_base = aligned["target_base"].to_numpy(dtype=float)
+        target_challenger = aligned["target_challenger"].to_numpy(dtype=float)
+        same_target = np.isclose(target_base, target_challenger, rtol=1e-10, atol=1e-12,
+                                 equal_nan=True)
+        aligned = aligned.loc[same_target].sort_values("timestamp", kind="mergesort")
+        if len(aligned) < 10:
+            continue
+        block_length = min(len(aligned), max(5, 2 * horizon))
+        interval = paired_block_bootstrap_ic_difference(
+            aligned["prediction_challenger"], aligned["prediction_base"],
+            aligned["target_base"], block_length=block_length,
+            n_bootstrap=n_bootstrap, random_state=random_state,
+        )
+        results.append({
+            "baseline": baseline,
+            "challenger": family,
+            "observations": len(aligned),
+            "delta_spearman_ic": interval["estimate"],
+            "delta_ic_ci_lower": interval["lower"],
+            "delta_ic_ci_upper": interval["upper"],
+            "block_length": block_length,
+        })
+    return results
