@@ -47,7 +47,7 @@ These are falsifiable research questions, not presumed findings. H05/H13 require
 
 The first executable study compares momentum, order-flow imbalance, trade-sign entropy, and entropy-conditioned flow interactions. It uses fold-isolated Ridge and histogram gradient boosting models, expanding walk-forward folds, circular-shift null diagnostics, and Benjamini-Hochberg adjustment across the model family. The preferred research input is the Binance monthly Spot aggTrades archive; a recent CCXT fetcher is retained for quick smoke tests. The archive loader accounts for the Spot timestamp change to microseconds from 2025-01 onward.
 
-See [the H02 protocol](docs/EXPERIMENT_H02.md).
+See [the H02 protocol](docs/EXPERIMENT_H02.md) and the [H03 event-clustering protocol](docs/EXPERIMENT_H03.md). H03 compares a momentum baseline, an exponentially decaying event-intensity score, and an event-intensity × trade-based resilience interaction using expanding walk-forward Ridge models.
 
 ## Initial implementation
 
