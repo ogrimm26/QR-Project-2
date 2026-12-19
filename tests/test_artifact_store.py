@@ -59,3 +59,17 @@ def test_tampered_artifact_is_detected(tmp_path):
                                          encoding="utf-8")
     with pytest.raises(ValueError, match="hash mismatch"):
         verify_run_artifact(output)
+
+
+
+def test_non_finite_metrics_are_serialized_as_json_null(tmp_path):
+    import json
+    import math
+
+    inputs = valid_inputs()
+    inputs["metrics"]["optional_metric"] = math.nan
+    output = tmp_path / "run-nan"
+    write_run_artifact(output, **inputs)
+    payload = json.loads((output / "metrics.json").read_text(encoding="utf-8"))
+    assert payload["optional_metric"] is None
+    verify_run_artifact(output)
