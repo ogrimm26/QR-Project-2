@@ -46,7 +46,7 @@ def test_multi_horizon_report_separates_horizons_and_adjusts_one_family():
                 "target": actual,
             })
     report = summarize_multi_horizon_predictions(
-        pd.DataFrame(rows), n_bootstrap=30, n_permutations=30,
+        pd.DataFrame(rows), n_bootstrap=100, n_permutations=30,
     )
     assert {row["horizon_bars"] for row in report} == {1, 5, 15}
     assert len(report) == 3
@@ -98,7 +98,7 @@ def test_paired_multi_horizon_comparisons_match_baseline_by_model():
                         "target": actual,
                     })
     result = paired_multi_horizon_comparisons(
-        pd.DataFrame(rows), baseline="momentum", n_bootstrap=30,
+        pd.DataFrame(rows), baseline="momentum", n_bootstrap=100,
     )
     assert len(result) == 4
     assert {row["horizon_bars"] for row in result} == {1, 5}
