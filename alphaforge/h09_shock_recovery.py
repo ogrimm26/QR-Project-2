@@ -19,27 +19,34 @@ def build_recovery_half_life_features(
     std = bars["ofi"].rolling(shock_window, min_periods=10).std()
     z = (bars["ofi"] - mean) / (std + 1e-10)
     prices = bars["close"].to_numpy()
-    shock_indices, shock_signs = [], []
-    half_lives = np.full(len(bars), np.nan)
     progress = np.full(len(bars), np.nan)
     shock_age = np.full(len(bars), np.nan)
+    half_life = np.full(len(bars), np.nan)
+    current_shock = None
+    current_sign = 0.0
+    initial_move = 0.0
+    first_half_life = np.nan
     for i in range(len(bars)):
         if np.isfinite(z.iloc[i]) and abs(z.iloc[i]) >= 2:
-            shock_indices.append(i)
-            shock_signs.append(float(np.sign(z.iloc[i])))
-        if not shock_indices:
+            current_shock = i
+            current_sign = float(np.sign(z.iloc[i]))
+            initial_move = current_sign * np.log(
+                prices[i] / prices[max(i - 1, 0)])
+            first_half_life = np.nan
+        if current_shock is None:
             continue
-        j, sign = shock_indices[-1], shock_signs[-1]
-        age = i - j
+        age = i - current_shock
         if age > max_recovery_bars:
             continue
-        displacement = sign * np.log(prices[i] / prices[j])
-        progress[i] = max(0.0, 1.0 - displacement / (abs(np.log(prices[j] / prices[max(j-1, 0)])) + 1e-8))
+        signed_displacement = current_sign * np.log(
+            prices[i] / prices[current_shock])
+        if abs(initial_move) > 1e-10:
+            recovery_fraction = 1.0 - signed_displacement / initial_move
+            progress[i] = recovery_fraction
+            if not np.isfinite(first_half_life) and recovery_fraction >= 0.5:
+                first_half_life = float(age)
         shock_age[i] = age
-        # First observed crossing of half the initial price displacement.
-        initial = abs(np.log(prices[j] / prices[max(j-1, 0)]))
-        if initial > 1e-10 and displacement <= 0.5 * initial:
-            half_lives[i] = age
+        half_life[i] = first_half_life
     bars["recovery_progress"] = progress
     bars["shock_age"] = shock_age
     bars["recovery_half_life"] = pd.Series(half_lives, index=bars.index).groupby(
