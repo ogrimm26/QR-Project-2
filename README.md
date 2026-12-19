@@ -146,3 +146,8 @@ The literature motivates mechanisms and measurement choices; it does not validat
 - Nikolopoulos (2026), *Spurious Predictability in Financial Machine Learning*, arXiv:2604.15531. https://arxiv.org/abs/2604.15531
 
 For further literature and the methodological limitations of each mechanism, see the individual experiment protocols and [scientific audit](docs/SCIENTIFIC_AUDIT.md).
+
+
+## Peer methodology review
+
+See [the peer-project review](docs/PEER_PROJECT_REVIEW.md) for research designs adapted from public projects, and the limits on interpreting their results.

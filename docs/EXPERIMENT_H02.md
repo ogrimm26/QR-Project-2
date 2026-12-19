@@ -58,16 +58,17 @@ Each feature family is evaluated with Ridge and histogram gradient boosting. Imp
 - Expanding chronological walk-forward splits.
 - Label horizon embargo between train and test.
 - No random shuffling.
-- Pooled out-of-sample Spearman IC and directional hit rate.
+- Pooled out-of-sample Spearman IC and directional hit rate at each forecast horizon.
+- Horizon-decay profile across a preselected suite (dashboard default: 1, 5 and 10 event bars; choices also include 2 and 20).
 - Circular-shift null test, shifting the target relative to predictions while retaining each series' serial pattern.
-- Benjamini-Hochberg adjustment across the eight model/family comparisons.
+- Benjamini-Hochberg adjustment jointly across every selected horizon × feature-family × model comparison.
 
 Circular-shift inference assumes approximate stationarity of the evaluated segment. It is a diagnostic, not a guarantee of valid inference under arbitrary nonstationarity. The number of tested feature families and variants must be recorded as the research programme expands.
 
 ## Limitations
 
 - The current data adapter fetches recent public trades only. It does not create a point-in-time historical archive.
-- Trade bars are event-time bars: empty clock intervals are absent. A horizon of one means the next observed bar, not necessarily a fixed number of seconds.
+- Trade bars are event-time bars: empty clock intervals are absent. A horizon of one means the next observed bar, not necessarily a fixed number of seconds. Horizon decay is therefore expressed in event bars; do not compare it directly with clock-time horizons from other sampling schemes.
 - Bar-close features are not immediately executable at that same close. Any trading study must add an explicit latency and execution model.
 - The current dashboard reports predictive diagnostics, not a cost-adjusted strategy result.
 - Results on one crypto pair cannot be generalised to equities, futures or other venues.
@@ -88,3 +89,12 @@ The current H02 summary adds a paired moving-block bootstrap 95% interval for po
 The experiment report records bar width, forward-return horizon, expanding-fold count, training minimum, embargo, target expression, decision timestamp, feature-family names and random seeds (17 for histogram gradient boosting; 19 for circular-shift and block-bootstrap resampling). The dashboard ledger additionally fingerprints the uploaded trade file with SHA-256 and stores the configuration separately from each run.
 
 The in-experiment BH adjustment covers the eight model/feature-family comparisons in one H02 run. The ledger's separate family-wide BH view recomputes adjusted values across p-values from all registered runs. It cannot account for experiments that were run but never registered; register every attempted variant, including failed and null results.
+
+
+## Multi-horizon evaluation contract
+
+The shared summarize_multi_horizon_predictions function accepts timestamped OOS prediction rows with a positive integer horizon_bars column. It evaluates each horizon separately using the same pooled IC, block-bootstrap interval, circular-shift diagnostic and fold-level stability fields as the single-horizon report. It then recomputes Benjamini-Hochberg q-values across the complete horizon × feature-family × model family.
+
+Each horizon is trained and evaluated independently by the H02 runner; this does not mean a single model is predicting multiple targets from one fit. The same source observations may appear at multiple horizons, so the resulting tests are dependent. BH is the declared exploratory correction, not a claim that dependence assumptions or researcher degrees of freedom have vanished. A final untouched period and a pre-registered horizon/model family remain necessary before confirmatory claims.
+
+The shared evaluator also reports paired incremental rank-IC differences versus the momentum baseline at each horizon. Comparisons use matched timestamps and identical realised targets, stratified by model family, with moving-block bootstrap intervals. These intervals quantify sampling uncertainty in the paired IC difference; they are not transaction-cost-adjusted returns and do not replace a common execution simulation.
