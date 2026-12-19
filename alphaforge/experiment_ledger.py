@@ -455,6 +455,8 @@ def register_confirmatory_run(
     trial = trials[trial_id]
     if trial["family_id"] != family_id:
         raise ValueError("trial family_id does not match registered manifest")
+    if trial["primary_metric"] != manifest["primary_endpoint"]:
+        raise ValueError("trial primary_metric does not match manifest primary_endpoint")
     manifest_time = datetime.fromisoformat(
         manifest["registered_at"].replace("Z", "+00:00")
     )
