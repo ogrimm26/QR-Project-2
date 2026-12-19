@@ -38,7 +38,23 @@ def test_forward_return_alignment():
 
 def test_hypothesis_registry_is_unique_and_data_gated():
     ids = [h.id for h in HYPOTHESES]
-    assert len(ids) == 15
+    assert len(ids) == 18
     assert len(set(ids)) == len(ids)
     assert any(h.data_tier == "order_book" for h in HYPOTHESES)
     assert any(h.data_tier == "daily_ohlcv" for h in HYPOTHESES)
+
+
+
+def test_daily_features_reject_duplicate_dates_and_nonfinite_ohlcv():
+    bars = pd.DataFrame({
+        "date": pd.to_datetime(["2024-01-01", "2024-01-01"]),
+        "open": [100.0, 101.0], "high": [102.0, 103.0],
+        "low": [99.0, 100.0], "close": [101.0, 102.0],
+        "volume": [1000.0, 1100.0],
+    })
+    with pytest.raises(ValueError, match="unique dates"):
+        daily_features(bars)
+    bars.loc[1, "date"] = pd.Timestamp("2024-01-02")
+    bars.loc[1, "close"] = np.inf
+    with pytest.raises(ValueError, match="finite"):
+        daily_features(bars)
