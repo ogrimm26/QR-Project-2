@@ -8,8 +8,8 @@ import plotly.express as px
 import requests
 from alphaforge.hypotheses import HYPOTHESES
 from alphaforge.experiment_ledger import (
-    ledger_test_results, list_runs, list_trials, preregister_trial,
-    record_trial_event, register_run,
+    configuration_hash, ledger_test_results, list_runs, list_trials,
+    preregister_trial, record_trial_event, register_run,
 )
 from alphaforge.execution import simulate_execution
 from alphaforge.experiments import run_entropy_experiment
@@ -43,6 +43,36 @@ def read_uploaded_frame(payload: bytes, filename: str) -> pd.DataFrame:
     if filename.lower().endswith(".parquet"):
         return pd.read_parquet(BytesIO(payload))
     return pd.read_csv(BytesIO(payload))
+
+
+def register_dashboard_run(path: str, config: dict, metrics: dict, notes: str) -> dict:
+    """Bind a dashboard result only to an exact preregistered, explicitly started trial."""
+    digest = configuration_hash(config)
+    matches = [
+        trial for trial in list_trials(path)
+        if trial["config_hash"] == digest
+        and trial["latest_event"] == "started"
+    ]
+    if matches:
+        trial = matches[-1]
+        result = register_run(
+            path, config, metrics, notes=notes, trial_id=trial["trial_id"]
+        )
+        st.success(
+            f"Run linked to preregistered trial {trial['trial_id'][:12]} "
+            f"in family {trial['family_id']}."
+        )
+        return result
+    result = register_run(
+        path, config, metrics, status="exploratory_unregistered",
+        notes=f"LEGACY / UNREGISTERED: {notes}",
+    )
+    st.warning(
+        "No exact preregistered trial with a recorded started event matched "
+        "this configuration. The run was retained as exploratory_unregistered "
+        "and is excluded from preregistered-family claims."
+    )
+    return result
 
 def render_oos_diagnostics(report: dict, title: str, paired_key: str) -> None:
     """Render pooled OOS IC with uncertainty and paired incremental IC."""
@@ -656,13 +686,13 @@ if (uploaded is not None and 'h02_report' in st.session_state
             if key != "results"
         },
     }
-    register_run(ledger_path, config, metrics, notes="Registered from dashboard.")
+    register_dashboard_run(ledger_path, config, metrics, notes="Registered from dashboard.")
     st.success("H02 run appended to the experiment ledger.")
 if (uploaded is not None and "h16_report" in st.session_state
         and "h16_config" in st.session_state
         and st.session_state.get("h16_source_hash") == hashlib.sha256(uploaded.getvalue()).hexdigest()
         and st.button("Register latest H16 run", key="register_h16")):
-    register_run(ledger_path, st.session_state["h16_config"],
+    register_dashboard_run(ledger_path, st.session_state["h16_config"],
                  st.session_state["h16_report"],
                  notes="Intraday seasonal liquidity experiment; see H16 protocol.")
     st.success("H16 run appended to the experiment ledger.")
@@ -670,7 +700,7 @@ if (h12_input_hash is not None and "h12_report" in st.session_state
         and "h12_config" in st.session_state
         and st.session_state.get("h12_input_hash") == h12_input_hash
         and st.button("Register latest H12 run", key="register_h12")):
-    register_run(ledger_path, st.session_state["h12_config"],
+    register_dashboard_run(ledger_path, st.session_state["h12_config"],
                  st.session_state["h12_report"],
                  notes="Similarity-conditioned daily OHLCV transfer; see H12 protocol.")
     st.success("H12 run appended to the experiment ledger.")
@@ -678,7 +708,7 @@ if (h17_input_hash is not None and "h17_report" in st.session_state
         and "h17_config" in st.session_state
         and st.session_state.get("h17_input_hash") == h17_input_hash
         and st.button("Register latest H17 run", key="register_h17")):
-    register_run(ledger_path, st.session_state["h17_config"],
+    register_dashboard_run(ledger_path, st.session_state["h17_config"],
                  st.session_state["h17_report"],
                  notes="Cross-asset daily liquidity commonality; see H17 protocol.")
     st.success("H17 run appended to the experiment ledger.")
@@ -691,7 +721,7 @@ if (execution_predictions_file is not None and execution_prices_file is not None
             "prices": hashlib.sha256(execution_prices_file.getvalue()).hexdigest(),
         }
         and st.button("Register latest execution run", key="register_execution")):
-    register_run(ledger_path, st.session_state["execution_config"],
+    register_dashboard_run(ledger_path, st.session_state["execution_config"],
                  st.session_state["execution_report"],
                  notes="Execution assumptions are user-supplied; see execution protocol.")
     st.success("Execution run appended to the experiment ledger.")
@@ -1025,7 +1055,7 @@ else:
                 file_name="alphaforge_macro_oos_predictions.csv", mime="text/csv",
             )
             if st.button("Register macro experiment in immutable ledger", key="register_macro_experiment"):
-                register_run(
+                register_dashboard_run(
                     ledger_path, st.session_state["macro_config"],
                     {"results": report["results"],
                      "paired_comparisons": report["paired_comparisons"],
