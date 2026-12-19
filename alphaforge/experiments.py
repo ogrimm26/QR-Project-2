@@ -21,7 +21,8 @@ def aggregate_trade_bars(trades: pd.DataFrame, bar_seconds: int = 60) -> pd.Data
         raise ValueError("bar_seconds must be positive")
     frame = trades.copy()
     frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True)
-    frame = frame.sort_values("timestamp")
+    # Stable ordering preserves the input sequence when exchange timestamps tie.
+    frame = frame.sort_values("timestamp", kind="mergesort")
     if frame.empty:
         raise ValueError("No trades supplied")
     if (frame["price"] <= 0).any() or (frame["size"] < 0).any():
