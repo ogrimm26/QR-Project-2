@@ -12,7 +12,9 @@ from alphaforge.experiment_ledger import (
     record_trial_event,
     register_run,
 )
-from alphaforge.statistics import block_bootstrap_ci, block_bootstrap_ic_ci
+from alphaforge.statistics import (
+    block_bootstrap_ci, block_bootstrap_ic_ci, block_bootstrap_ic_sensitivity,
+)
 
 
 def test_configuration_hash_is_order_independent():
@@ -366,3 +368,28 @@ def test_degenerate_ic_bootstrap_reports_finite_pair_count():
     assert np.isnan(result["estimate"])
     assert result["observations"] == 27
     assert result["time_axis_observations"] == 30
+
+
+
+def test_ic_sensitivity_preserves_missing_timestamp_axis_across_blocks():
+    rng = np.random.default_rng(41)
+    target = rng.normal(size=120)
+    prediction = target + rng.normal(scale=0.6, size=120)
+    target[[11, 12, 57, 58, 59]] = np.nan
+
+    results = block_bootstrap_ic_sensitivity(
+        prediction, target, block_lengths=[5, 10, 20],
+        horizon=5, n_bootstrap=100, random_state=9,
+    )
+
+    assert [row["block_length"] for row in results] == [5, 10, 20]
+    assert all(row["observations"] == 115 for row in results)
+    assert all(row["time_axis_observations"] == 120 for row in results)
+
+
+def test_ic_sensitivity_rejects_blocks_shorter_than_horizon():
+    with pytest.raises(ValueError, match="integer >= horizon"):
+        block_bootstrap_ic_sensitivity(
+            np.arange(30), np.arange(30),
+            block_lengths=[4, 8], horizon=5, n_bootstrap=100,
+        )
