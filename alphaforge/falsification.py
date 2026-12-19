@@ -6,37 +6,54 @@ from scipy.stats import spearmanr
 
 def circular_shift_test(prediction, target, n_permutations: int = 499,
                         min_shift: int = 10, random_state: int = 19) -> dict:
-    """Two-sided circular-shift null preserving each series' serial structure.
+    """Two-sided circular-shift diagnostic on the original time axis.
 
-    The test asks whether the observed alignment is stronger than alignments
-    obtained by shifting the target series. It assumes approximate stationarity
-    over the evaluated segment and is a diagnostic, not a universal p-value.
+    Missing observations remain at their timestamps. Each null draw rotates
+    the target (including its missingness mask) relative to the fixed
+    prediction series, then computes Spearman correlation on finite pairs.
+    The test assumes approximate stationarity and is not a universal p-value.
     """
-    frame = pd.DataFrame({"prediction": prediction, "target": target}).dropna()
-    x = frame["prediction"].to_numpy()
-    y = frame["target"].to_numpy()
-    n = len(frame)
-    if n < max(20, 2 * min_shift + 2):
+    x = np.asarray(prediction, dtype=float)
+    y = np.asarray(target, dtype=float)
+    if x.ndim != 1 or y.ndim != 1 or len(x) != len(y):
+        raise ValueError("prediction and target must be aligned one-dimensional arrays")
+    if n_permutations < 1 or min_shift < 1:
+        raise ValueError("n_permutations and min_shift must be positive")
+    n = len(x)
+    valid = np.isfinite(x) & np.isfinite(y)
+    observations = int(valid.sum())
+    if n < max(20, 2 * min_shift + 2) or observations < 10:
         return {"ic": np.nan, "p_value": np.nan, "null_mean": np.nan,
-                "n_permutations": 0, "observations": n}
-    observed = float(spearmanr(x, y).statistic)
+                "n_permutations": 0, "observations": observations,
+                "time_axis_observations": n}
+    observed = float(spearmanr(x[valid], y[valid]).statistic)
     if not np.isfinite(observed):
         return {"ic": np.nan, "p_value": np.nan, "null_mean": np.nan,
-                "n_permutations": 0, "observations": n}
-    rng = np.random.default_rng(random_state)
+                "n_permutations": 0, "observations": observations,
+                "time_axis_observations": n}
     shifts = np.arange(min_shift, n - min_shift + 1)
     if len(shifts) == 0:
         return {"ic": observed, "p_value": np.nan, "null_mean": np.nan,
-                "n_permutations": 0, "observations": n}
+                "n_permutations": 0, "observations": observations,
+                "time_axis_observations": n}
+    rng = np.random.default_rng(random_state)
     null = []
     for shift in rng.choice(shifts, size=n_permutations, replace=True):
-        value = spearmanr(x, np.roll(y, int(shift))).statistic
+        shifted = np.roll(y, int(shift))
+        paired = np.isfinite(x) & np.isfinite(shifted)
+        if paired.sum() < 10 or np.ptp(x[paired]) == 0 or np.ptp(shifted[paired]) == 0:
+            continue
+        value = spearmanr(x[paired], shifted[paired]).statistic
         if np.isfinite(value):
             null.append(float(value))
-    p_value = (1 + np.sum(np.abs(null) >= abs(observed))) / (1 + len(null))
+    if not null:
+        p_value = np.nan
+    else:
+        p_value = (1 + np.sum(np.abs(null) >= abs(observed))) / (1 + len(null))
     return {"ic": observed, "p_value": float(p_value),
             "null_mean": float(np.mean(null)) if null else np.nan,
-            "n_permutations": len(null), "observations": n}
+            "n_permutations": len(null), "observations": observations,
+            "time_axis_observations": n}
 
 def benjamini_hochberg(p_values) -> np.ndarray:
     """Benjamini-Hochberg adjusted p-values, returned in original order."""
