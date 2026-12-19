@@ -22,3 +22,10 @@ def test_h06_walk_forward_comparison():
     assert report["status"] == "completed"
     assert set(predictions.family) == {"baseline", "liquidity_volatility"}
     assert predictions.prediction.notna().all()
+
+
+def test_h06_one_day_horizon_has_a_non_degenerate_target():
+    predictions, report = run_liquidity_volatility_experiment(
+        _bars(), horizon=1, n_splits=3, min_train=80)
+    assert report["status"] == "completed"
+    assert predictions.target.abs().sum() > 0
