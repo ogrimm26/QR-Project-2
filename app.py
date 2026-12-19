@@ -35,6 +35,37 @@ def read_uploaded_frame(payload: bytes, filename: str) -> pd.DataFrame:
     if filename.lower().endswith(".parquet"):
         return pd.read_parquet(BytesIO(payload))
     return pd.read_csv(BytesIO(payload))
+
+def render_oos_diagnostics(report: dict, title: str, paired_key: str) -> None:
+    """Render pooled OOS IC with uncertainty and paired incremental IC."""
+    results = pd.DataFrame(report.get("results", []))
+    if not results.empty and {"family", "spearman_ic", "ic_ci_lower", "ic_ci_upper"}.issubset(results.columns):
+        results["ic_ci_plus"] = (results["ic_ci_upper"] - results["spearman_ic"]).clip(lower=0)
+        results["ic_ci_minus"] = (results["spearman_ic"] - results["ic_ci_lower"]).clip(lower=0)
+        figure = px.bar(
+            results, x="family", y="spearman_ic",
+            error_y="ic_ci_plus", error_y_minus="ic_ci_minus",
+            title=f"{title} · pooled OOS Spearman IC (95% block-bootstrap CI)",
+            labels={"family": "Feature family", "spearman_ic": "Spearman IC"},
+            hover_data=["observations", "fold_ic_mean", "positive_fold_fraction", "bh_q_value"],
+        )
+        figure.add_hline(y=0, line_dash="dash", opacity=0.6)
+        st.plotly_chart(figure, use_container_width=True)
+        st.dataframe(results, use_container_width=True, hide_index=True)
+    paired = pd.DataFrame(report.get(paired_key, []))
+    if not paired.empty:
+        paired["ci_plus"] = (paired["delta_ic_ci_upper"] - paired["delta_spearman_ic"]).clip(lower=0)
+        paired["ci_minus"] = (paired["delta_spearman_ic"] - paired["delta_ic_ci_lower"]).clip(lower=0)
+        figure = px.bar(
+            paired, x="delta_spearman_ic", y="challenger", orientation="h",
+            error_x="ci_plus", error_x_minus="ci_minus",
+            title=f"{title} · incremental IC versus baseline (paired block bootstrap)",
+            labels={"challenger": "Challenger", "delta_spearman_ic": "Δ Spearman IC"},
+            hover_data=["observations", "delta_ic_ci_lower", "delta_ic_ci_upper"],
+        )
+        figure.add_vline(x=0, line_dash="dash", opacity=0.6)
+        st.plotly_chart(figure, use_container_width=True)
+
 st.markdown("""<style>.block-container{max-width:1500px;padding-top:1.5rem;padding-bottom:4rem}[data-testid="stMetric"]{background:rgba(114,224,193,.055);border:1px solid rgba(114,224,193,.16);padding:1rem;border-radius:12px}[data-testid="stPlotlyChart"]{border:1px solid rgba(128,128,128,.14);border-radius:12px;padding:.3rem}section[data-testid="stSidebar"]{border-right:1px solid rgba(128,128,128,.16)}.af-hero{padding:1.3rem 1.5rem;border:1px solid rgba(114,224,193,.2);border-radius:16px;background:linear-gradient(115deg,rgba(114,224,193,.10),rgba(114,224,193,.015));margin-bottom:1.2rem}.af-eyebrow{color:#72e0c1;font-size:.76rem;letter-spacing:.16em;text-transform:uppercase;font-weight:700}</style><div class="af-hero"><div class="af-eyebrow">Quantitative research workstation</div><h1 style="margin:.35rem 0">ALPHAFORGE</h1><div>From falsifiable mechanism to reproducible out-of-sample evidence.</div></div>""",unsafe_allow_html=True)
 with st.sidebar:
     st.markdown("## ALPHAFORGE")
@@ -239,8 +270,7 @@ if uploaded is not None:
         if "h16_report" in st.session_state and st.session_state.get("h16_source_hash") == h16_source_hash:
             st.write(st.session_state["h16_report"])
             if not st.session_state["h16_predictions"].empty:
-                st.dataframe(pd.DataFrame(st.session_state["h16_report"]["results"]),
-                             use_container_width=True, hide_index=True)
+                render_oos_diagnostics(st.session_state["h16_report"], "H16", "paired_comparisons_vs_baseline")
                 st.download_button("Download H16 OOS predictions",
                     st.session_state["h16_predictions"].to_csv(index=False),
                     file_name="h16_oos_predictions.csv", mime="text/csv")
@@ -357,8 +387,7 @@ if h12_uploads:
         if "h12_report" in st.session_state and st.session_state.get("h12_input_hash") == h12_input_hash:
             st.write(st.session_state["h12_report"])
             if not st.session_state["h12_predictions"].empty:
-                st.dataframe(pd.DataFrame(st.session_state["h12_report"]["results"]),
-                             use_container_width=True, hide_index=True)
+                render_oos_diagnostics(st.session_state["h12_report"], "H12", "paired_comparisons_vs_target_only")
                 st.download_button("Download H12 predictions",
                     st.session_state["h12_predictions"].to_csv(index=False),
                     file_name="h12_oos_predictions.csv", mime="text/csv")
@@ -389,8 +418,7 @@ if h17_uploads:
     if "h17_report" in st.session_state and st.session_state.get("h17_input_hash") == h17_input_hash:
         st.write(st.session_state["h17_report"])
         if not st.session_state["h17_predictions"].empty:
-            st.dataframe(pd.DataFrame(st.session_state["h17_report"]["results"]),
-                         use_container_width=True, hide_index=True)
+            render_oos_diagnostics(st.session_state["h17_report"], "H17", "paired_comparisons_vs_baseline")
             st.download_button("Download H17 OOS predictions",
                 st.session_state["h17_predictions"].to_csv(index=False),
                 file_name="h17_oos_predictions.csv", mime="text/csv")
