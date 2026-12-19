@@ -15,7 +15,7 @@ This catalogue distinguishes executable prototypes from feature-only data-gated 
 | H09 | Shock recovery half-life predicts reversal | Observed trade-price half-recovery crossing proxy and OOS comparison | Trades; proxy only, order-book validation needed |
 | H10 | State transitions create alpha discontinuities | Online eight-state classifier and transition-surprise ablation | Trades; prototype |
 | H11 | Complexity-constrained symbolic discovery | Finite interpretable expression grammar, complexity-penalised fold-local selection | Daily OHLCV; exploratory prototype |
-| H12 | Transfer depends on market similarity | Target-only vs pooled-source daily OHLCV transfer baseline | Multi-asset daily bars; prototype, not true microstructure transfer |
+| H12 | Similarity-conditioned cross-asset transfer | Target-only vs pooled and nearest-donor training using fold-local daily OHLCV fingerprints | Multi-asset daily bars; proxy-based transfer prototype |
 | H13 | Liquidity replenishment after aggressive flow | Opposite-side depth-change / replenishment feature builder | Order book + aggressive flow; data-gated |
 | H14 | Forecast disagreement helps timing | Ridge / gradient-boosting ensemble disagreement and confidence weighting | Daily OHLCV; prototype |
 | H15 | Mechanism-diverse ensembles improve robustness | Separate trend, range-risk and liquidity models with equal-weight aggregation | Daily OHLCV; prototype |
