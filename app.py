@@ -745,8 +745,9 @@ else:
     available_tickers = sorted(market_data["ticker"].unique())
     macro_left, macro_middle, macro_right = st.columns(3)
     selected_ticker = macro_left.selectbox("Market instrument", available_tickers, key="macro_market_ticker")
-    macro_horizon = macro_middle.selectbox("Forward horizon (sessions)", [1, 5, 10], key="macro_horizon")
-    macro_folds = macro_right.selectbox("Walk-forward folds", [3, 4, 5], index=2, key="macro_folds")
+    price_basis = macro_middle.selectbox("Price basis", ["Adjusted close", "Raw close"], help="Adjusted close is preferred for total-return analysis when the provider supplies it.")
+    macro_horizon = macro_right.selectbox("Forward horizon (sessions)", [1, 5, 10], key="macro_horizon")
+    macro_folds = st.selectbox("Walk-forward folds", [3, 4, 5], index=2, key="macro_folds")
     if st.button("Build point-in-time panel and run macro test", type="primary", key="run_macro_experiment"):
         try:
             selected_market = market_data.loc[
@@ -769,7 +770,8 @@ else:
             st.session_state["macro_report"] = report
             st.session_state["macro_config"] = {
                 "hypothesis_id": "H20", "experiment": "macro_financial_incremental_information",
-                "ticker": selected_ticker, "horizon": macro_horizon,
+                "ticker": selected_ticker, "price_basis": price_basis,
+                "horizon": macro_horizon,
                 "folds": macro_folds, "ridge_alpha": 10.0,
                 "macro_series": sorted(macro_vintages["series_id"].unique()),
                 "macro_transforms": ["level", "change"],
