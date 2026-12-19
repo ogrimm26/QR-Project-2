@@ -68,3 +68,44 @@ def test_yahoo_handles_empty_provider_response(monkeypatch):
 def test_provenance_serialisation_is_stable():
     payload = {"provider": "test", "rows": 1, "sha256": "abc"}
     assert public_data.metadata_json(payload) == public_data.metadata_json(payload)
+
+
+
+def test_fred_can_fetch_all_vintages_with_offset_pagination(monkeypatch):
+    calls = []
+    class Response:
+        def __init__(self, offset):
+            self.offset = offset
+        def raise_for_status(self):
+            return None
+        def json(self):
+            if self.offset == 0:
+                return {"count": 2, "observations": [
+                    {"date": "2020-01-01", "value": "1.0",
+                     "realtime_start": "2020-01-02", "realtime_end": "2020-02-01"}
+                ]}
+            return {"count": 2, "observations": [
+                {"date": "2020-01-01", "value": "1.2",
+                 "realtime_start": "2020-02-02", "realtime_end": "9999-12-31"}
+            ]}
+    def fake_get(url, params, timeout):
+        calls.append(params.copy())
+        return Response(params["offset"])
+    monkeypatch.setattr(public_data.requests, "get", fake_get)
+    frame, metadata = public_data.fetch_fred_series(
+        ["DGS10"], "2020-01-01", "2020-01-31",
+        api_key="test-key", all_vintages=True,
+    )
+    assert [call["offset"] for call in calls] == [0, 1]
+    assert calls[0]["realtime_start"] == "1776-07-04"
+    assert calls[0]["realtime_end"] == "9999-12-31"
+    assert frame["value"].tolist() == [1.0, 1.2]
+    assert metadata["request"]["all_vintages"] is True
+
+
+def test_fred_rejects_conflicting_vintage_modes():
+    with pytest.raises(ValueError, match="either one vintage"):
+        public_data.fetch_fred_series(
+            ["DGS10"], "2020-01-01", "2020-01-31",
+            api_key="test-key", vintage_date="2020-02-01", all_vintages=True,
+        )
