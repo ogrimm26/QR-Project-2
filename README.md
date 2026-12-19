@@ -141,4 +141,4 @@ global and family-level BH adjustments. See
 [Research Trial Registry](docs/RESEARCH_TRIAL_REGISTRY.md) and the
 [Scientific Audit](docs/SCIENTIFIC_AUDIT.md) for the remaining limitations.
 
-Selection-aware Sharpe inference is documented in [SELECTION_BIAS_DIAGNOSTICS.md](docs/SELECTION_BIAS_DIAGNOSTICS.md); the current implementation includes PSR/DSR, with PBO and SPA/Reality Check still on the research backlog.
+Selection-aware Sharpe inference is documented in [SELECTION_BIAS_DIAGNOSTICS.md](docs/SELECTION_BIAS_DIAGNOSTICS.md); the current implementation includes PSR/DSR, with SPA/Reality Check still on the research backlog.
