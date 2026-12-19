@@ -1,7 +1,6 @@
 """Time-series falsification tests and family-wise discovery controls."""
 from __future__ import annotations
 import numpy as np
-import pandas as pd
 from scipy.stats import spearmanr
 
 def circular_shift_test(prediction, target, n_permutations: int = 499,
