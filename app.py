@@ -270,16 +270,16 @@ st.caption("Upload two daily OHLCV files. The first is the target asset; the sec
 target_upload = st.file_uploader("Target asset OHLCV", type=["csv"], key="h12_target")
 source_upload = st.file_uploader("Source asset OHLCV", type=["csv"], key="h12_source")
 if target_upload is not None and source_upload is not None and st.button("Run H12 transfer experiment"):
-        target_bars = pd.read_csv(BytesIO(target_upload.getvalue()))
-        source_bars = pd.read_csv(BytesIO(source_upload.getvalue()))
-        h12_predictions, h12_report = run_microstructure_transfer_experiment(
-            {"target": target_bars, "source": source_bars}, "target",
-            horizon=5, n_splits=3, min_train=80)
-        st.write(h12_report)
-        st.dataframe(h12_predictions.head(100), use_container_width=True, hide_index=True)
-        st.download_button("Download H12 predictions",
-            h12_predictions.to_csv(index=False), file_name="h12_oos_predictions.csv",
-            mime="text/csv")
+    target_bars = pd.read_csv(BytesIO(target_upload.getvalue()))
+    source_bars = pd.read_csv(BytesIO(source_upload.getvalue()))
+    h12_predictions, h12_report = run_microstructure_transfer_experiment(
+        {"target": target_bars, "source": source_bars}, "target",
+        horizon=5, n_splits=3, min_train=80)
+    st.write(h12_report)
+    st.dataframe(h12_predictions.head(100), use_container_width=True, hide_index=True)
+    st.download_button("Download H12 predictions",
+        h12_predictions.to_csv(index=False), file_name="h12_oos_predictions.csv",
+        mime="text/csv")
 
 st.divider()
 st.markdown("## Data-gated feature laboratory · H05 / H08 / H13")
