@@ -11,7 +11,7 @@
 7. Record every attempted experiment, including null and negative results.
 8. Apply a multiple-testing correction across the full search family, not only the winning model.
 
-## Minimum reporting
+## Execution standard\n\nPredictive evaluation and trading simulation are separate. Export OOS predictions and evaluate them with the common execution simulator using an explicit timestamp alignment, execution delay, position rule, fee, half-spread, slippage and participation-based impact assumption. Report gross and net returns, turnover, exposure, drawdown and the exact cost configuration. Calibrate assumptions to the instrument and venue before interpreting results economically.\n\n## Minimum reporting
 
 - Pearson and Spearman IC, with confidence intervals.
 - Long-short spread and monotonicity by prediction quantile.
