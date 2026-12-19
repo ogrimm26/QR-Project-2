@@ -60,15 +60,11 @@ registered and visible, not discarded.
 
 ## Prioritised roadmap
 
-1. **Now:** add regime-conditional OOS reporting and peer-project review (this PR).
-2. **Next:** connect the report to every experiment panel; add horizon decay and
-   quantile spreads to a shared evaluator.
-3. **Then:** add cross-asset/venue transfer with a training-only domain-shift
-   score and a conservative baseline fallback.
-4. **Then:** build event-level execution replay with explicit fill assumptions,
-   partial fills, delay, adverse selection and participation.
-5. **Later:** build feature-state stability diagnostics and event-interval-aware
-   CPCV. Keep these separate from the final chronological holdout.
+1. **Implemented in this PR:** regime-conditional OOS reporting, a Streamlit upload/workbench, CSV export and append-only ledger registration.
+2. **Next:** connect the report directly to native experiment prediction outputs; add horizon decay and quantile spreads to a shared evaluator.
+3. **Then:** add cross-asset/venue transfer with a training-only domain-shift score and a conservative baseline fallback.
+4. **Then:** build event-level execution replay with explicit fill assumptions, partial fills, delay, adverse selection and participation.
+5. **Later:** build feature-state stability diagnostics and event-interval-aware CPCV. Keep these separate from the final chronological holdout.
 
 ## Data and scope constraints
 
