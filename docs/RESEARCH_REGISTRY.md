@@ -8,29 +8,48 @@ ALPHAFORGE distinguishes exploratory runs from confirmatory experiments.
 
 ## Example
 
-Start from [the example manifest](templates/confirmatory_manifest.example.json), then replace every example value with the actual frozen protocol. The example is illustrative and is not a registered experiment.
+Start from [the example manifest](templates/confirmatory_manifest.example.json), replacing every illustrative value with the actual frozen protocol. The example is not itself a registered experiment.
+
+The workflow has two layers:
+
+1. Register the immutable family manifest. It defines the permitted research space.
+2. Pre-register each exact configuration as a trial, append a `started` event before execution, then bind the resulting run to that trial.
 
 ```python
 from pathlib import Path
 
-from alphaforge.research_registry import register_manifest
-from alphaforge.experiment_ledger import register_confirmatory_run
+from alphaforge.research_registry import register_manifest, load_manifest
+from alphaforge.experiment_ledger import (
+    preregister_trial, record_trial_event, register_confirmatory_run,
+)
 
 manifest_path = Path("research/families/FLOW-2026-001.json")
-manifest = {
-    # Complete fields from docs/templates/confirmatory_manifest.example.json
-}
 registration = register_manifest(manifest_path, manifest)
+frozen_manifest = load_manifest(manifest_path)
 
-result = register_confirmatory_run(
-    "research/experiments.sqlite",
-    {"family_id": registration["family_id"], "hypothesis_id": "HXX"},
-    {"primary_metric": 0.0},
-    manifest_path=manifest_path,
+run_config = {
+    "family_id": registration["family_id"],
+    "hypothesis_id": "HXX",
+    "evidence_stage": "confirmatory",
+    "manifest_hash": frozen_manifest["manifest_hash"],
+}
+trial = preregister_trial(
+    "research/experiments.sqlite", "HXX", registration["family_id"],
+    run_config, rationale="Mechanistic reason for this exact variant.",
+    primary_metric="paired_oos_spearman_ic_vs_momentum",
+)
+record_trial_event("research/experiments.sqlite", trial["trial_id"], "started")
+
+# Execute the frozen experiment only after the started event.
+register_confirmatory_run(
+    "research/experiments.sqlite", {"family_id": registration["family_id"],
+                                    "hypothesis_id": "HXX"},
+    {"primary_metric": 0.0}, manifest_path=manifest_path,
+    trial_id=trial["trial_id"],
 )
 ```
 
-The manifest is created exclusively: an existing family file is never overwritten. Its SHA-256 digest is embedded in the confirmatory ledger configuration. Loading a manifest recomputes and verifies that digest.
+The trial binds an exact configuration hash. The confirmatory wrapper adds the verified family-manifest digest and evidence-stage label, then checks that the exact resulting configuration matches the preregistered trial. A run cannot be bound before the trial is started or if the registration timestamp is not earlier than the run timestamp.
 
 ## Required manifest fields
 
@@ -54,6 +73,6 @@ The manifest is created exclusively: an existing family file is never overwritte
 | `cost_scenarios` | Base and stress execution assumptions |
 | `promotion_criteria` | Decision rules fixed before evaluation |
 
-This initial validator enforces the registration contract and immutable digest. It does not yet prove that an experiment implementation actually obeyed the declared universe, feature set, split, costs or model grid. That enforcement is a subsequent integration task; the manifest is an auditable protocol record, not a substitute for code-level leakage tests.
+The validator enforces the registration contract and immutable digest. Trial registration records the exact variant and its lifecycle. Neither mechanism alone proves that implementation obeyed the declared universe, feature set, split, costs or model grid; that requires code-level integration and leakage tests.
 
 Changing a protocol after inspecting confirmatory results requires a new protocol version and family registration. Preserve the old manifest and results.
