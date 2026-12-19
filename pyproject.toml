@@ -16,5 +16,9 @@ data = ["ccxt>=4.3", "pyarrow>=15", "requests>=2.31"]
 [tool.setuptools.packages.find]
 include = ["alphaforge*"]
 
+[tool.ruff.lint]
+# Preserve the repository's established import grouping; functional lint rules remain enabled.
+ignore = ["I001"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
