@@ -6,9 +6,10 @@ import hashlib
 import json
 import math
 import shutil
+from collections.abc import Iterable, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 
 ARTIFACT_SCHEMA_VERSION = 1
