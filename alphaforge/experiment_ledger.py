@@ -322,7 +322,12 @@ def ledger_test_results(path: str | Path, *, limit: int | None = None) -> list[d
     Only runs that have actually been registered are included in the family.
     """
     records = []
+    trials = list_trials(path)
+    trial_by_hash = {}
+    for trial in trials:
+        trial_by_hash.setdefault(trial["config_hash"], trial)
     for run in list_runs(path, limit=limit):
+        trial = trial_by_hash.get(run["config_hash"])
         results = run["metrics"].get("results", [])
         if not isinstance(results, list):
             continue
@@ -336,13 +341,22 @@ def ledger_test_results(path: str | Path, *, limit: int | None = None) -> list[d
                 "run_id": run["run_id"],
                 "config_hash": run["config_hash"],
                 "hypothesis_id": run["config"].get("hypothesis_id", "unspecified"),
+                "trial_id": trial["trial_id"] if trial else None,
+                "family_id": trial["family_id"] if trial else "legacy-unregistered",
                 "family": result.get("family", "unspecified"),
                 "model": result.get("model", "unspecified"),
                 "p_value": float(p_value),
             })
     adjusted = benjamini_hochberg([record["p_value"] for record in records])
     for record, q_value in zip(records, adjusted):
-        record["ledger_bh_q_value"] = float(q_value)
+        record["ledger_bh_q_value_global"] = float(q_value)
+    family_groups = {}
+    for index, record in enumerate(records):
+        family_groups.setdefault(record["family_id"], []).append(index)
+    for indices in family_groups.values():
+        family_q = benjamini_hochberg([records[index]["p_value"] for index in indices])
+        for index, q_value in zip(indices, family_q):
+            records[index]["ledger_bh_q_value_family"] = float(q_value)
     return records
 
 
