@@ -49,7 +49,11 @@ The first executable study compares momentum, order-flow imbalance, trade-sign e
 
 Protocols: [H01](docs/EXPERIMENT_H01.md), [H02](docs/EXPERIMENT_H02.md), [H03](docs/EXPERIMENT_H03.md), [H04](docs/EXPERIMENT_H04.md), [H06](docs/EXPERIMENT_H06.md), [H07](docs/EXPERIMENT_H07.md), [H09](docs/EXPERIMENT_H09.md), [H10](docs/EXPERIMENT_H10.md), [H11](docs/EXPERIMENT_H11.md), [H12](docs/EXPERIMENT_H12.md), [H14](docs/EXPERIMENT_H14.md), [H15](docs/EXPERIMENT_H15.md), and the [H05/H08/H13 data-gated specifications](docs/DATA_GATED_HYPOTHESES.md). H03 tests event intensity conditioned on a trade-based resilience proxy; H04 compares linear OFI with a trailing quadratic impact specification; H07 estimates the lagged flow-to-return response profile; H10 tests whether transitions between online market states add information beyond state levels.
 
-## Shared execution layer\n\nAll experiments can export timestamped OOS predictions for the common execution laboratory. The simulator applies configurable execution delay, sign or linear exposure, fees, half-spread, slippage and a square-root participation impact proxy. It reports gross/net returns, Sharpe, drawdown, turnover, exposure and cost drag. See [execution protocol](docs/EXECUTION_PROTOCOL.md).\n\n## Initial implementation
+## Shared execution layer
+
+All experiments can export timestamped OOS predictions for the common execution laboratory. The simulator applies configurable execution delay, sign or linear exposure, fees, half-spread, slippage and a square-root participation impact proxy. It reports gross/net returns, Sharpe, drawdown, turnover, exposure and cost drag. See [execution protocol](docs/EXECUTION_PROTOCOL.md).
+
+## Initial implementation
 
 The current prototype suite includes H02 (trade-sign entropy), H03 (event clustering), H04 (impact convexity), H07 (response-kernel term structure), and H10 (state-transition discontinuity). Daily OHLCV can validate lower-frequency hypotheses; order-book claims require message-level data and must not be inferred from OHLCV.
 
