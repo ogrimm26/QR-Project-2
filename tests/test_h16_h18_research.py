@@ -95,6 +95,7 @@ def test_h17_experiment_compares_commonality_with_target_baseline():
     assert "A" not in report["peer_assets"]
     assert report["target_excluded_from_common_factor"]
     assert report["paired_comparisons_vs_baseline"]
+    assert all(np.isnan(row["directional_accuracy"]) for row in report["results"])
 
 
 def test_h18_message_pressure_reverses_cancel_sign_and_is_causal():
