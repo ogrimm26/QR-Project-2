@@ -21,11 +21,19 @@ def aggregate_trade_bars(trades: pd.DataFrame, bar_seconds: int = 60) -> pd.Data
     if bar_seconds < 1:
         raise ValueError("bar_seconds must be positive")
     frame = trades.copy()
-    frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True)
-    # Stable ordering preserves the input sequence when exchange timestamps tie.
-    frame = frame.sort_values("timestamp", kind="mergesort")
+    frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True, errors="coerce")
+    frame["price"] = pd.to_numeric(frame["price"], errors="coerce")
+    frame["size"] = pd.to_numeric(frame["size"], errors="coerce")
+    frame["side"] = pd.to_numeric(frame["side"], errors="coerce")
     if frame.empty:
         raise ValueError("No trades supplied")
+    if frame["timestamp"].isna().any():
+        raise ValueError("timestamp contains missing or invalid values")
+    numeric = frame[["price", "size", "side"]].to_numpy(dtype=float)
+    if not np.isfinite(numeric).all():
+        raise ValueError("price, size and side must be finite numeric values")
+    # Stable ordering preserves the input sequence when exchange timestamps tie.
+    frame = frame.sort_values("timestamp", kind="mergesort")
     if (frame["price"] <= 0).any() or (frame["size"] < 0).any():
         raise ValueError("Invalid price or size")
     if not frame["side"].isin([-1, 1]).all():
