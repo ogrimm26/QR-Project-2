@@ -47,11 +47,11 @@ These are falsifiable research questions, not presumed findings. H05/H13 require
 
 The first executable study compares momentum, order-flow imbalance, trade-sign entropy, and entropy-conditioned flow interactions. It uses fold-isolated Ridge and histogram gradient boosting models, expanding walk-forward folds, circular-shift null diagnostics, and Benjamini-Hochberg adjustment across the model family. The preferred research input is the Binance monthly Spot aggTrades archive; a recent CCXT fetcher is retained for quick smoke tests. The archive loader accounts for the Spot timestamp change to microseconds from 2025-01 onward.
 
-See the [H02 protocol](docs/EXPERIMENT_H02.md), [H03 event-clustering protocol](docs/EXPERIMENT_H03.md), and [H04 impact-convexity protocol](docs/EXPERIMENT_H04.md). H03 tests event intensity conditioned on a trade-based resilience proxy; H04 compares linear OFI with a trailing quadratic impact specification. Both use expanding walk-forward Ridge models.
+See the [H02 protocol](docs/EXPERIMENT_H02.md), [H03 event-clustering protocol](docs/EXPERIMENT_H03.md), [H04 impact-convexity protocol](docs/EXPERIMENT_H04.md), and [H07 response-kernel protocol](docs/EXPERIMENT_H07.md). H03 tests event intensity conditioned on a trade-based resilience proxy; H04 compares linear OFI with a trailing quadratic impact specification; H07 estimates the lagged flow-to-return response profile.
 
 ## Initial implementation
 
-The first milestone builds a reusable event/feature layer, an explicit hypothesis registry, and a research dashboard. Daily OHLCV can validate lower-frequency hypotheses; order-book claims require message-level data and must not be inferred from OHLCV.
+The current prototype suite includes H02 (trade-sign entropy), H03 (event clustering), H04 (impact convexity), and H07 (response-kernel term structure). Daily OHLCV can validate lower-frequency hypotheses; order-book claims require message-level data and must not be inferred from OHLCV.
 
 ## Data provenance
 
