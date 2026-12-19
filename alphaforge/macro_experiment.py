@@ -89,6 +89,8 @@ def run_macro_financial_experiment(
             continue
         if not np.isfinite(y[train_idx]).all() or not np.isfinite(y[test_idx]).all():
             continue
+        volatility_cut = float(np.median(x_base[train_idx, 2]))
+        regimes = np.where(x_base[test_idx, 2] >= volatility_cut, "high_volatility", "low_volatility")
         models = {
             "market_only": (x_base, make_pipeline(
                 SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=alpha)
@@ -105,7 +107,8 @@ def run_macro_financial_experiment(
                 "timestamp": timestamps[index], "fold": fold,
                 "family": family, "prediction": float(value),
                 "target": float(y[index]),
-            } for index, value in zip(test_idx, predicted))
+                "regime": str(regime),
+            } for index, value, regime in zip(test_idx, predicted, regimes))
         folds_used += 1
     predictions = pd.DataFrame(prediction_rows)
     if predictions.empty:
@@ -115,6 +118,18 @@ def run_macro_financial_experiment(
         n_bootstrap=n_bootstrap, n_permutations=n_permutations,
         random_state=random_state, directional_metric=True,
     )
+    regime_results = summarize_oos_predictions(
+        predictions, group_columns=("family", "regime"), horizon=horizon,
+        n_bootstrap=n_bootstrap, n_permutations=n_permutations,
+        random_state=random_state, directional_metric=True,
+    )
+    regime_comparisons = []
+    for regime, group in predictions.groupby("regime", sort=True):
+        for comparison in paired_oos_comparisons(
+            group, baseline="market_only", horizon=horizon,
+            n_bootstrap=n_bootstrap, random_state=random_state,
+        ):
+            regime_comparisons.append({"regime": regime, **comparison})
     paired = paired_oos_comparisons(
         predictions, baseline="market_only", horizon=horizon,
         n_bootstrap=n_bootstrap, random_state=random_state,
@@ -125,6 +140,8 @@ def run_macro_financial_experiment(
         "macro_features": macro_features,
         "market_features": baseline_features,
         "results": results, "paired_comparisons": paired,
+        "regime_results": regime_results,
+        "regime_comparisons": regime_comparisons,
         "target": "forward_log_return",
         "decision_time": "market close; macro vintage strictly before decision date",
         "horizon": horizon, "fold_embargo": horizon, "ridge_alpha": alpha,
