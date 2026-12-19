@@ -1,8 +1,10 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from alphaforge.h21_flow_regime import (
     build_flow_regime_features,
+    forward_return_target,
     run_flow_regime_suite,
 )
 
@@ -83,6 +85,7 @@ def test_h21_h23_suite_runs_matched_walk_forward_ablations():
         n_bootstrap=100, n_permutations=59,
     )
     assert report["status"] == "completed"
+    assert report["execution_delay_bars"] == 1
     expected = {
         "baseline", "linear_flow", "H21_tail_conditioned_flow",
         "H22_asymmetric_regime_impact", "H23_lagged_flow_transmission",
@@ -105,3 +108,29 @@ def test_invalid_flow_regime_parameters_are_rejected():
         assert "state_window" in str(exc)
     else:
         raise AssertionError("invalid state_window accepted")
+
+
+
+def test_forward_return_target_matches_execution_delay_interval():
+    close = pd.Series([100.0, 110.0, 121.0, 133.1])
+    target = forward_return_target(close, horizon=1, execution_delay=1)
+    assert target.iloc[0] == pytest.approx(np.log(121.0 / 110.0))
+    assert target.iloc[1] == pytest.approx(np.log(133.1 / 121.0))
+    assert target.iloc[2:].isna().all()
+
+
+def test_forward_return_target_rejects_invalid_horizon_or_delay():
+    close = pd.Series([100.0, 101.0, 102.0])
+    with pytest.raises(ValueError, match="horizon"):
+        forward_return_target(close, horizon=0)
+    with pytest.raises(ValueError, match="execution_delay"):
+        forward_return_target(close, execution_delay=-1)
+
+
+def test_forward_return_target_supports_multi_bar_holding_periods():
+    close = pd.Series([100.0, 101.0, 102.0, 103.0, 104.0, 105.0, 106.0])
+    target = forward_return_target(close, horizon=3, execution_delay=1)
+    assert target.iloc[0] == pytest.approx(np.log(104.0 / 101.0))
+    assert target.iloc[1] == pytest.approx(np.log(105.0 / 102.0))
+    assert target.iloc[2] == pytest.approx(np.log(106.0 / 103.0))
+    assert target.iloc[3:].isna().all()

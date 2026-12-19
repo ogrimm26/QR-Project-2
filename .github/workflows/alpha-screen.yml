@@ -1,0 +1,60 @@
+name: alpha-screen
+
+on:
+  push:
+    branches:
+      - research/alpha-candidate-economics
+    paths:
+      - "alphaforge/alpha_screen.py"
+      - "alphaforge/h21_flow_regime.py"
+      - "scripts/run_alpha_screen.py"
+      - ".github/workflows/alpha-screen.yml"
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: "Inclusive Binance archive start date (YYYY-MM-DD)"
+        required: true
+        default: "2026-11-01"
+      end_date:
+        description: "Inclusive Binance archive end date (YYYY-MM-DD)"
+        required: true
+        default: "2026-11-07"
+
+permissions:
+  contents: read
+
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install research dependencies
+        run: python -m pip install -e ".[data]"
+      - name: Download public Binance Spot trade archive
+        env:
+          START_DATE: ${{ github.event.inputs.start_date || '2026-11-01' }}
+          END_DATE: ${{ github.event.inputs.end_date || '2026-11-07' }}
+        run: |
+          python scripts/fetch_binance_archive.py \
+            --symbol BTC/USDT \
+            --start-date "$START_DATE" \
+            --end-date "$END_DATE" \
+            --output data/raw/btcusdt_aggtrades.parquet
+      - name: Run H21-H23 economic screen
+        run: |
+          python scripts/run_alpha_screen.py \
+            --trades data/raw/btcusdt_aggtrades.parquet \
+            --output-dir artifacts/alpha_screen
+      - name: Upload empirical screen artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-001-btcusdt-screen
+          path: artifacts/alpha_screen/
+          if-no-files-found: warn
+          retention-days: 30

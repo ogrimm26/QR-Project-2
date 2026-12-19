@@ -90,3 +90,21 @@ def test_execution_rejects_predictions_outside_price_timestamp_index():
 
     with pytest.raises(ValueError, match="prediction timestamps must be present"):
         simulate_execution(predictions, market)
+
+
+
+def test_holding_period_uses_overlapping_equal_weight_cohorts():
+    result, metrics = simulate_execution(
+        _predictions(n=12), _market(n=12), execution_delay=1,
+        holding_period_bars=3, fee_bps=0, half_spread_bps=0,
+        slippage_bps=0, impact_coefficient_bps=0,
+    )
+    assert result.position.iloc[:4].tolist() == pytest.approx([0.0, 1 / 3, 2 / 3, 1.0])
+    assert result.position.iloc[4:].eq(1.0).all()
+    assert metrics["holding_period_bars"] == 3
+    assert metrics["total_turnover"] == pytest.approx(1.0)
+
+
+def test_execution_rejects_nonpositive_holding_period():
+    with pytest.raises(ValueError, match="holding period"):
+        simulate_execution(_predictions(), _market(), holding_period_bars=0)

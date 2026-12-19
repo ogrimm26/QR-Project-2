@@ -1,0 +1,99 @@
+name: alpha-horizon-sensitivity
+
+on:
+  push:
+    branches:
+      - research/alpha-candidate-economics
+    paths:
+      - ".github/workflows/alpha-horizon-sensitivity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  horizon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - symbol: BTC/USDT
+            symbol_id: btcusdt
+            period_id: aug2026
+            start_date: "2026-08-01"
+            end_date: "2026-08-07"
+            horizon: 5
+          - symbol: BTC/USDT
+            symbol_id: btcusdt
+            period_id: aug2026
+            start_date: "2026-08-01"
+            end_date: "2026-08-07"
+            horizon: 10
+          - symbol: BTC/USDT
+            symbol_id: btcusdt
+            period_id: sep2026
+            start_date: "2026-09-01"
+            end_date: "2026-09-07"
+            horizon: 5
+          - symbol: BTC/USDT
+            symbol_id: btcusdt
+            period_id: sep2026
+            start_date: "2026-09-01"
+            end_date: "2026-09-07"
+            horizon: 10
+          - symbol: ETH/USDT
+            symbol_id: ethusdt
+            period_id: aug2026
+            start_date: "2026-08-01"
+            end_date: "2026-08-07"
+            horizon: 5
+          - symbol: ETH/USDT
+            symbol_id: ethusdt
+            period_id: aug2026
+            start_date: "2026-08-01"
+            end_date: "2026-08-07"
+            horizon: 10
+          - symbol: ETH/USDT
+            symbol_id: ethusdt
+            period_id: sep2026
+            start_date: "2026-09-01"
+            end_date: "2026-09-07"
+            horizon: 5
+          - symbol: ETH/USDT
+            symbol_id: ethusdt
+            period_id: sep2026
+            start_date: "2026-09-01"
+            end_date: "2026-09-07"
+            horizon: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install research dependencies
+        run: python -m pip install -e ".[data]"
+      - name: Download public Binance Spot trade archive
+        run: |
+          python scripts/fetch_binance_archive.py \
+            --symbol "${{ matrix.symbol }}" \
+            --start-date "${{ matrix.start_date }}" \
+            --end-date "${{ matrix.end_date }}" \
+            --output "data/raw/${{ matrix.symbol_id }}_${{ matrix.period_id }}.parquet"
+      - name: Run horizon-matched economic screen
+        run: |
+          python scripts/run_alpha_screen.py \
+            --trades "data/raw/${{ matrix.symbol_id }}_${{ matrix.period_id }}.parquet" \
+            --horizon "${{ matrix.horizon }}" \
+            --output-dir "artifacts/${{ matrix.symbol_id }}_${{ matrix.period_id }}_h${{ matrix.horizon }}"
+      - name: Upload horizon artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-003-${{ matrix.symbol_id }}-${{ matrix.period_id }}-h${{ matrix.horizon }}
+          path: artifacts/${{ matrix.symbol_id }}_${{ matrix.period_id }}_h${{ matrix.horizon }}/
+          if-no-files-found: warn
+          retention-days: 30

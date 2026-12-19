@@ -85,6 +85,24 @@ def build_flow_regime_features(
     return bars.replace([np.inf, -np.inf], np.nan)
 
 
+def forward_return_target(
+    close: pd.Series,
+    horizon: int = 1,
+    execution_delay: int = 1,
+) -> pd.Series:
+    """Return the future close-to-close return earned after execution delay.
+
+    A feature row at bar t is available at that bar's close. With delay d and
+    holding horizon h, its label is close[t+d+h] / close[t+d] - 1, matching
+    the execution simulator's position shift and subsequent return interval.
+    """
+    if horizon < 1 or execution_delay < 0:
+        raise ValueError("horizon must be positive and execution_delay non-negative")
+    entry = close.shift(-execution_delay)
+    exit_price = close.shift(-(execution_delay + horizon))
+    return np.log(exit_price / entry)
+
+
 def run_flow_regime_suite(
     trades: pd.DataFrame,
     bar_seconds: int = 60,
@@ -95,6 +113,7 @@ def run_flow_regime_suite(
     min_periods: int = 40,
     n_bootstrap: int = 300,
     n_permutations: int = 499,
+    execution_delay: int = 1,
 ) -> tuple[pd.DataFrame, dict]:
     """Run H21-H23 as matched walk-forward ablations against one baseline.
 
@@ -108,6 +127,8 @@ def run_flow_regime_suite(
     """
     if horizon < 1 or n_splits < 1 or min_train_bars < 20:
         raise ValueError("horizon and n_splits must be positive; min_train_bars >= 20")
+    if execution_delay < 0:
+        raise ValueError("execution_delay must be non-negative")
     if n_bootstrap < 100 or n_permutations < 1:
         raise ValueError("n_bootstrap must be >= 100 and n_permutations must be positive")
 
@@ -115,7 +136,9 @@ def run_flow_regime_suite(
         trades, bar_seconds=bar_seconds,
         state_window=state_window, min_periods=min_periods,
     )
-    bars["target"] = np.log(bars["close"].shift(-horizon) / bars["close"])
+    bars["target"] = forward_return_target(
+        bars["close"], horizon=horizon, execution_delay=execution_delay
+    )
     baseline = ["momentum_5", "momentum_20", "volatility_20"]
     families = {
         "baseline": baseline,
@@ -197,6 +220,7 @@ def run_flow_regime_suite(
         "status": "completed",
         "bars": n,
         "horizon_bars": horizon,
+        "execution_delay_bars": execution_delay,
         "results": summaries,
         "paired_comparisons_vs_baseline": paired,
         "paired_comparisons_vs_linear_flow": paired_linear,
