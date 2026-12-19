@@ -1,0 +1,140 @@
+"""Append-only experiment provenance ledger backed by SQLite."""
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+SCHEMA_VERSION = 1
+
+
+def _canonical_json(value: Any) -> str:
+    """Serialize configuration/results deterministically; reject NaN and infinity."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def configuration_hash(config: dict[str, Any]) -> str:
+    """Return a stable SHA-256 identity for an immutable experiment configuration."""
+    return hashlib.sha256(_canonical_json(config).encode("utf-8")).hexdigest()
+
+
+def initialise_ledger(path: str | Path) -> None:
+    """Create the ledger schema and append-only protections if absent."""
+    database = Path(path)
+    database.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(database) as connection:
+        connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS configurations (
+                config_hash TEXT PRIMARY KEY,
+                schema_version INTEGER NOT NULL,
+                config_json TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS runs (
+                run_id TEXT PRIMARY KEY,
+                config_hash TEXT NOT NULL REFERENCES configurations(config_hash),
+                created_at TEXT NOT NULL,
+                git_commit TEXT,
+                status TEXT NOT NULL,
+                metrics_json TEXT NOT NULL,
+                artifacts_json TEXT NOT NULL,
+                notes TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_runs_config_hash ON runs(config_hash);
+            CREATE INDEX IF NOT EXISTS idx_runs_created_at ON runs(created_at);
+            CREATE TRIGGER IF NOT EXISTS configurations_no_update
+            BEFORE UPDATE ON configurations BEGIN
+                SELECT RAISE(ABORT, 'configurations are immutable');
+            END;
+            CREATE TRIGGER IF NOT EXISTS configurations_no_delete
+            BEFORE DELETE ON configurations BEGIN
+                SELECT RAISE(ABORT, 'configurations are append-only');
+            END;
+            CREATE TRIGGER IF NOT EXISTS runs_no_update
+            BEFORE UPDATE ON runs BEGIN
+                SELECT RAISE(ABORT, 'runs are append-only');
+            END;
+            CREATE TRIGGER IF NOT EXISTS runs_no_delete
+            BEFORE DELETE ON runs BEGIN
+                SELECT RAISE(ABORT, 'runs are append-only');
+            END;
+            """
+        )
+
+
+def register_run(
+    path: str | Path,
+    config: dict[str, Any],
+    metrics: dict[str, Any],
+    *,
+    status: str = "completed",
+    git_commit: str | None = None,
+    artifacts: dict[str, Any] | None = None,
+    notes: str = "",
+    created_at: str | None = None,
+) -> dict[str, str]:
+    """Register a run; identical configurations share identity but never overwrite runs."""
+    if not isinstance(config, dict) or not config:
+        raise ValueError("config must be a non-empty dictionary")
+    if not isinstance(metrics, dict):
+        raise ValueError("metrics must be a dictionary")
+    if not status.strip():
+        raise ValueError("status must be non-empty")
+    config_json = _canonical_json(config)
+    metrics_json = _canonical_json(metrics)
+    artifacts_json = _canonical_json(artifacts or {})
+    config_hash = hashlib.sha256(config_json.encode("utf-8")).hexdigest()
+    timestamp = created_at or datetime.now(timezone.utc).isoformat()
+    run_id = str(uuid.uuid4())
+    initialise_ledger(path)
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            """INSERT OR IGNORE INTO configurations
+               (config_hash, schema_version, config_json, created_at)
+               VALUES (?, ?, ?, ?)""",
+            (config_hash, SCHEMA_VERSION, config_json, timestamp),
+        )
+        connection.execute(
+            """INSERT INTO runs
+               (run_id, config_hash, created_at, git_commit, status,
+                metrics_json, artifacts_json, notes)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (run_id, config_hash, timestamp, git_commit, status,
+             metrics_json, artifacts_json, notes),
+        )
+    return {"run_id": run_id, "config_hash": config_hash}
+
+
+def list_runs(path: str | Path, *, limit: int = 100) -> list[dict[str, Any]]:
+    """Return newest runs with decoded configuration and metric payloads."""
+    if limit < 1:
+        raise ValueError("limit must be positive")
+    initialise_ledger(path)
+    with sqlite3.connect(path) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(
+            """SELECT runs.*, configurations.config_json
+               FROM runs JOIN configurations USING (config_hash)
+               ORDER BY runs.created_at DESC, runs.rowid DESC LIMIT ?""",
+            (limit,),
+        ).fetchall()
+    return [
+        {
+            "run_id": row["run_id"],
+            "config_hash": row["config_hash"],
+            "created_at": row["created_at"],
+            "git_commit": row["git_commit"],
+            "status": row["status"],
+            "config": json.loads(row["config_json"]),
+            "metrics": json.loads(row["metrics_json"]),
+            "artifacts": json.loads(row["artifacts_json"]),
+            "notes": row["notes"],
+        }
+        for row in rows
+    ]
