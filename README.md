@@ -87,6 +87,8 @@ The shared research protocol emphasises:
 
 These controls reduce specific forms of leakage and selection bias; they do not eliminate researcher degrees of freedom. The experiment ledger can only adjust tests that have actually been recorded. Confirmatory interpretation requires a frozen family manifest, a final untouched holdout and a disclosed search space. See [research trial registry](docs/RESEARCH_TRIAL_REGISTRY.md), [confirmatory registry workflow](docs/RESEARCH_REGISTRY.md) and [experiment artifact format](docs/EXPERIMENT_ARTIFACTS.md).
 
+Selection-aware diagnostics are available in `alphaforge.selection_bias`: PSR, DSR, CSCV/PBO and White's Reality Check. They complement, rather than replace, chronological walk-forward evaluation and a final untouched holdout. See the [open-source research benchmark and integration decisions](docs/OPEN_SOURCE_RESEARCH_BENCHMARK.md).
+
 ## Shared execution and transaction-cost simulator
 
 Experiments can export timestamped out-of-sample predictions to a common execution layer. The simulator supports configurable execution delay, sign or linear exposure, fees, half-spread, slippage and a square-root participation-impact proxy. It reports gross/net returns, Sharpe, drawdown, turnover, exposure and cost drag.
