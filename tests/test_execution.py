@@ -78,3 +78,15 @@ def test_execution_rejects_duplicate_timestamps_and_invalid_costs():
         simulate_execution(duplicated, _market())
     with pytest.raises(ValueError, match="non-negative"):
         simulate_execution(_predictions(), _market(), fee_bps=-1)
+
+
+
+def test_execution_rejects_predictions_outside_price_timestamp_index():
+    market = _market()
+    predictions = _predictions()
+    predictions.loc[len(predictions) - 1, "timestamp"] = (
+        market.timestamp.iloc[-1] + pd.Timedelta(minutes=1)
+    )
+
+    with pytest.raises(ValueError, match="prediction timestamps must be present"):
+        simulate_execution(predictions, market)
