@@ -34,14 +34,19 @@ def build_liquidity_commonality_panel(asset_bars, *, rolling_window=60, min_peri
 
 
 def run_liquidity_commonality_experiment(asset_bars, target_asset, *, horizon=5,
-        n_splits=5, min_train=100, rolling_window=60, min_assets=3):
+        n_splits=5, min_train=100, rolling_window=60, min_assets=2):
     """Test whether common liquidity stress improves target-asset risk forecasts."""
     if target_asset not in asset_bars:
         raise ValueError("target_asset must be present in asset_bars")
     if horizon < 1 or n_splits < 1 or min_train < 40:
         raise ValueError("invalid horizon, folds or minimum training size")
-    panel = build_liquidity_commonality_panel(asset_bars,
-        rolling_window=rolling_window, min_assets=min_assets)
+    peer_assets = {name: bars for name, bars in asset_bars.items()
+                   if name != target_asset}
+    if len(peer_assets) < min_assets:
+        raise ValueError("min_assets must be met by non-target peer assets")
+    panel = build_liquidity_commonality_panel(
+        peer_assets, rolling_window=rolling_window, min_assets=min_assets
+    )
     target = daily_features(asset_bars[target_asset])
     target["date"] = pd.to_datetime(target["date"])
     target = target.set_index("date").sort_index()
@@ -82,6 +87,8 @@ def run_liquidity_commonality_experiment(asset_bars, target_asset, *, horizon=5,
     paired = paired_oos_comparisons(predictions, baseline="baseline", horizon=horizon,
         n_bootstrap=300, random_state=19)
     return predictions, {"status": "completed", "target_asset": target_asset,
-        "horizon_days": horizon, "assets": sorted(asset_bars),\n        "peer_assets": sorted(peer_assets), "target_excluded_from_common_factor": True,\n        "results": results,
+        "horizon_days": horizon, "assets": sorted(asset_bars),
+        "peer_assets": sorted(peer_assets), "target_excluded_from_common_factor": True,
+        "results": results,
         "paired_comparisons_vs_baseline": paired,
         "limitation": "Daily Amihud commonality proxy; no direct quote or depth observations."}
