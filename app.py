@@ -49,6 +49,7 @@ c3.metric("Order-book gated", sum(h.data_tier in {"order_book", "multi_venue"} f
 st.markdown("### Research thesis")
 st.write("Predictability may reside not only in price direction, but in how liquidity absorbs shocks, how order flow becomes concentrated, and how these dynamics change across market states.")
 
+st.markdown('<div id="hypothesis-map"></div>', unsafe_allow_html=True)
 st.markdown("### Hypothesis map")
 data = pd.DataFrame([{"ID": h.id, "Hypothesis": h.title, "Data tier": h.data_tier,
                       "Horizon": h.horizon, "Status": h.status} for h in HYPOTHESES])
@@ -60,6 +61,7 @@ st.plotly_chart(px.bar(counts, x="Data tier", y="Hypotheses",
                        title="Hypotheses by data requirement"), use_container_width=True)
 
 st.divider()
+st.markdown('<div id="experiment-01-trade-sign-entropy"></div>', unsafe_allow_html=True)
 st.markdown("## Experiment 01 · Trade-sign entropy")
 st.write("Does the concentration and unpredictability of buyer- versus seller-initiated trades add predictive information beyond momentum and order-flow imbalance?")
 st.caption("Upload timestamped trade prints with columns timestamp, price, size, side (+1 buyer-initiated / -1 seller-initiated). Or fetch a recent public sample using the repository script.")
@@ -249,6 +251,7 @@ else:
 
 
 st.divider()
+st.markdown('<div id="daily-data-research"></div>', unsafe_allow_html=True)
 st.markdown("## Daily-data research")
 st.caption("Upload daily OHLCV with date, open, high, low, close and volume. These experiments use daily bars and are separate from the trade-print upload.")
 daily_uploaded = st.file_uploader("Daily OHLCV (.csv)", type=["csv"], key="daily_ohlcv")
@@ -337,6 +340,7 @@ with st.expander("Hypothesis details"):
 
 
 st.divider()
+st.markdown('<div id="execution-laboratory-common-cost-model"></div>', unsafe_allow_html=True)
 st.markdown("## Execution laboratory · Common cost model")
 st.caption(
     "Upload out-of-sample predictions from any ALPHAFORGE experiment and matching "
