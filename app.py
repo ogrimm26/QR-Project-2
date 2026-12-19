@@ -403,7 +403,7 @@ if uploaded is not None:
                 metric_cols[2].metric("High-volatility share", f"{diagnostics['high_volatility_fraction']:.1%}")
                 metric_cols[3].metric("Median flow extremeness", f"{diagnostics['flow_extremeness_median']:.2f}×")
                 render_oos_diagnostics(h21_report, "H21–H23", "paired_comparisons_vs_baseline")
-                h21_features = st.session_state["h21_h23_features"].dropna(subset=["flow_tail_threshold"])
+                h21_features = st.session_state["h21_h23_features"].dropna(subset=["flow_tail_threshold"]).tail(5000)
                 if not h21_features.empty:
                     flow_fig = px.scatter(
                         h21_features, x="flow_tail_threshold", y="flow_abs",

@@ -40,7 +40,7 @@ This catalogue distinguishes executable prototypes from feature-only data-gated 
 
 ## Common inference contract
 
-The trade-based experiments H01-H04, H07, H09-H10 and H16, and daily experiments H06, H12, H14 and H15, now use a shared OOS summary: pooled Spearman IC, moving-block confidence interval, circular-shift diagnostic, fold-level IC dispersion, error metrics and BH adjustment within the returned comparison set. They also report paired moving-block IC differences versus a named baseline on matched timestamps. For H06, directional accuracy is deliberately omitted because its target is volatility, not signed returns. This is stronger than comparing independent confidence intervals, but it is not a substitute for nested model selection or a programme-wide registry of every trial.
+The trade-based experiments H01-H04, H07, H09-H10, H16 and H21-H23, and daily experiments H06, H12, H14 and H15, use a shared OOS summary: pooled Spearman IC, moving-block confidence interval, circular-shift diagnostic, fold-level IC dispersion, error metrics and BH adjustment within the returned comparison set. They also report paired moving-block IC differences versus a named baseline on matched timestamps. For H06, directional accuracy is deliberately omitted because its target is volatility, not signed returns. This is stronger than comparing independent confidence intervals, but it is not a substitute for nested model selection or a programme-wide registry of every trial.
 
 ## Explicit remaining research gaps
 

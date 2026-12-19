@@ -108,8 +108,8 @@ def run_flow_regime_suite(
     """
     if horizon < 1 or n_splits < 1 or min_train_bars < 20:
         raise ValueError("horizon and n_splits must be positive; min_train_bars >= 20")
-    if n_bootstrap < 1 or n_permutations < 1:
-        raise ValueError("bootstrap and permutation counts must be positive")
+    if n_bootstrap < 100 or n_permutations < 1:
+        raise ValueError("n_bootstrap must be >= 100 and n_permutations must be positive")
 
     bars = build_flow_regime_features(
         trades, bar_seconds=bar_seconds,

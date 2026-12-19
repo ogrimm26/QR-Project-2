@@ -80,7 +80,7 @@ def test_h21_h23_suite_runs_matched_walk_forward_ablations():
     predictions, report = run_flow_regime_suite(
         _trades(), n_splits=3, min_train_bars=40,
         state_window=50, min_periods=20,
-        n_bootstrap=60, n_permutations=59,
+        n_bootstrap=100, n_permutations=59,
     )
     assert report["status"] == "completed"
     expected = {
