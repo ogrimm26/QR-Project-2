@@ -88,8 +88,13 @@ def summarize_oos_predictions(
         x_valid, y_valid = x[valid], y[valid]
         if len(x_valid) < 10 or np.ptp(x_valid) == 0 or np.ptp(y_valid) == 0:
             continue
+        if len(x) < horizon:
+            raise ValueError(
+                "time axis must contain at least horizon observations for "
+                "dependence-aware bootstrap inference"
+            )
         ic = float(spearmanr(x_valid, y_valid).statistic)
-        block_length = min(len(x), max(5, 2 * horizon))
+        block_length = min(len(x), max(horizon, 5, 2 * horizon))
         interval = block_bootstrap_ic_ci(
             x, y, block_length=block_length, n_bootstrap=n_bootstrap,
             random_state=random_state,
@@ -155,6 +160,8 @@ def paired_oos_comparisons(
     missing = required.difference(predictions.columns)
     if missing:
         raise ValueError(f"predictions missing columns: {sorted(missing)}")
+    if horizon < 1:
+        raise ValueError("horizon must be positive")
     base = predictions.loc[predictions[family_column] == baseline,
                            ["timestamp", "prediction", "target"]].copy()
     if base.empty:
@@ -188,9 +195,9 @@ def paired_oos_comparisons(
         aligned.loc[~same_target, [
             "prediction_base", "prediction_challenger", "target_base"
         ]] = np.nan
-        if int(same_target.sum()) < 10:
+        if int(same_target.sum()) < 10 or len(aligned) < horizon:
             continue
-        block_length = min(len(aligned), max(5, 2 * horizon))
+        block_length = min(len(aligned), max(horizon, 5, 2 * horizon))
         interval = paired_block_bootstrap_ic_difference(
             aligned["prediction_challenger"], aligned["prediction_base"],
             aligned["target_base"], block_length=block_length,
