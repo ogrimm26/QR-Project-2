@@ -29,7 +29,7 @@ The archive-fetch command is an example for downloading a short sample. Check th
 
 ## Research suite
 
-The current executable suite covers H01–H04, H06–H07, H09–H12, H14–H17 and H20. H05, H08, H13, H18 and H19 are data-gated or feature-only and must not be described as completed return-prediction experiments.
+The current executable suite covers H01–H04, H06–H07, H09–H12, H14–H17, H20 and H21–H23. H05, H08, H13, H18 and H19 are data-gated or feature-only and must not be described as completed return-prediction experiments.
 
 | Study | Research question / measurement |
 |---|---|
@@ -49,7 +49,7 @@ The current executable suite covers H01–H04, H06–H07, H09–H12, H14–H17 a
 | H17 | Common cross-asset liquidity stress using daily Amihud proxies; a low-frequency risk proxy, not a direct order-book measure. |
 | H20 | Incremental macro-financial information from point-in-time ALFRED features versus a market-only baseline on identical walk-forward dates. |
 
-The full hypothesis catalogue and data requirements are described in the individual experiment protocols and the [scientific audit](docs/SCIENTIFIC_AUDIT.md).
+The full hypothesis catalogue and data requirements are described in the individual experiment protocols and the [scientific audit](docs/SCIENTIFIC_AUDIT.md). The new [H21–H23 flow-regime suite](docs/EXPERIMENT_H21_H23.md) tests tail-conditioned flow, buy/sell asymmetry and lagged transmission; its [research basis](docs/H21_H23_RESEARCH_BASIS.md) records the literature and open-source adaptations.
 
 ### Data-gated hypotheses
 
