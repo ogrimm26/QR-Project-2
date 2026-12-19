@@ -82,15 +82,16 @@ def block_bootstrap_ic_ci(
     if x.ndim != 1 or y.ndim != 1 or len(x) != len(y):
         raise ValueError("prediction and target must be aligned one-dimensional arrays")
     valid = np.isfinite(x) & np.isfinite(y)
-    pairs = np.column_stack([x[valid], y[valid]])
-    if len(pairs) < 10:
+    pairs = np.column_stack([x, y])
+    if int(valid.sum()) < 10:
         raise ValueError("at least 10 finite aligned pairs are required")
     if not 1 <= block_length <= len(pairs):
         raise ValueError("block_length must be between 1 and sample length")
     if n_bootstrap < 100 or not 0 < confidence < 1:
         raise ValueError("invalid bootstrap count or confidence level")
 
-    estimate = float(spearmanr(pairs[:, 0], pairs[:, 1]).statistic)
+    valid_pairs = pairs[np.isfinite(pairs).all(axis=1)]
+    estimate = float(spearmanr(valid_pairs[:, 0], valid_pairs[:, 1]).statistic)
     if not np.isfinite(estimate):
         return {"estimate": float("nan"), "lower": float("nan"), "upper": float("nan"),
                 "confidence": confidence, "block_length": block_length,
@@ -99,6 +100,9 @@ def block_bootstrap_ic_ci(
     draws = []
     for _ in range(n_bootstrap):
         sample = _block_sample(pairs, block_length, rng)
+        sample = sample[np.isfinite(sample).all(axis=1)]
+        if len(sample) < 10:
+            continue
         value = spearmanr(sample[:, 0], sample[:, 1]).statistic
         if np.isfinite(value):
             draws.append(float(value))
@@ -113,5 +117,53 @@ def block_bootstrap_ic_ci(
         "confidence": confidence,
         "block_length": block_length,
         "n_bootstrap": n_bootstrap,
-        "observations": len(pairs),
+        "observations": int(valid.sum()),
+    }
+
+
+
+def paired_block_bootstrap_ic_difference(
+    challenger_prediction, baseline_prediction, target, *,
+    block_length: int = 10, n_bootstrap: int = 1000,
+    confidence: float = 0.95, random_state: int = 19,
+) -> dict[str, float | int]:
+    """Paired block-bootstrap interval for challenger IC minus baseline IC."""
+    challenger = np.asarray(challenger_prediction, dtype=float)
+    baseline = np.asarray(baseline_prediction, dtype=float)
+    actual = np.asarray(target, dtype=float)
+    if (challenger.ndim != 1 or baseline.ndim != 1 or actual.ndim != 1
+            or not (len(challenger) == len(baseline) == len(actual))):
+        raise ValueError("all inputs must be aligned one-dimensional arrays")
+    if len(actual) < 10 or not 1 <= block_length <= len(actual):
+        raise ValueError("invalid sample or block length")
+    if n_bootstrap < 100 or not 0 < confidence < 1:
+        raise ValueError("invalid bootstrap count or confidence")
+    sample_matrix = np.column_stack([challenger, baseline, actual])
+    valid = np.isfinite(sample_matrix).all(axis=1)
+    if valid.sum() < 10:
+        raise ValueError("at least 10 complete aligned observations are required")
+
+    def delta(sample):
+        sample = sample[np.isfinite(sample).all(axis=1)]
+        if len(sample) < 10:
+            return np.nan
+        return float(
+            spearmanr(sample[:, 0], sample[:, 2]).statistic
+            - spearmanr(sample[:, 1], sample[:, 2]).statistic
+        )
+
+    estimate = delta(sample_matrix)
+    rng = np.random.default_rng(random_state)
+    draws = [
+        value for _ in range(n_bootstrap)
+        if np.isfinite(value := delta(_block_sample(sample_matrix, block_length, rng)))
+    ]
+    if len(draws) < n_bootstrap * 0.9:
+        raise ValueError("too many degenerate bootstrap samples")
+    tail = (1 - confidence) / 2
+    lower, upper = np.quantile(draws, [tail, 1 - tail])
+    return {
+        "estimate": estimate, "lower": float(lower), "upper": float(upper),
+        "confidence": confidence, "block_length": block_length,
+        "n_bootstrap": n_bootstrap, "observations": int(valid.sum()),
     }
