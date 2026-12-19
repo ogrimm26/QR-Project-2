@@ -68,3 +68,16 @@ def test_invalid_return_samples_are_rejected(returns):
 def test_expected_maximum_requires_multiple_trials():
     with pytest.raises(ValueError, match="two"):
         expected_max_sharpe([0.1])
+
+
+
+def test_sharpe_diagnostics_reject_multidimensional_return_panels():
+    with pytest.raises(ValueError, match="one-dimensional"):
+        probabilistic_sharpe_ratio(np.ones((20, 2)))
+    with pytest.raises(ValueError, match="one-dimensional"):
+        deflated_sharpe_ratio(np.ones(20), np.ones((4, 2)))
+
+
+def test_deflated_sharpe_rejects_flattened_trial_panels():
+    with pytest.raises(ValueError, match="one-dimensional"):
+        expected_max_sharpe(np.array([[0.01, 0.02], [0.03, 0.04]]))
