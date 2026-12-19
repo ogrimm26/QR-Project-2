@@ -171,10 +171,10 @@ def run_macro_financial_experiment(
                 continue
             if rule == "absolute_upper_quartile":
                 threshold = float(np.quantile(np.abs(finite_train), 0.75))
-                high_mask = np.abs(test_values) >= threshold
+                high_mask = np.abs(test_values) > threshold
             else:
                 threshold = float(np.median(finite_train))
-                high_mask = test_values >= threshold
+                high_mask = test_values > threshold
             labels = np.where(high_mask, high_label, low_label).astype(object)
             labels[~np.isfinite(test_values)] = "unclassified"
             regime_axes[axis] = labels
