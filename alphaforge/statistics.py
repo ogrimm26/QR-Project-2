@@ -91,6 +91,10 @@ def block_bootstrap_ic_ci(
         raise ValueError("invalid bootstrap count or confidence level")
 
     estimate = float(spearmanr(pairs[:, 0], pairs[:, 1]).statistic)
+    if not np.isfinite(estimate):
+        return {"estimate": float("nan"), "lower": float("nan"), "upper": float("nan"),
+                "confidence": confidence, "block_length": block_length,
+                "n_bootstrap": n_bootstrap, "observations": len(pairs)}
     rng = np.random.default_rng(random_state)
     draws = []
     for _ in range(n_bootstrap):
