@@ -89,6 +89,7 @@ def test_ledger_bh_adjustment_spans_registered_runs(tmp_path):
                  {"results": [{"family": "impact", "model": "ridge", "shift_test_p": 0.03}]})
     results = ledger_test_results(path)
     assert len(results) == 3
+    assert len(list_runs(path, limit=None)) == 3
     q_values = sorted(item["ledger_bh_q_value"] for item in results)
     assert np.allclose(q_values, [0.03, 0.04, 0.04])
 
