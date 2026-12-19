@@ -330,3 +330,24 @@ def test_trial_events_must_follow_preregistration_chronologically(tmp_path):
             path, trial["trial_id"], "failed",
             occurred_at="2026-12-19T10:00:30+00:00",
         )
+
+
+
+def test_ledger_fdr_collects_nested_regime_and_loss_tests(tmp_path):
+    path = tmp_path / "research.sqlite"
+    register_run(
+        path, {"hypothesis_id": "H20"},
+        {
+            "results": [{"family": "macro", "shift_test_p": 0.01}],
+            "regime_results": [{"family": "macro", "shift_test_p": 0.02}],
+            "conditional_loss_tests": [
+                {"regime_axis": "credit", "p_value": 0.03}
+            ],
+        },
+    )
+    results = ledger_test_results(path)
+    assert len(results) == 3
+    assert {item["test_path"].split("/")[0] for item in results} == {
+        "results", "regime_results", "conditional_loss_tests"
+    }
+    assert all(np.isfinite(item["ledger_bh_q_value_global"]) for item in results)
