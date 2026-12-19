@@ -31,6 +31,7 @@ from alphaforge.h19_world_order_flow import build_world_order_flow_features
 from alphaforge.public_data import fetch_fred_series, fetch_yahoo_history, metadata_json
 from alphaforge.macro_features import build_macro_market_panel
 from alphaforge.macro_experiment import run_macro_financial_experiment
+from alphaforge.evaluation import summarize_multi_horizon_predictions
 from alphaforge.robustness import quantile_spread_report, regime_stability_report
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
@@ -114,33 +115,74 @@ if uploaded is not None:
         bar_seconds = left.selectbox("Bar width (seconds)", [10, 30, 60, 120], index=2)
         horizon = middle.selectbox("Forecast horizon (bars)", [1, 2, 5], index=0)
         folds = right.selectbox("Walk-forward folds", [3, 4, 5], index=1)
-        if st.button("Run H02 experiment", type="primary"):
-            with st.spinner("Aggregating trades and fitting fold-isolated models..."):
-                predictions, report = run_entropy_experiment(
-                    raw, bar_seconds=bar_seconds, horizon=horizon,
-                    n_splits=folds, min_train_bars=50)
-            if report["status"] != "completed":
-                st.warning(f"Insufficient sample: {report}")
+        h02_horizons = st.multiselect(
+            "H02 horizon suite (bars)", [1, 2, 5, 10, 20],
+            default=[1, 5, 10], key="h02_horizon_suite",
+            help="Each horizon receives its own expanding walk-forward evaluation. Multiple-testing adjustment spans every horizon × feature-family × model comparison.",
+        )
+        if st.button("Run H02 multi-horizon suite", type="primary"):
+            if not h02_horizons:
+                st.warning("Select at least one H02 horizon.")
             else:
-                result = pd.DataFrame(report["results"])
-                st.session_state["h02_results"] = result
-                st.session_state["h02_predictions"] = predictions
-                st.session_state["h02_report"] = report
-                st.session_state["h02_source_hash"] = hashlib.sha256(uploaded.getvalue()).hexdigest()
-                st.session_state["h02_config"] = {"hypothesis_id": "H02", "dataset_name": uploaded.name, "dataset_sha256": st.session_state["h02_source_hash"], "bar_seconds": bar_seconds, "forecast_horizon_bars": horizon, "walk_forward_folds": folds, "model_families": ["ridge", "hist_gradient_boosting"], "target": report.get("target"), "decision_time": report.get("decision_time"), "fold_embargo_bars": report.get("fold_embargo_bars"), "random_seeds": report.get("random_seeds"), "feature_families": report.get("feature_families")}
+                all_predictions = []
+                run_reports = []
+                with st.spinner("Running fold-isolated models across forecast horizons..."):
+                    for horizon_value in sorted(set(h02_horizons)):
+                        horizon_predictions, horizon_report = run_entropy_experiment(
+                            raw, bar_seconds=bar_seconds, horizon=int(horizon_value),
+                            n_splits=folds, min_train_bars=50,
+                            include_diagnostics=False,
+                        )
+                        if horizon_report["status"] == "completed":
+                            horizon_predictions = horizon_predictions.copy()
+                            horizon_predictions["horizon_bars"] = int(horizon_value)
+                            all_predictions.append(horizon_predictions)
+                            run_reports.append(horizon_report)
+                if not all_predictions:
+                    st.warning("Insufficient sample for all selected horizons.")
+                else:
+                    predictions = pd.concat(all_predictions, ignore_index=True)
+                    result = pd.DataFrame(summarize_multi_horizon_predictions(
+                        predictions, horizon_column="horizon_bars",
+                        group_columns=("family", "model"),
+                        n_bootstrap=300, n_permutations=499, random_state=19,
+                    ))
+                    st.session_state["h02_results"] = result
+                    st.session_state["h02_predictions"] = predictions
+                    st.session_state["h02_report"] = {
+                        "status": "completed",
+                        "horizons_bars": sorted(predictions["horizon_bars"].unique().tolist()),
+                        "per_horizon_reports": run_reports,
+                        "multiplicity_family": "all horizon × feature-family × model comparisons",
+                    }
+                    st.session_state["h02_source_hash"] = hashlib.sha256(uploaded.getvalue()).hexdigest()
+                    st.session_state["h02_config"] = {
+                        "hypothesis_id": "H02", "dataset_name": uploaded.name,
+                        "dataset_sha256": st.session_state["h02_source_hash"],
+                        "bar_seconds": bar_seconds,
+                        "forecast_horizons_bars": sorted(predictions["horizon_bars"].unique().tolist()),
+                        "walk_forward_folds": folds,
+                        "model_families": ["ridge", "hist_gradient_boosting"],
+                        "target": "log(close[t+h]/close[t]) for each horizon h",
+                        "decision_time": "bar_close",
+                        "multiple_testing_family": "horizon × feature-family × model",
+                    }
         if "h02_results" in st.session_state and st.session_state.get("h02_source_hash") == hashlib.sha256(uploaded.getvalue()).hexdigest():
-            st.markdown("### Out-of-sample comparison")
+            st.markdown("### Multi-horizon out-of-sample comparison")
+            st.caption("BH q-values are adjusted jointly across the selected horizons, feature families and model types. Confidence intervals are descriptive per comparison and do not correct for selection.")
             st.dataframe(st.session_state["h02_results"], use_container_width=True, hide_index=True)
             chart = st.session_state["h02_results"].copy()
             chart["model_family"] = chart["family"] + " · " + chart["model"]
-            chart["ic_ci_plus"] = (chart["ic_ci_upper"] - chart["spearman_ic"]).clip(lower=0)
-            chart["ic_ci_minus"] = (chart["spearman_ic"] - chart["ic_ci_lower"]).clip(lower=0)
-            st.plotly_chart(px.bar(chart, x="model_family", y="spearman_ic",
-                                   error_y="ic_ci_plus", error_y_minus="ic_ci_minus",
-                                   title="Pooled walk-forward Spearman IC · 95% block-bootstrap CI",
-                                   labels={"spearman_ic": "Spearman IC", "model_family": "Feature family · model"},
-                                   hover_data=["observations", "directional_accuracy", "ic_ci_lower", "ic_ci_upper", "bh_q_value"]),
-                            use_container_width=True)
+            st.plotly_chart(px.line(
+                chart, x="horizon_bars", y="spearman_ic", color="model_family",
+                markers=True, hover_data=["observations", "ic_ci_lower",
+                                          "ic_ci_upper", "bh_q_value"],
+                title="H02 · Out-of-sample rank IC decay by forecast horizon",
+                labels={"horizon_bars": "Forecast horizon (bars)",
+                        "spearman_ic": "Spearman IC",
+                        "model_family": "Feature family · model"},
+            ).add_hline(y=0, line_dash="dash", opacity=0.6),
+                use_container_width=True)
             st.download_button("Download predictions",
                 st.session_state["h02_predictions"].to_csv(index=False),
                 file_name="h02_oos_predictions.csv", mime="text/csv")
