@@ -323,11 +323,14 @@ def ledger_test_results(path: str | Path, *, limit: int | None = None) -> list[d
     """
     records = []
     trials = list_trials(path)
-    trial_by_hash = {}
-    for trial in trials:
-        trial_by_hash.setdefault(trial["config_hash"], trial)
+    trial_by_run = {
+        event["run_id"]: trial
+        for trial in trials
+        for event in trial["events"]
+        if event["run_id"] is not None
+    }
     for run in list_runs(path, limit=limit):
-        trial = trial_by_hash.get(run["config_hash"])
+        trial = trial_by_run.get(run["run_id"])
         results = run["metrics"].get("results", [])
         if not isinstance(results, list):
             continue
