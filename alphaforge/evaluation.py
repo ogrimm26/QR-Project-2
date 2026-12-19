@@ -117,10 +117,12 @@ def summarize_oos_predictions(
         record = dict(zip(group_columns, label))
         record.update({
             "observations": int(valid.sum()),
+            "time_axis_observations": int(len(x)),
             "spearman_ic": ic,
             "ic_ci_lower": interval["lower"],
             "ic_ci_upper": interval["upper"],
             "ic_block_length": int(block_length),
+            "ic_time_axis_observations": int(interval["time_axis_observations"]),
             "shift_test_p": null["p_value"],
             "directional_accuracy": (float((np.sign(x_valid) == np.sign(y_valid)).mean())
                                    if directional_metric else np.nan),
