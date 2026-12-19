@@ -25,7 +25,7 @@ A market can exhibit little directional information in raw returns while its *re
 | H09 | Extreme-event recovery speed predicts medium-horizon reversal. | Shock magnitude-normalised recovery half-life |
 | H10 | Market-state transitions create temporary alpha discontinuities. | Online change-point / state transition features |
 | H11 | Symbolic interactions discovered under a complexity budget generalise better than unconstrained search. | Quality-diversity expression search |
-| H12 | Cross-asset transfer works only between assets with similar microstructure fingerprints. | Representation distance × transfer performance |
+| H12 | Transfer from assets with similar daily OHLCV fingerprints improves target forecasts over indiscriminate pooling. | Training-only fingerprint distance; pooled versus nearest-donor transfer |
 | H13 | Liquidity replenishment after aggressive flow predicts execution-adjusted returns. | Replenishment rate conditional on signed flow |
 | H14 | Forecast uncertainty is itself informative about when a signal should be traded. | Ensemble disagreement / calibrated predictive dispersion |
 | H15 | Combining weak, conditionally independent mechanisms improves net alpha more robustly than selecting the strongest standalone signal. | Conditional ensemble and redundancy penalty |
