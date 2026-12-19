@@ -471,6 +471,8 @@ if h19_flow_file is not None and h19_crypto_file is not None and st.button("Buil
     except (ValueError, KeyError) as exc:
         st.error(f"H19 inputs are invalid: {exc}")
 
+ledger_path = "data/alphaforge_ledger.sqlite"
+
 st.divider()
 st.markdown("## Regime robustness workbench")
 st.write(
@@ -707,7 +709,6 @@ if execution_predictions_file is not None and execution_prices_file is not None:
 st.divider()
 st.markdown('## Experiment ledger')
 st.caption('Append-only local record of configurations, data fingerprints and results.')
-ledger_path = 'data/alphaforge_ledger.sqlite'
 if (uploaded is not None and 'h02_report' in st.session_state
         and 'h02_config' in st.session_state
         and st.session_state.get('h02_source_hash') == hashlib.sha256(uploaded.getvalue()).hexdigest()
