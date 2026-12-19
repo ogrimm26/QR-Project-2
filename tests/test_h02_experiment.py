@@ -59,7 +59,6 @@ def test_h02_trade_bars_reject_nonfinite_prices_and_invalid_timestamps():
 
 
 def test_h02_rejects_negative_execution_delay():
-    rng = np.random.default_rng(4)
     timestamps = pd.date_range("2026-01-01", periods=80, freq="s", tz="UTC")
     trades = pd.DataFrame({
         "timestamp": timestamps,
