@@ -42,3 +42,31 @@ distributions. Raw close remains selectable and is recorded in the experiment
 configuration. Treat adjusted-close history as a provider-derived total-return
 proxy; it is not a point-in-time corporate-action database, and its construction
 should be checked before interpreting results around corporate events.
+
+
+## Macro-state conditional diagnostics
+
+In addition to volatility, the experiment reports three fixed state partitions
+when their source series are present:
+
+- **Policy shifts:** absolute change in FEDFUNDS at or above the training-fold
+  75th percentile. This is a coarse policy-rate-change proxy, not a meeting-day
+  or monetary-policy-surprise indicator.
+- **Inflation acceleration:** CPI year-over-year inflation change at or above
+  the training-fold median. This is inflation momentum, not the inflation level
+  or a real-time inflation surprise.
+- **Credit stress:** BAA10Y minus AAA10Y spread at or above the training-fold
+  median. This is a broad corporate-credit spread proxy, not a default-risk
+  measure or recession label.
+
+Each fold estimates its threshold from its training observations only; test
+dates are classified using that frozen threshold. Missing state observations
+are labelled `unclassified`. The output reports conditional model metrics,
+paired incremental IC, and the exact threshold used in each fold. The rules
+are fixed before seeing held-out outcomes and are not optimised for performance.
+
+These splits are exploratory and can produce small, imbalanced groups. Always
+inspect observation counts and confidence intervals; do not infer a causal
+macro shock from these labels. Conditional rank IC is descriptive. A formal
+conditional predictive-ability test and a final untouched holdout remain
+separate future steps.
