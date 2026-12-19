@@ -373,11 +373,7 @@ def list_runs(path: str | Path, *, limit: int | None = 100) -> list[dict[str, An
 
 
 def ledger_test_results(path: str | Path, *, limit: int | None = None) -> list[dict[str, Any]]:
-    """Recompute BH q-values across every p-value-bearing result in the ledger.
-
-    This is a read-only family-wide view: stored run records remain immutable.
-    Only runs that have actually been registered are included in the family.
-    """
+    """Recompute global and family BH adjustments over all stored p-value fields."""
     records = []
     trials = list_trials(path)
     trial_by_run = {
@@ -386,32 +382,36 @@ def ledger_test_results(path: str | Path, *, limit: int | None = None) -> list[d
         for event in trial["events"]
         if event["run_id"] is not None
     }
+
+    def collect_p_values(value, location=()):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                child_location = (*location, str(key))
+                if key in {"shift_test_p", "p_value"} and item is not None:
+                    yield child_location, float(item)
+                else:
+                    yield from collect_p_values(item, child_location)
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                yield from collect_p_values(item, (*location, str(index)))
+
     for run in list_runs(path, limit=limit):
         trial = trial_by_run.get(run["run_id"])
-        results = run["metrics"].get("results", [])
-        if not isinstance(results, list):
-            continue
-        for result in results:
-            if not isinstance(result, dict):
-                continue
-            p_value = result.get("shift_test_p", result.get("p_value"))
-            if p_value is None:
-                continue
+        if trial:
+            family_id = trial["family_id"]
+        elif run["status"] == "confirmatory" and run["config"].get("manifest_hash"):
+            family_id = run["config"].get("family_id", "legacy-unregistered")
+        else:
+            family_id = "legacy-unregistered"
+        for location, p_value in collect_p_values(run["metrics"]):
             records.append({
                 "run_id": run["run_id"],
                 "config_hash": run["config_hash"],
                 "hypothesis_id": run["config"].get("hypothesis_id", "unspecified"),
                 "trial_id": trial["trial_id"] if trial else None,
-                "family_id": (
-                    trial["family_id"] if trial else
-                    run["config"].get("family_id")
-                    if run["status"] == "confirmatory"
-                    and run["config"].get("manifest_hash")
-                    else "legacy-unregistered"
-                ),
-                "family": result.get("family", "unspecified"),
-                "model": result.get("model", "unspecified"),
-                "p_value": float(p_value),
+                "family_id": family_id,
+                "test_path": "/".join(location),
+                "p_value": p_value,
             })
     adjusted = benjamini_hochberg([record["p_value"] for record in records])
     for record, q_value in zip(records, adjusted):
