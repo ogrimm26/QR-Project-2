@@ -11,7 +11,11 @@
 7. Record every attempted experiment, including null and negative results.
 8. Apply a multiple-testing correction across the full search family, not only the winning model.
 
-## Execution standard\n\nPredictive evaluation and trading simulation are separate. Export OOS predictions and evaluate them with the common execution simulator using an explicit timestamp alignment, execution delay, position rule, fee, half-spread, slippage and participation-based impact assumption. Report gross and net returns, turnover, exposure, drawdown and the exact cost configuration. Calibrate assumptions to the instrument and venue before interpreting results economically.\n\n## Minimum reporting
+## Execution standard
+
+Predictive evaluation and trading simulation are separate. Export OOS predictions and evaluate them with the common execution simulator using an explicit timestamp alignment, execution delay, position rule, fee, half-spread, slippage and participation-based impact assumption. Report gross and net returns, turnover, exposure, drawdown and the exact cost configuration. Calibrate assumptions to the instrument and venue before interpreting results economically.
+
+## Minimum reporting
 
 - Pearson and Spearman IC, with confidence intervals.
 - Long-short spread and monotonicity by prediction quantile.
@@ -29,3 +33,10 @@
 - multi_venue: synchronised data from multiple venues.
 
 A hypothesis cannot be marked empirically tested unless its required data tier is met. Synthetic data is permitted for software tests only.
+
+
+## Reproducibility and uncertainty
+
+The SQLite ledger stores canonical configuration hashes and append-only run records. Identical configurations share a configuration identity but each execution receives its own run identifier. Dataset SHA-256 fingerprints should be recorded alongside source name, timestamp convention, filters and sampling rules. The ledger is local to the running application unless explicitly backed up or shared.
+
+Use moving-block bootstrap intervals for time-dependent statistics. The block length is a modelling choice and should be reported and stress-tested; a single block length does not establish robustness. Bootstrap intervals quantify sampling uncertainty conditional on the observed sample and do not correct data snooping. Apply family-wide multiple-testing adjustment across all attempted hypotheses, feature sets, model families and parameter variants.
