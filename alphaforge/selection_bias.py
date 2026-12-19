@@ -1,8 +1,8 @@
-"""Selection-aware Sharpe inference.
+"""Selection-aware backtest diagnostics.
 
-The Deflated Sharpe Ratio is a probabilistic Sharpe test against an estimated
-expected-maximum benchmark across a declared set of trials. It does not repair
-leakage, omitted trials, invalid returns or misspecified execution costs.
+PSR/DSR, CSCV PBO and White's Reality Check quantify different aspects of
+selection risk. None repairs leakage, omitted trials, invalid returns or
+misspecified execution costs.
 """
 from __future__ import annotations
 
