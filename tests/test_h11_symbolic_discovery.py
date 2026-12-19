@@ -42,6 +42,10 @@ def test_symbolic_discovery_selects_on_train_and_returns_oos_predictions():
     assert predictions["expression"].notna().all()
     assert set(predictions["fold"]) == {1, 2, 3}
     assert report["grammar_size"] >= 10
+    assert set(predictions["family"]) == {"baseline", "symbolic"}
+    assert report["paired_comparisons_vs_baseline"]
+    assert all("inner_oos_mean_abs_ic" in item for item in report["selected_expressions"])
+    assert all(item["inner_fold_count"] >= 1 for item in report["selected_expressions"])
 
 
 def test_symbolic_discovery_rejects_invalid_parameters():
