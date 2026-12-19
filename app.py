@@ -379,7 +379,7 @@ if h17_uploads:
         try:
             h17_predictions, h17_report = run_liquidity_commonality_experiment(
                 h17_assets, h17_target, horizon=h17_horizon,
-                n_splits=3, min_train=80, rolling_window=60, min_assets=3)
+                n_splits=3, min_train=80, rolling_window=60, min_assets=2)
             st.session_state["h17_predictions"] = h17_predictions
             st.session_state["h17_report"] = h17_report
             st.session_state["h17_input_hash"] = h17_input_hash
