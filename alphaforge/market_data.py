@@ -1,4 +1,4 @@
-"""Public-market data adapters. Raw exchange responses are persisted unchanged as columns."""
+"""Public-market data adapters. Raw exchange responses are persisted as tabular data."""
 from __future__ import annotations
 from pathlib import Path
 import pandas as pd
@@ -7,8 +7,10 @@ def fetch_recent_trades(symbol: str = "BTC/USDT", exchange_id: str = "binance",
                         limit: int = 1000, pages: int = 5) -> pd.DataFrame:
     """Fetch recent public trades through CCXT; no API key is required.
 
-    Exchange retention and pagination limits apply. This is not a full historical
-    archive and must not be described as one.
+    Binance pagination uses trade IDs to avoid skipping trades sharing a
+    millisecond timestamp. Other exchanges use timestamp pagination and inherit
+    their exchange-specific retention and pagination limitations. This is not
+    a full historical archive.
     """
     try:
         import ccxt
@@ -26,15 +28,20 @@ def fetch_recent_trades(symbol: str = "BTC/USDT", exchange_id: str = "binance",
         raise ValueError(f"Unknown symbol {symbol} on {exchange_id}")
     rows = []
     since = None
-    for _ in range(pages):
-        batch = exchange.fetch_trades(symbol, since=since, limit=limit)
+    params = {}
+    for page in range(pages):
+        batch = exchange.fetch_trades(symbol, since=since, limit=limit, params=params)
         if not batch:
             break
         rows.extend(batch)
-        next_since = int(batch[-1]["timestamp"]) + 1
-        if since is not None and next_since <= since:
-            break
-        since = next_since
+        last = batch[-1]
+        if exchange_id == "binance" and str(last.get("id", "")).isdigit():
+            params = {"fromId": int(last["id"]) + 1}
+        else:
+            next_since = int(last["timestamp"]) + 1
+            if since is not None and next_since <= since:
+                break
+            since = next_since
         if len(batch) < limit:
             break
     if not rows:
@@ -45,10 +52,12 @@ def fetch_recent_trades(symbol: str = "BTC/USDT", exchange_id: str = "binance",
         "side": 1 if x.get("side") == "buy" else -1,
         "trade_id": str(x.get("id", "")),
     } for x in rows if x.get("side") in {"buy", "sell"}])
-    return frame.drop_duplicates("trade_id").sort_values("timestamp").reset_index(drop=True)
+    if not frame.empty and frame["trade_id"].ne("").all():
+        frame = frame.drop_duplicates("trade_id")
+    return frame.sort_values("timestamp").reset_index(drop=True)
 
 def save_trades(trades: pd.DataFrame, path: str | Path) -> Path:
-    """Persist raw trades as parquet, falling back only when explicitly CSV."""
+    """Persist trades in parquet or CSV format."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.suffix.lower() == ".csv":
