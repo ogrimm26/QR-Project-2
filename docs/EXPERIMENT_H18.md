@@ -9,11 +9,11 @@ Does unexpected net pressure from aggressive orders, passive additions and cance
 The feature builder requires:
 - UTC event timestamp;
 - provider-supplied participant class (for example, high-speed versus other);
-- event type: aggressive, add or cancel;
+- event type: aggressive, add, cancel or update;
 - side: +1 bid/buy, -1 ask/sell;
 - event size in consistent units.
 
-Signed pressure is side × size for aggressive orders and additions; cancellations reverse that sign. Pressure surprises are standardised against lagged rolling observations for each participant class. The builder deliberately does not infer HFT identity from message frequency.
+Signed pressure is side × size for aggressive orders and additions; cancellations reverse that sign; limit-order updates use side × signed size_delta. Pressure surprises are standardised against lagged rolling observations for each participant class. The builder deliberately does not infer HFT identity from message frequency.
 
 ## Falsifiable tests
 
@@ -24,7 +24,7 @@ Signed pressure is side × size for aggressive orders and additions; cancellatio
 
 ## Data gate and limitations
 
-This is not executable with public aggTrades alone. It requires order-message data, consistent event semantics and a credible participant classification. The current code is a schema-strict causal feature builder only; no forecast experiment is claimed. A full study must define a point-in-time liquidity target and account for message batching, feed latency, hidden liquidity and venue-specific message rules.
+This is not executable with public aggTrades alone. It requires order-message data, consistent event semantics and a credible participant classification. The current code is a schema-strict causal feature builder only. It supports aggressive orders, additions, cancellations and signed size updates; it does not infer HFT identity. The motivating empirical study uses classified NSE message traffic, so this mechanism is particularly relevant to Indian equity-market data but cannot be assumed to transfer to crypto. The current builder no forecast experiment is claimed. A full study must define a point-in-time liquidity target and account for message batching, feed latency, hidden liquidity and venue-specific message rules.
 
 ## Research grounding
 
