@@ -155,7 +155,7 @@ def run_macro_financial_experiment(
             "policy": ("FEDFUNDS__change", "absolute_upper_quartile",
                        "policy_shift", "policy_stable"),
             "inflation": ("CPIAUCSL__yoy_pct_change", "upper_median",
-                          "inflation_acceleration", "lower_inflation_momentum"),
+                          "higher_inflation", "lower_inflation"),
             "credit": ("BAA10Y_AAA10Y_spread", "upper_median",
                        "credit_stress", "lower_credit_stress"),
         }
