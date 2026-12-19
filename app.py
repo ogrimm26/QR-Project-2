@@ -810,6 +810,21 @@ else:
                     "95% upper": paired.iloc[0]["delta_ic_ci_upper"],
                     "Matched observations": paired.iloc[0]["observations"],
                 })
+            regime_results = pd.DataFrame(report.get("regime_results", []))
+            if not regime_results.empty:
+                st.markdown("### Volatility-regime robustness")
+                st.caption("High/low volatility thresholds are recalculated from each fold's training data only; regime labels are assigned to the held-out observations.")
+                st.dataframe(regime_results, use_container_width=True, hide_index=True)
+            regime_comparisons = pd.DataFrame(report.get("regime_comparisons", []))
+            if not regime_comparisons.empty:
+                st.plotly_chart(px.bar(
+                    regime_comparisons, x="delta_spearman_ic", y="regime",
+                    orientation="h",
+                    error_x=(regime_comparisons["delta_ic_ci_upper"] - regime_comparisons["delta_spearman_ic"]).clip(lower=0),
+                    error_x_minus=(regime_comparisons["delta_spearman_ic"] - regime_comparisons["delta_ic_ci_lower"]).clip(lower=0),
+                    title="Macro incremental IC by volatility regime",
+                    labels={"regime": "Held-out volatility regime", "delta_spearman_ic": "Δ Spearman IC"},
+                ), use_container_width=True)
             st.download_button(
                 "Download point-in-time macro-market panel",
                 st.session_state["macro_panel"].to_csv(index=False),
