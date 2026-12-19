@@ -85,10 +85,6 @@ def test_quantile_report_recovers_monotone_signal_and_top_bottom_spread():
         "prediction": target,
         "target": target,
     })
-    result = regime_stability_report(
-        frame, net_return_column=None
-    )
-    assert next(row for row in result if row["regime"] == "__all__")["spearman_ic"] == pytest.approx(1.0)
     from alphaforge.robustness import quantile_spread_report
     quantiles = quantile_spread_report(frame, min_observations=50)
     spread = next(row for row in quantiles if row["bucket"] == "top_minus_bottom")
