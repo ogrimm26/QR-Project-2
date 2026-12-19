@@ -102,9 +102,9 @@ def aggregate_h02_artifacts(
     summary = {
         "status": "completed",
         "report_count": len(report_paths),
-        "predictive_comparison_count": int(len(predictive)),
+        "predictive_comparison_count": len(predictive),
         "global_bh_significant_count": int((predictive["global_bh_q_value"] < 0.05).sum()),
-        "economic_result_rows": int(len(economic)),
+        "economic_result_rows": len(economic),
         "economic_screen_pass_count": int(economic.loc[
             economic["screen_pass"].astype(bool),
             ["cell", "family", "model", "comparison_baseline"],
