@@ -70,3 +70,8 @@ inspect observation counts and confidence intervals; do not infer a causal
 macro shock from these labels. Conditional rank IC is descriptive. A formal
 conditional predictive-ability test and a final untouched holdout remain
 separate future steps.
+
+Conditional regime-level circular-shift p-values also receive a single
+Benjamini–Hochberg adjustment across all reported model-by-state cells. This
+does not correct for unregistered experiments or for the broader research
+programme; the full ledger-level correction remains necessary.
