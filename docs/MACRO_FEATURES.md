@@ -66,3 +66,9 @@ The default spread features include the 10-year minus 2-year Treasury
 slope, 10-year minus 3-month Treasury slope, and BAA minus AAA corporate
 yield spread. These are distinct economic channels; do not interpret them as
 interchangeable or select the best spread on the final holdout.
+
+
+For mixed-frequency datasets, pass a dictionary of observation lags rather
+than one global lag. The dashboard uses 252 observations for business-daily
+yield series and 12 observations for monthly CPI, unemployment and policy-rate
+series. This keeps the year-over-year transform tied to the source frequency.
