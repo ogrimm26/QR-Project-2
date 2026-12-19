@@ -40,6 +40,6 @@ def test_h19_world_flow_is_prefix_causal_and_cross_sectional():
 def test_h19_requires_minimum_currency_coverage():
     flows, crypto = _panels(60)
     flows = flows[flows.currency.isin(["CCY00", "CCY01", "CCY02", "CCY03"])]
-    with pytest.raises(ValueError, match="unique"):
+    with pytest.raises(ValueError, match="min_currencies"):
         # The schema is valid, but a stricter minimum cross-section is required.
         build_world_order_flow_features(flows, crypto, min_currencies=5)
