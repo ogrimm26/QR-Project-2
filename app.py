@@ -84,6 +84,7 @@ if uploaded is not None:
                 st.session_state["h02_predictions"] = predictions
                 st.session_state["h02_report"] = report
                 st.session_state["h02_source_hash"] = hashlib.sha256(uploaded.getvalue()).hexdigest()
+                st.session_state["h02_config"] = {"hypothesis_id": "H02", "dataset_name": uploaded.name, "dataset_sha256": st.session_state["h02_source_hash"], "bar_seconds": bar_seconds, "forecast_horizon_bars": horizon, "walk_forward_folds": folds, "model_families": ["ridge", "hist_gradient_boosting"], "target": report.get("target"), "decision_time": report.get("decision_time"), "fold_embargo_bars": report.get("fold_embargo_bars"), "random_seeds": report.get("random_seeds"), "feature_families": report.get("feature_families")}
         if "h02_results" in st.session_state:
             st.markdown("### Out-of-sample comparison")
             st.dataframe(st.session_state["h02_results"], use_container_width=True, hide_index=True)
@@ -390,6 +391,7 @@ if execution_predictions_file is not None and execution_prices_file is not None:
             st.session_state["execution_path"] = execution_path
             st.session_state["execution_report"] = execution_report
             st.session_state["execution_input_hashes"] = execution_input_hashes
+            st.session_state["execution_config"] = {"experiment": "execution_simulation", "execution_delay": execution_delay, "position_mode": execution_mode, "max_leverage": execution_leverage, "fee_bps": execution_fee, "half_spread_bps": execution_spread, "slippage_bps": execution_slippage, "impact_coefficient_bps": execution_impact, "capital": execution_capital, "predictions_sha256": execution_input_hashes["predictions"], "prices_sha256": execution_input_hashes["prices"]}
         if "execution_report" in st.session_state:
             execution_report = st.session_state["execution_report"]
             st.write(execution_report)
@@ -424,13 +426,13 @@ ledger_path = 'data/alphaforge_ledger.sqlite'
 if uploaded is not None and 'h02_report' in st.session_state and st.session_state.get('h02_source_hash') == hashlib.sha256(uploaded.getvalue()).hexdigest():
     if st.button('Register latest H02 run', key='register_h02'):
         source_hash = hashlib.sha256(uploaded.getvalue()).hexdigest()
-        config = {'hypothesis_id': 'H02', 'dataset_name': uploaded.name, 'dataset_sha256': source_hash, 'bar_seconds': int(bar_seconds), 'forecast_horizon_bars': int(horizon), 'walk_forward_folds': int(folds), 'model_families': ['ridge', 'hist_gradient_boosting'], 'target': st.session_state['h02_report'].get('target'), 'decision_time': st.session_state['h02_report'].get('decision_time'), 'fold_embargo_bars': st.session_state['h02_report'].get('fold_embargo_bars'), 'random_seeds': st.session_state['h02_report'].get('random_seeds'), 'feature_families': st.session_state['h02_report'].get('feature_families')}
+        config = st.session_state["h02_config"]
         metrics = {'status': st.session_state['h02_report'].get('status'), 'results': st.session_state['h02_report'].get('results', []), 'experiment_metadata': {key: value for key, value in st.session_state['h02_report'].items() if key != 'results'}}
         register_run(ledger_path, config, metrics, notes='Registered from dashboard.')
         st.success('H02 run appended to the experiment ledger.')
 if execution_predictions_file is not None and execution_prices_file is not None and 'execution_report' in st.session_state and st.session_state['execution_report'].get('status') == 'completed' and st.session_state.get('execution_input_hashes') == execution_input_hashes:
     if st.button('Register latest execution run', key='register_execution'):
-        config = {'experiment': 'execution_simulation', 'execution_delay': execution_delay, 'position_mode': execution_mode, 'max_leverage': execution_leverage, 'fee_bps': execution_fee, 'half_spread_bps': execution_spread, 'slippage_bps': execution_slippage, 'impact_coefficient_bps': execution_impact, 'capital': execution_capital, 'predictions_sha256': execution_input_hashes['predictions'], 'prices_sha256': execution_input_hashes['prices']}
+        config = st.session_state["execution_config"]
         register_run(ledger_path, config, st.session_state['execution_report'], notes='Execution assumptions are user-supplied; see execution protocol.')
         st.success('Execution run appended to the experiment ledger.')
 runs = list_runs(ledger_path, limit=100)
