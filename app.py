@@ -1,9 +1,11 @@
 """ALPHAFORGE research overview and first experiment dashboard."""
 from io import BytesIO
+import hashlib
 import streamlit as st
 import pandas as pd
 import plotly.express as px
 from alphaforge.hypotheses import HYPOTHESES
+from alphaforge.experiment_ledger import list_runs, register_run
 from alphaforge.execution import simulate_execution
 from alphaforge.experiments import run_entropy_experiment
 from alphaforge.h03_event_clustering import run_event_clustering_experiment
@@ -22,6 +24,15 @@ from alphaforge.h13_liquidity_replenishment import build_replenishment_features
 from alphaforge.h10_state_transitions import run_state_transition_experiment
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
+st.markdown("""<style>.block-container{max-width:1500px;padding-top:1.5rem;padding-bottom:4rem}[data-testid="stMetric"]{background:rgba(114,224,193,.055);border:1px solid rgba(114,224,193,.16);padding:1rem;border-radius:12px}[data-testid="stPlotlyChart"]{border:1px solid rgba(128,128,128,.14);border-radius:12px;padding:.3rem}section[data-testid="stSidebar"]{border-right:1px solid rgba(128,128,128,.16)}.af-hero{padding:1.3rem 1.5rem;border:1px solid rgba(114,224,193,.2);border-radius:16px;background:linear-gradient(115deg,rgba(114,224,193,.10),rgba(114,224,193,.015));margin-bottom:1.2rem}.af-eyebrow{color:#72e0c1;font-size:.76rem;letter-spacing:.16em;text-transform:uppercase;font-weight:700}</style><div class="af-hero"><div class="af-eyebrow">Quantitative research workstation</div><h1 style="margin:.35rem 0">ALPHAFORGE</h1><div>From falsifiable mechanism to reproducible out-of-sample evidence.</div></div>""",unsafe_allow_html=True)
+with st.sidebar:
+    st.markdown("## ALPHAFORGE")
+    st.caption("Research navigation")
+    st.markdown("[Hypothesis map](#hypothesis-map) · [Trade experiments](#experiment-01-trade-sign-entropy)")
+    st.markdown("[Daily research](#daily-data-research) · [Execution lab](#execution-laboratory-common-cost-model)")
+    st.divider()
+    st.caption("Evidence standard")
+    st.markdown("No result without provenance · Walk-forward OOS · Costs · Falsification · Multiple-testing control")
 st.title("ALPHAFORGE")
 st.caption("Information-driven · nonlinear · event-aware alpha research")
 c1, c2, c3 = st.columns(3)
@@ -391,3 +402,30 @@ if execution_predictions_file is not None and execution_prices_file is not None:
                 )
     except (ValueError, KeyError) as exc:
         st.error(f"Execution inputs are invalid: {exc}")
+
+
+st.divider()
+st.markdown('## Experiment ledger')
+st.caption('Append-only local record of configurations, data fingerprints and results.')
+ledger_path = 'data/alphaforge_ledger.sqlite'
+if uploaded is not None and 'h02_report' in st.session_state:
+    if st.button('Register latest H02 run', key='register_h02'):
+        source_hash = hashlib.sha256(uploaded.getvalue()).hexdigest()
+        config = {'hypothesis_id': 'H02', 'dataset_name': uploaded.name, 'dataset_sha256': source_hash, 'bar_seconds': int(bar_seconds), 'forecast_horizon_bars': int(horizon), 'walk_forward_folds': int(folds), 'model_families': ['ridge', 'hist_gradient_boosting']}
+        metrics = {'status': st.session_state['h02_report'].get('status'), 'results': st.session_state['h02_report'].get('results', [])}
+        register_run(ledger_path, config, metrics, notes='Registered from dashboard.')
+        st.success('H02 run appended to the experiment ledger.')
+if 'execution_report' in st.session_state and st.session_state['execution_report'].get('status') == 'completed':
+    if st.button('Register latest execution run', key='register_execution'):
+        config = {'experiment': 'execution_simulation', 'execution_delay': execution_delay, 'position_mode': execution_mode, 'max_leverage': execution_leverage, 'fee_bps': execution_fee, 'half_spread_bps': execution_spread, 'slippage_bps': execution_slippage, 'impact_coefficient_bps': execution_impact, 'capital': execution_capital}
+        register_run(ledger_path, config, st.session_state['execution_report'], notes='Execution assumptions are user-supplied; see execution protocol.')
+        st.success('Execution run appended to the experiment ledger.')
+runs = list_runs(ledger_path, limit=100)
+if runs:
+    ledger_view = pd.DataFrame([{'Created (UTC)': run['created_at'], 'Status': run['status'], 'Hypothesis / experiment': run['config'].get('hypothesis_id', run['config'].get('experiment', 'unspecified')), 'Config hash': run['config_hash'][:12], 'Run ID': run['run_id'][:12]} for run in runs])
+    st.dataframe(ledger_view, use_container_width=True, hide_index=True)
+    with st.expander('Inspect immutable run records'):
+        selected_run = st.selectbox('Run', range(len(runs)), format_func=lambda i: runs[i]['created_at'] + ' · ' + runs[i]['run_id'][:12])
+        st.json(runs[selected_run])
+else:
+    st.info('No runs registered yet. Run an experiment, then append it here.')
