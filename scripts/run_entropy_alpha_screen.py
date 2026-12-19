@@ -109,7 +109,10 @@ def main() -> None:
         "capital": args.capital,
         "data_sha256": digest.hexdigest(),
         "model_baseline_screens": screen_reports,
-        "screen_pass_count": int(economic_results["screen_pass"].sum()),
+        "screen_pass_count": int(economic_results.loc[
+            economic_results["screen_pass"].astype(bool),
+            ["family", "model", "comparison_baseline"],
+        ].drop_duplicates().shape[0]),
     }
     economic_results.to_csv(output_dir / "economic_screen.csv", index=False)
     with (output_dir / "economic_screen_report.json").open(
