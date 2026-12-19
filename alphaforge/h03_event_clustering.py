@@ -34,8 +34,12 @@ def build_event_state_bars(
     if frame.empty:
         raise ValueError("No trades supplied")
     frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True, errors="coerce")
+    for column in ("price", "size", "side"):
+        frame[column] = pd.to_numeric(frame[column], errors="coerce")
     if frame["timestamp"].isna().any():
         raise ValueError("timestamp contains invalid values")
+    if not np.isfinite(frame[["price", "size", "side"]].to_numpy(dtype=float)).all():
+        raise ValueError("trade fields must be finite")
     frame = frame.sort_values("timestamp", kind="mergesort")
     max_gap = frame["timestamp"].diff().dt.total_seconds().max()
     if pd.notna(max_gap) and max_gap > max_gap_seconds:
