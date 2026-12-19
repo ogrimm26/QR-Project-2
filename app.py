@@ -23,6 +23,9 @@ from alphaforge.h05_fragmentation_leadlag import build_fragmentation_leadlag_fea
 from alphaforge.h08_entropy_imbalance import build_entropy_imbalance_features
 from alphaforge.h13_liquidity_replenishment import build_replenishment_features
 from alphaforge.h10_state_transitions import run_state_transition_experiment
+from alphaforge.h16_intraday_seasonality import run_intraday_seasonality_experiment
+from alphaforge.h17_liquidity_commonality import run_liquidity_commonality_experiment
+from alphaforge.h18_message_pressure import build_message_pressure_features
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
 
@@ -216,6 +219,29 @@ if uploaded is not None:
                 st.session_state["h10_predictions"].to_csv(index=False),
                 file_name="h10_oos_predictions.csv", mime="text/csv")
 
+
+        st.divider()
+        st.markdown("## Experiment 07 · Intraday seasonal liquidity shocks (H16)")
+        st.caption("Controls for prior same-UTC-time-slot activity before calling flow or price response unusual.")
+        seasonal_lookback = st.selectbox("Seasonal lookback (days)", [7, 14, 20, 30], index=2)
+        if st.button("Run H16 intraday seasonality experiment"):
+            with st.spinner("Building prior-session seasonal baselines and running walk-forward folds..."):
+                h16_predictions, h16_report = run_intraday_seasonality_experiment(
+                    raw, bar_seconds=max(60, bar_seconds), horizon=horizon,
+                    n_splits=folds, min_train_bars=50,
+                    lookback_days=seasonal_lookback,
+                    min_history_days=min(5, seasonal_lookback - 1))
+            st.session_state["h16_predictions"] = h16_predictions
+            st.session_state["h16_report"] = h16_report
+        if "h16_report" in st.session_state:
+            st.write(st.session_state["h16_report"])
+            if not st.session_state["h16_predictions"].empty:
+                st.dataframe(pd.DataFrame(st.session_state["h16_report"]["results"]),
+                             use_container_width=True, hide_index=True)
+                st.download_button("Download H16 OOS predictions",
+                    st.session_state["h16_predictions"].to_csv(index=False),
+                    file_name="h16_oos_predictions.csv", mime="text/csv")
+
         st.divider()
         st.markdown("## Experiment 06 · Liquidity recovery asymmetry (H01)")
         st.caption("Trade-price recovery proxy only; actual liquidity recovery requires order-book depth.")
@@ -309,13 +335,41 @@ if target_upload is not None and source_upload is not None and st.button("Run H1
         h12_predictions.to_csv(index=False), file_name="h12_oos_predictions.csv",
         mime="text/csv")
 
+
 st.divider()
-st.markdown("## Data-gated feature laboratory · H05 / H08 / H13")
-st.caption("These builders require actual multi-venue or order-book fields. They do not infer depth or replenishment from OHLCV.")
+st.markdown("## Experiment 12 · Cross-asset liquidity commonality (H17)")
+st.caption("Upload at least three aligned daily OHLCV CSVs. File names identify assets; the target's future volatility is forecast using own-asset versus common-liquidity features.")
+h17_uploads = st.file_uploader("Multi-asset daily OHLCV files", type=["csv"], accept_multiple_files=True, key="h17_multi_asset")
+if h17_uploads:
+    h17_assets = {file.name.rsplit(".", 1)[0]: read_uploaded_frame(file.getvalue(), file.name)
+                  for file in h17_uploads}
+    h17_target = st.selectbox("Target asset", sorted(h17_assets), key="h17_target_asset")
+    h17_horizon = st.selectbox("H17 risk horizon (days)", [1, 3, 5, 10], index=2, key="h17_horizon")
+    if st.button("Run H17 liquidity commonality experiment"):
+        try:
+            h17_predictions, h17_report = run_liquidity_commonality_experiment(
+                h17_assets, h17_target, horizon=h17_horizon,
+                n_splits=3, min_train=80, rolling_window=60, min_assets=3)
+            st.session_state["h17_predictions"] = h17_predictions
+            st.session_state["h17_report"] = h17_report
+        except (ValueError, KeyError) as exc:
+            st.error(f"H17 inputs are invalid: {exc}")
+    if "h17_report" in st.session_state:
+        st.write(st.session_state["h17_report"])
+        if not st.session_state["h17_predictions"].empty:
+            st.dataframe(pd.DataFrame(st.session_state["h17_report"]["results"]),
+                         use_container_width=True, hide_index=True)
+            st.download_button("Download H17 OOS predictions",
+                st.session_state["h17_predictions"].to_csv(index=False),
+                file_name="h17_oos_predictions.csv", mime="text/csv")
+
+st.divider()
+st.markdown("## Data-gated feature laboratory · H05 / H08 / H13 / H18")
+st.caption("These builders require actual multi-venue, order-book or participant-classified message fields. They do not infer depth or message classes from OHLCV or aggTrades.")
 book_upload = st.file_uploader("Order-book / multi-venue snapshots (.csv)", type=["csv"], key="book_snapshots")
 book_kind = st.selectbox("Feature builder", ["H05 · Multi-venue lead-lag",
                                              "H08 · Entropy imbalance",
-                                             "H13 · Liquidity replenishment"])
+                                             "H13 · Liquidity replenishment", "H18 · Message pressure"])
 if book_upload is not None and st.button("Build data-gated features"):
     try:
         snapshots = read_uploaded_frame(book_upload.getvalue(), book_upload.name)
@@ -323,8 +377,10 @@ if book_upload is not None and st.button("Build data-gated features"):
             gated_features = build_fragmentation_leadlag_features(snapshots)
         elif book_kind.startswith("H08"):
             gated_features = build_entropy_imbalance_features(snapshots)
-        else:
+        elif book_kind.startswith("H13"):
             gated_features = build_replenishment_features(snapshots)
+        else:
+            gated_features = build_message_pressure_features(snapshots)
         st.dataframe(gated_features.tail(100), use_container_width=True)
         st.download_button("Download gated features", gated_features.to_csv(index=True),
                            file_name="alphaforge_data_gated_features.csv", mime="text/csv")
