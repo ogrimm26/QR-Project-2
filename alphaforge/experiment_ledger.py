@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import json
 import sqlite3
 import uuid
@@ -25,7 +26,7 @@ def _json_safe(value: Any) -> Any:
         return value.isoformat()
     if hasattr(value, "item"):
         return _json_safe(value.item())
-    if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+    if isinstance(value, float) and not math.isfinite(value):
         return None
     return value
 
@@ -100,7 +101,7 @@ def register_run(
     if not isinstance(config, dict) or not config:
         raise ValueError("config must be a non-empty dictionary")
     if not isinstance(metrics, dict):
-        raise ValueError("metrics must be a dictionary")
+        raise TypeError("metrics must be a dictionary")
     if not status.strip():
         raise ValueError("status must be non-empty")
     config_json = _canonical_json(config)
