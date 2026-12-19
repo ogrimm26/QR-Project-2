@@ -254,6 +254,18 @@ Extend in stages: decision/submission/fill timestamps; delay and stale-signal ha
 ### P5 — Workstation
 Add views for evidence stage/data readiness, family completeness/unregistered trials, OOS fold consistency, paired baseline differences, null/placebo outcomes, cost sensitivity, data coverage/provenance and promotion/rejection history. The dashboard should make weak evidence obvious, not merely make positive results attractive.
 
+## 4A. Implementation status (2026-12-19)
+
+The first implementation pass has landed:
+
+- **P0 family registration:** `alphaforge/research_registry.py` validates and hashes immutable confirmatory family manifests. The dashboard accepts a JSON manifest and stores it under `data/research_families/`.
+- **Exact trial accounting:** the append-only SQLite ledger records preregistered variants and lifecycle events. Confirmatory run registration requires a matching immutable family manifest, exact preregistered configuration, a prior `started` event and chronological registration timestamps.
+- **Evidence labelling:** ordinary ledger registrations default to `exploratory`; confirmatory status is explicit.
+- **P1 artifact bundles:** `alphaforge/artifact_store.py` writes config, provenance, OOS predictions and metrics into a non-overwriting directory with SHA-256 verification. It accepts iterable prediction rows and DataFrames.
+- **Dashboard:** family registration, trial pre-registration and lifecycle events are exposed in the experiment ledger section.
+
+**Not yet complete:** the artifact writer is not yet wired into every experiment registration action; P2 DSR/PBO/Reality Check/SPA are not implemented; the complete family manifest is not yet automatically enforced against every experiment's actual feature/model/split choices. A registered manifest is an auditable declaration, not proof that the implementation obeyed it.
+
 ## 5. What not to copy
 
 - Do not import factor catalogues as a shortcut to novelty.
