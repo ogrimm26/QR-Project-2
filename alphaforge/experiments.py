@@ -72,7 +72,7 @@ def _new_model(name: str):
 
 def run_entropy_experiment(trades: pd.DataFrame, bar_seconds: int = 60,
                            horizon: int = 1, n_splits: int = 5,
-                           min_train_bars: int = 500) -> tuple[pd.DataFrame, dict]:
+                           min_train_bars: int = 50) -> tuple[pd.DataFrame, dict]:
     """Compare price/flow baselines with entropy augmentation out of sample.
 
     Each fold fits preprocessing and model parameters on past observations only.
