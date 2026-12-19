@@ -15,6 +15,7 @@ def build_event_state_bars(
     bar_seconds: int = 60,
     decay_seconds: float = 300.0,
     resilience_window: int = 20,
+    max_gap_seconds: float = 21600.0,
 ) -> pd.DataFrame:
     """Build clock-time event and resilience features from timestamped trades.
 
@@ -27,13 +28,18 @@ def build_event_state_bars(
     missing = required.difference(trades.columns)
     if missing:
         raise ValueError(f"Missing columns: {sorted(missing)}")
-    if bar_seconds < 1 or decay_seconds <= 0 or resilience_window < 3:
+    if bar_seconds < 1 or decay_seconds <= 0 or resilience_window < 3 or max_gap_seconds < bar_seconds:
         raise ValueError("bar_seconds/decay_seconds must be positive and window >= 3")
     frame = trades.copy()
     if frame.empty:
         raise ValueError("No trades supplied")
-    frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True)
-    frame = frame.sort_values("timestamp")
+    frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True, errors="coerce")
+    if frame["timestamp"].isna().any():
+        raise ValueError("timestamp contains invalid values")
+    frame = frame.sort_values("timestamp", kind="mergesort")
+    max_gap = frame["timestamp"].diff().dt.total_seconds().max()
+    if pd.notna(max_gap) and max_gap > max_gap_seconds:
+        raise ValueError("trade timestamps contain a coverage gap above max_gap_seconds")
     if (frame["price"] <= 0).any() or (frame["size"] < 0).any():
         raise ValueError("Invalid price or size")
     if not frame["side"].isin([-1, 1]).all():
