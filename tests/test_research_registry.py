@@ -124,11 +124,11 @@ def test_confirmatory_ledger_run_requires_matching_registered_manifest(tmp_path)
         ledger_path, "HXX", manifest["family_id"], confirmatory_config,
         rationale="Test exact manifest-bound configuration.",
         primary_metric="primary_metric",
-        preregistered_at="2026-12-19T10:01:00+00:00",
+        preregistered_at="2026-12-18T10:01:00+00:00",
     )
     record_trial_event(
         ledger_path, trial["trial_id"], "started",
-        occurred_at="2026-12-19T10:02:00+00:00",
+        occurred_at="2026-12-18T10:02:00+00:00",
     )
     result = register_confirmatory_run(
         ledger_path, {"family_id": manifest["family_id"], "hypothesis_id": "HXX"},
