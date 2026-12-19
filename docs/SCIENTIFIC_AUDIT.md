@@ -87,7 +87,7 @@ realtime_start < decision_date rule. This is intentionally conservative because
 vintage dates do not reveal intraday release times. The experiment uses fold-
 local imputation/scaling and an embargo equal to the forward horizon. It now
 reports prespecified conditional partitions for volatility, policy-rate
-changes, inflation momentum and credit spreads; each threshold is estimated
+changes, annual inflation level and credit spreads; each threshold is estimated
 inside the training fold and applied unchanged to its test fold. These are
 observable proxies, not latent Markov states or identified structural shocks.
 H20 also reports paired absolute-error improvements within each state using
