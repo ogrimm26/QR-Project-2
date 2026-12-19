@@ -123,3 +123,8 @@ The point-in-time macro engine and H20 experiment compare a macro-augmented fore
 ## Open-source methodology adaptation
 
 A comparative review of public quant research repositories and an ALPHAFORGE-specific adoption plan is available in [OPEN_SOURCE_METHODOLOGY_ADAPTATION.md](docs/OPEN_SOURCE_METHODOLOGY_ADAPTATION.md). It prioritises selection-aware evidence, registered experiment families, rebuildable run artifacts, panel-safe inference and staged execution realism.
+
+
+## Confirmatory research registration
+
+ALPHAFORGE now includes an immutable family-manifest contract for confirmatory research. See [the registry workflow](docs/RESEARCH_REGISTRY.md) and [example manifest](docs/templates/confirmatory_manifest.example.json). Exploratory runs remain distinct from confirmatory ledger entries.
