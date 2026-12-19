@@ -134,3 +134,20 @@ separate immutable family manifest in `research_registry.py`, with its full
 universe, sample, feature/model variants, split, endpoint, null tests, cost
 scenarios and promotion criteria. Neither ledger correction captures
 unregistered experiments that never enter the system.
+
+
+## 7. H21–H23 flow-tail and regime-transmission suite
+
+H21–H23 add a shared trade-only ablation family. H21 uses the prior-only rolling 90th percentile of absolute trade-bar OFI to flag unusual executed-flow magnitude. H22 separates positive and negative OFI and interacts each side with causal volatility and flow-tail states. H23 adds one-to-three-bar lagged OFI terms and a tail-state interaction. All features are indexed at bar close; the tail threshold and state thresholds are shifted to exclude the current observation from their reference distributions.
+
+The suite uses the same expanding folds, forward target, horizon embargo, fold-local Ridge preprocessing, named price-only and linear-flow baselines, pooled OOS metrics, block-bootstrap intervals, circular-shift diagnostics, BH adjustment within the returned run, and paired moving-block IC comparisons. Tests cover prefix causality and invariance of past features to future price changes.
+
+Important limits:
+- The flow-tail state is not an estimate of latent liquidity-demand tails.
+- The volatility state is not a quote-depth or queue regime.
+- Buy/sell asymmetry is predictive reduced-form evidence, not a structural impact estimate.
+- Lagged OFI is not a fitted Hawkes process or structural propagator.
+- The BH family is limited to model families in the current run; all horizons, bar widths and other trials still require pre-registration and programme-level accounting.
+- No empirical claim is possible until real multi-symbol archives and an untouched later holdout have been evaluated.
+
+See [H21–H23 protocol](EXPERIMENT_H21_H23.md) and [research basis](H21_H23_RESEARCH_BASIS.md).

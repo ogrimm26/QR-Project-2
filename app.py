@@ -33,6 +33,7 @@ from alphaforge.h16_intraday_seasonality import run_intraday_seasonality_experim
 from alphaforge.h17_liquidity_commonality import run_liquidity_commonality_experiment
 from alphaforge.h18_message_pressure import build_message_pressure_features
 from alphaforge.h19_world_order_flow import build_world_order_flow_features
+from alphaforge.h21_flow_regime import build_flow_regime_features, run_flow_regime_suite
 from alphaforge.public_data import fetch_fred_series, fetch_yahoo_history, metadata_json
 from alphaforge.macro_features import build_macro_market_panel
 from alphaforge.macro_experiment import run_macro_financial_experiment
@@ -372,6 +373,64 @@ if uploaded is not None:
                 st.session_state["h10_predictions"].to_csv(index=False),
                 file_name="h10_oos_predictions.csv", mime="text/csv")
 
+
+        st.divider()
+        st.markdown("## H21–H23 · Flow-tail and regime transmission suite")
+        st.write("Does unusually large executed flow carry different information, do buy and sell flows behave differently across states, and does lagged flow add information beyond current flow?")
+        st.caption("Trade-only proxy study. Flow-tail and volatility states are observable proxies, not queue depth, displayed liquidity, or latent informed-trader labels.")
+        suite_window = st.selectbox("Flow-state lookback (event bars)", [60, 90, 120, 180, 240], index=2, key="h21_state_window")
+        if st.button("Run H21–H23 suite", key="run_h21_h23"):
+            with st.spinner("Building causal flow states and running matched walk-forward ablations..."):
+                h21_features = build_flow_regime_features(
+                    raw, bar_seconds=bar_seconds, state_window=suite_window,
+                    min_periods=min(40, suite_window))
+                h21_predictions, h21_report = run_flow_regime_suite(
+                    raw, bar_seconds=bar_seconds, horizon=horizon,
+                    n_splits=folds, min_train_bars=50,
+                    state_window=suite_window, min_periods=min(40, suite_window))
+            st.session_state["h21_h23_features"] = h21_features
+            st.session_state["h21_h23_predictions"] = h21_predictions
+            st.session_state["h21_h23_report"] = h21_report
+        if "h21_h23_report" in st.session_state:
+            h21_report = st.session_state["h21_h23_report"]
+            if h21_report.get("status") != "completed":
+                st.warning(f"Insufficient sample for H21–H23: {h21_report}")
+            else:
+                diagnostics = h21_report["feature_diagnostics"]
+                metric_cols = st.columns(4)
+                metric_cols[0].metric("Event-time bars", diagnostics["bars"])
+                metric_cols[1].metric("Tail-state share", f"{diagnostics['tail_state_fraction']:.1%}")
+                metric_cols[2].metric("High-volatility share", f"{diagnostics['high_volatility_fraction']:.1%}")
+                metric_cols[3].metric("Median flow extremeness", f"{diagnostics['flow_extremeness_median']:.2f}×")
+                render_oos_diagnostics(h21_report, "H21–H23", "paired_comparisons_vs_baseline")
+                paired_linear = pd.DataFrame(h21_report.get("paired_comparisons_vs_linear_flow", []))
+                if not paired_linear.empty:
+                    paired_linear["ci_plus"] = (paired_linear["delta_ic_ci_upper"] - paired_linear["delta_spearman_ic"]).clip(lower=0)
+                    paired_linear["ci_minus"] = (paired_linear["delta_spearman_ic"] - paired_linear["delta_ic_ci_lower"]).clip(lower=0)
+                    linear_fig = px.bar(
+                        paired_linear, x="delta_spearman_ic", y="challenger", orientation="h",
+                        error_x="ci_plus", error_x_minus="ci_minus",
+                        title="H21–H23 · incremental IC versus linear-flow baseline",
+                        labels={"challenger": "Challenger", "delta_spearman_ic": "Δ Spearman IC"},
+                    )
+                    linear_fig.add_vline(x=0, line_dash="dash", opacity=0.6)
+                    st.plotly_chart(linear_fig, use_container_width=True)
+                h21_features = st.session_state["h21_h23_features"].dropna(subset=["flow_tail_threshold"]).tail(5000)
+                if not h21_features.empty:
+                    flow_fig = px.scatter(
+                        h21_features, x="flow_tail_threshold", y="flow_abs",
+                        color="flow_tail_state", opacity=0.55,
+                        title="Observed absolute OFI versus prior-only 90th-percentile threshold",
+                        labels={"flow_tail_threshold": "Prior-flow 90th percentile",
+                                "flow_abs": "Current absolute OFI",
+                                "flow_tail_state": "Tail state"},
+                    )
+                    st.plotly_chart(flow_fig, use_container_width=True)
+                st.caption("H21 tests tail conditioning; H22 tests buy/sell asymmetry across observable states; H23 tests lagged flow. A positive IC is not a net trading result.")
+                st.download_button(
+                    "Download H21–H23 OOS predictions",
+                    st.session_state["h21_h23_predictions"].to_csv(index=False),
+                    file_name="h21_h23_oos_predictions.csv", mime="text/csv")
 
         st.divider()
         st.markdown("## H16 · Intraday seasonal liquidity shocks")
