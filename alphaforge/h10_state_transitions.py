@@ -42,7 +42,7 @@ def build_state_transition_features(
         ).std()
         z_name = f"state_z_{name}"
         bars[z_name] = (values - rolling_mean) / (rolling_std + 1e-10)
-        state_bits.append((bars[z_name] > 0).astype("float"))
+        state_bits.append((bars[z_name] > 0).where(bars[z_name].notna()).astype(float))
 
     bit_frame = pd.concat(state_bits, axis=1)
     valid_state = bit_frame.notna().all(axis=1)
