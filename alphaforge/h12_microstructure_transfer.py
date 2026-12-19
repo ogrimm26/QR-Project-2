@@ -1,4 +1,4 @@
-"""H12: Cross-asset transfer conditioned on microstructure similarity."""
+"""H12: Cross-asset transfer conditioned on daily OHLCV fingerprint similarity."""
 from __future__ import annotations
 import numpy as np
 import pandas as pd
