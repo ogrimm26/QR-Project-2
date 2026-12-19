@@ -17,6 +17,9 @@ def _synthetic_panel(n=320):
         "DGS10__level": 2.0 + 0.1 * macro,
         "DGS10__change": np.r_[np.nan, np.diff(macro)],
         "DGS10_DGS2_spread": 0.5 + 0.05 * macro,
+        "FEDFUNDS__change": np.r_[np.nan, np.diff(macro)] * 0.01,
+        "CPIAUCSL__yoy_pct_change": 0.02 * macro,
+        "BAA10Y_AAA10Y_spread": 0.8 + 0.03 * macro,
     }).iloc[:-1].reset_index(drop=True)
 
 
@@ -31,10 +34,15 @@ def test_macro_experiment_returns_matched_walk_forward_predictions():
     counts = predictions.groupby("family")["timestamp"].nunique()
     assert counts.nunique() == 1
     assert report["paired_comparisons"][0]["challenger"] == "macro_augmented"
-    assert set(predictions["regime"]) == {"high_volatility", "low_volatility"}
+    assert set(predictions["volatility_regime"]) == {"high_volatility", "low_volatility"}
+    assert {"policy_regime", "inflation_regime", "credit_regime"}.issubset(predictions)
     assert report["regime_results"]
-    assert all(item["regime"] in {"high_volatility", "low_volatility"}
-               for item in report["regime_results"])
+    assert {item["regime_axis"] for item in report["regime_results"]} == {
+        "volatility", "policy", "inflation", "credit"
+    }
+    assert report["regime_thresholds"]
+    assert all("threshold" in fold["policy"]
+               for fold in report["regime_thresholds"].values())
 
 
 def test_macro_experiment_rejects_missing_macro_features():
