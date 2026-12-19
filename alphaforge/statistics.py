@@ -91,6 +91,10 @@ def block_bootstrap_ic_ci(
         raise ValueError("invalid bootstrap count or confidence level")
 
     valid_pairs = pairs[np.isfinite(pairs).all(axis=1)]
+    if np.ptp(valid_pairs[:, 0]) == 0 or np.ptp(valid_pairs[:, 1]) == 0:
+        return {"estimate": float("nan"), "lower": float("nan"), "upper": float("nan"),
+                "confidence": confidence, "block_length": block_length,
+                "n_bootstrap": n_bootstrap, "observations": int(valid.sum())}
     estimate = float(spearmanr(valid_pairs[:, 0], valid_pairs[:, 1]).statistic)
     if not np.isfinite(estimate):
         return {"estimate": float("nan"), "lower": float("nan"), "upper": float("nan"),
@@ -102,6 +106,8 @@ def block_bootstrap_ic_ci(
         sample = _block_sample(pairs, block_length, rng)
         sample = sample[np.isfinite(sample).all(axis=1)]
         if len(sample) < 10:
+            continue
+        if np.ptp(sample[:, 0]) == 0 or np.ptp(sample[:, 1]) == 0:
             continue
         value = spearmanr(sample[:, 0], sample[:, 1]).statistic
         if np.isfinite(value):
@@ -146,6 +152,8 @@ def paired_block_bootstrap_ic_difference(
     def delta(sample):
         sample = sample[np.isfinite(sample).all(axis=1)]
         if len(sample) < 10:
+            return np.nan
+        if any(np.ptp(sample[:, index]) == 0 for index in range(3)):
             return np.nan
         return float(
             spearmanr(sample[:, 0], sample[:, 2]).statistic
