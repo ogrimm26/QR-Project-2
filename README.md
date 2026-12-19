@@ -118,3 +118,8 @@ These are research-grade convenience sources, not a substitute for licensed poin
 ## Macro-financial research (H20)
 
 The point-in-time macro engine and H20 experiment compare a macro-augmented forecast with a market-only baseline on identical expanding-window OOS timestamps. The macro panel resolves ALFRED revisions before calculating features; same-day releases are withheld when intraday publication times are unavailable. See [macro feature construction](docs/MACRO_FEATURES.md) and the [H20 experiment protocol](docs/MACRO_EXPERIMENT.md). Research motivation includes the mixed and regime-dependent evidence on yield-curve predictors and the importance of strict out-of-sample evaluation ([Haubrich, 2021](https://doi.org/10.1146/annurev-financial-100620-065648); [Pike & Vazquez-Grande, 2019](https://doi.org/10.17016/2380-7172.2454)).
+
+
+## Comparable research projects and robustness
+
+See the [peer-project review](docs/PEER_PROJECT_REVIEW.md) for a grounded comparison of similar microstructure research systems and the methods ALPHAFORGE is adapting. The shared regime-conditional OOS diagnostics are implemented in `alphaforge/robustness.py`; supplied regime labels must be causal and known at decision time.
