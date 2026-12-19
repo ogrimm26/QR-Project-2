@@ -202,3 +202,60 @@ def paired_oos_comparisons(
             "block_length": block_length,
         })
     return results
+
+
+
+def summarize_multi_horizon_predictions(
+    predictions: pd.DataFrame,
+    *,
+    horizon_column: str = "horizon_bars",
+    group_columns: tuple[str, ...] = ("family",),
+    n_bootstrap: int = 300,
+    n_permutations: int = 499,
+    random_state: int = 19,
+) -> list[dict]:
+    """Summarise OOS forecasts by horizon with one BH family across all horizons.
+
+    Input must contain one row per timestamp/horizon/group combination. The
+    horizon is measured in the caller's native observation units (e.g. event
+    bars or trading sessions); horizons from different sampling schemes must
+    not be mixed in one report.
+    """
+    from alphaforge.falsification import benjamini_hochberg
+
+    required = {"timestamp", "prediction", "target", horizon_column, *group_columns}
+    missing = required.difference(predictions.columns)
+    if missing:
+        raise ValueError(f"predictions missing columns: {sorted(missing)}")
+    if predictions.empty:
+        raise ValueError("predictions must not be empty")
+    frame = predictions.copy()
+    horizon_values = pd.to_numeric(frame[horizon_column], errors="coerce")
+    if (horizon_values.isna().any() or not np.isfinite(horizon_values).all()
+            or (horizon_values < 1).any()
+            or not np.equal(horizon_values, np.floor(horizon_values)).all()):
+        raise ValueError("horizons must be finite positive integers")
+    frame[horizon_column] = horizon_values.astype(int)
+    identity = [horizon_column, "timestamp", *group_columns]
+    if frame.duplicated(identity).any():
+        raise ValueError("duplicate timestamp/horizon/group prediction rows")
+
+    records = []
+    for horizon, horizon_frame in frame.groupby(horizon_column, sort=True):
+        summaries = summarize_oos_predictions(
+            horizon_frame,
+            group_columns=group_columns,
+            horizon=int(horizon),
+            n_bootstrap=n_bootstrap,
+            n_permutations=n_permutations,
+            random_state=random_state,
+        )
+        for record in summaries:
+            records.append({horizon_column: int(horizon), **record})
+
+    # Recompute adjustment over the full horizon × model/family search family.
+    p_values = [row["shift_test_p"] for row in records]
+    q_values = benjamini_hochberg(p_values)
+    for row, q_value in zip(records, q_values):
+        row["bh_q_value"] = float(q_value) if np.isfinite(q_value) else np.nan
+    return records
