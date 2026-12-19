@@ -75,40 +75,71 @@ def run_symbolic_discovery(
     ):
         train = frame.iloc[train_idx]
         test = frame.iloc[test_idx]
-        scores = []
-        for name, (signal, complexity) in library.items():
-            score = _fitness(signal.iloc[train_idx], train["target"],
-                             complexity, min_train, complexity_penalty)
-            scores.append((score, name, complexity))
-        scores.sort(reverse=True)
-        selected = scores[0]
-        if not np.isfinite(selected[0]):
+        inner_test_size = max(20, len(train) // 6)
+        inner_folds = list(purged_walk_forward_splits(
+            len(train), n_splits=3, test_size=inner_test_size, embargo=horizon
+        ))
+        if not inner_folds:
             continue
-        score, name, complexity = selected
+        scores = []
+        inner_signs = {}
+        for name, (signal, complexity) in library.items():
+            fold_ics = []
+            for inner_train_idx, inner_valid_idx in inner_folds:
+                inner_train = train.iloc[inner_train_idx]
+                inner_valid = train.iloc[inner_valid_idx]
+                if len(inner_train) < max(30, min_train // 2):
+                    continue
+                valid_pair = pd.concat([
+                    signal.iloc[train_idx].iloc[inner_valid_idx].rename("signal"),
+                    inner_valid["target"].rename("target"),
+                ], axis=1).dropna()
+                if len(valid_pair) < max(20, min_train // 3):
+                    continue
+                ic_value = spearmanr(
+                    valid_pair["signal"], valid_pair["target"]
+                ).statistic
+                if np.isfinite(ic_value):
+                    fold_ics.append(float(ic_value))
+            if not fold_ics:
+                continue
+            mean_abs_ic = float(np.mean(np.abs(fold_ics)))
+            score = mean_abs_ic - complexity_penalty * complexity
+            scores.append((score, name, complexity, float(np.mean(fold_ics))))
+            inner_signs[name] = fold_ics
+        scores.sort(reverse=True)
+        if not scores or not np.isfinite(scores[0][0]):
+            continue
+        score, name, complexity, mean_inner_ic = scores[0]
         train_signal = library[name][0].iloc[train_idx]
         test_signal = library[name][0].iloc[test_idx]
         valid_train = pd.concat([train_signal, train["target"]], axis=1).dropna()
         valid_test = pd.concat([test_signal, test["target"]], axis=1).dropna()
         if len(valid_train) < min_train or valid_test.empty:
             continue
-        # Fit a scale and orientation on training only; OOS signal is unchanged.
-        orientation = np.sign(spearmanr(valid_train.iloc[:, 0],
-                                        valid_train.iloc[:, 1]).statistic)
+        orientation = np.sign(mean_inner_ic)
         if not np.isfinite(orientation) or orientation == 0:
             orientation = 1.0
         train_std = valid_train.iloc[:, 0].std()
         if not np.isfinite(train_std) or train_std <= 0:
             continue
         prediction = orientation * valid_test.iloc[:, 0] / train_std
-        for timestamp, pred, actual in zip(valid_test.index, prediction,
-                                            valid_test.iloc[:, 1]):
-            predictions.append({"timestamp": timestamp, "fold": fold,
-                                "expression": name, "complexity": complexity,
-                                "prediction": float(pred), "target": float(actual)})
-        selections.append({"fold": fold, "expression": name,
-                           "complexity": complexity, "train_fitness": float(score),
-                           "train_observations": len(valid_train),
-                           "test_observations": len(valid_test)})
+        for timestamp, pred, actual in zip(
+            valid_test.index, prediction, valid_test.iloc[:, 1]
+        ):
+            predictions.append({
+                "timestamp": timestamp, "fold": fold,
+                "expression": name, "complexity": complexity,
+                "prediction": float(pred), "target": float(actual),
+            })
+        selections.append({
+            "fold": fold, "expression": name, "complexity": complexity,
+            "inner_oos_mean_abs_ic": float(score + complexity_penalty * complexity),
+            "inner_oos_mean_signed_ic": mean_inner_ic,
+            "inner_fold_count": len(inner_signs[name]),
+            "train_observations": len(valid_train),
+            "test_observations": len(valid_test),
+        })
     result = pd.DataFrame(predictions)
     if result.empty:
         return result, {"status": "insufficient_data", "observations": n}
