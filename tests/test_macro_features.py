@@ -51,3 +51,13 @@ def test_asof_panel_rejects_invalid_inputs():
         build_macro_asof_panel(pd.DataFrame({"date": []}), ["2020-01-01"])
     with pytest.raises(ValueError, match="positive"):
         build_macro_asof_panel(_vintages(), ["2020-01-01"], yoy_periods=0)
+
+
+def test_asof_panel_supports_series_specific_yoy_lags():
+    panel = build_macro_asof_panel(
+        _vintages(), ["2020-02-04"],
+        transforms=("yoy_pct_change",),
+        yoy_periods={"DGS10": 1, "DGS2": 1},
+    )
+    assert panel.loc[0, "DGS10__yoy_pct_change"] == pytest.approx(0.25)
+    assert panel.loc[0, "DGS2__yoy_pct_change"] == pytest.approx(0.4)
