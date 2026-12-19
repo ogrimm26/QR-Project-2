@@ -86,8 +86,9 @@ def run_entropy_experiment(trades: pd.DataFrame, bar_seconds: int = 60,
     """Compare price/flow baselines with entropy augmentation out of sample.
 
     Each fold fits preprocessing and model parameters on past observations only.
-    Target is forward close-to-close log return. Prediction is formed at bar close;
-    reported PnL execution is deliberately delayed one full bar in the evaluator.
+    Target is the forward close-to-close log return after the configured
+    execution delay. Prediction is formed at bar close; the economic evaluator
+    holds each forecast for the matching horizon using overlapping cohorts.
     """
     if horizon < 1 or n_splits < 1 or min_train_bars < 1 or execution_delay < 0:
         raise ValueError(
