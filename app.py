@@ -4,6 +4,7 @@ import hashlib
 import json
 import streamlit as st
 import pandas as pd
+import numpy as np
 import plotly.express as px
 import requests
 from alphaforge.hypotheses import HYPOTHESES
@@ -35,6 +36,10 @@ from alphaforge.h19_world_order_flow import build_world_order_flow_features
 from alphaforge.public_data import fetch_fred_series, fetch_yahoo_history, metadata_json
 from alphaforge.macro_features import build_macro_market_panel
 from alphaforge.macro_experiment import run_macro_financial_experiment
+from alphaforge.selection_bias import (
+    deflated_sharpe_ratio, probabilistic_sharpe_ratio,
+    probability_of_backtest_overfitting,
+)
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
 
@@ -796,6 +801,112 @@ with st.expander("Register a confirmatory research family"):
                 )
         except (json.JSONDecodeError, TypeError, ValueError, FileExistsError) as exc:
             st.error(f"Manifest cannot be registered: {exc}")
+
+st.divider()
+st.markdown("## Selection-bias laboratory")
+st.caption(
+    "Upload a time-by-strategy matrix of net periodic returns. PBO diagnoses "
+    "selection instability across variants; PSR/DSR quantify Sharpe uncertainty "
+    "under their IID approximation. These are not substitutes for a final holdout."
+)
+selection_returns_file = st.file_uploader(
+    "Strategy return matrix (.csv)", type=["csv"], key="selection_returns_matrix"
+)
+if selection_returns_file is not None:
+    try:
+        strategy_frame = pd.read_csv(BytesIO(selection_returns_file.getvalue()))
+        date_columns = [
+            column for column in strategy_frame.columns
+            if str(column).lower() in {"date", "timestamp", "datetime"}
+        ]
+        if date_columns:
+            strategy_frame = strategy_frame.drop(columns=date_columns)
+        strategy_returns = strategy_frame.apply(pd.to_numeric, errors="coerce")
+        if strategy_returns.shape[1] < 2:
+            raise ValueError("CSV must contain at least two strategy return columns")
+        if strategy_returns.empty or not np.isfinite(strategy_returns.to_numpy()).all():
+            raise ValueError("strategy return matrix must be non-empty and fully numeric")
+        pbo_left, pbo_middle, pbo_right = st.columns(3)
+        pbo_blocks = pbo_left.selectbox(
+            "CSCV contiguous blocks", [4, 6, 8, 10, 12], index=2
+        )
+        pbo_metric = pbo_middle.selectbox(
+            "PBO ranking metric", ["sharpe", "mean"]
+        )
+        periods_per_year = pbo_right.selectbox(
+            "Periods per year", [12, 52, 252, 365], index=2
+        )
+        candidate = st.selectbox(
+            "Candidate strategy for PSR / DSR", list(strategy_returns.columns)
+        )
+        if st.button("Run selection-bias diagnostics", key="run_selection_bias"):
+            try:
+                pbo_report = probability_of_backtest_overfitting(
+                    strategy_returns.to_numpy(),
+                    n_blocks=pbo_blocks,
+                    metric=pbo_metric,
+                )
+                trial_sharpes = (
+                    strategy_returns.mean(axis=0)
+                    / strategy_returns.std(axis=0, ddof=1)
+                ).to_numpy(dtype=float)
+                psr_report = probabilistic_sharpe_ratio(
+                    strategy_returns[candidate].to_numpy(),
+                    periods_per_year=periods_per_year,
+                )
+                dsr_report = deflated_sharpe_ratio(
+                    strategy_returns[candidate].to_numpy(),
+                    trial_sharpes,
+                    periods_per_year=periods_per_year,
+                )
+                st.session_state["selection_bias_report"] = {
+                    "pbo": pbo_report, "psr": psr_report, "dsr": dsr_report,
+                    "candidate": str(candidate),
+                    "input_sha256": hashlib.sha256(
+                        selection_returns_file.getvalue()
+                    ).hexdigest(),
+                }
+            except ValueError as exc:
+                st.error(f"Selection-bias diagnostics could not run: {exc}")
+        report = st.session_state.get("selection_bias_report")
+        current_hash = hashlib.sha256(selection_returns_file.getvalue()).hexdigest()
+        if report and report.get("input_sha256") == current_hash:
+            pbo_report = report["pbo"]
+            psr_report = report["psr"]
+            dsr_report = report["dsr"]
+            metric_cols = st.columns(4)
+            metric_cols[0].metric("PBO", f"{pbo_report['pbo']:.1%}")
+            metric_cols[1].metric(
+                "PSR · Sharpe > 0",
+                f"{psr_report['probability_sharpe_exceeds_benchmark']:.1%}",
+            )
+            metric_cols[2].metric(
+                "DSR · selection-adjusted",
+                f"{dsr_report['deflated_sharpe_ratio']:.1%}",
+            )
+            metric_cols[3].metric(
+                "Declared variants", dsr_report["n_trials"]
+            )
+            st.caption(
+                f"Candidate: {report['candidate']} · "
+                f"{pbo_report['n_partitions']} CSCV partitions · "
+                f"annualised Sharpe {dsr_report['sharpe_annualised']:.3f} · "
+                f"expected maximum benchmark {dsr_report['expected_max_sharpe']:.5f} per period"
+            )
+            logits = pd.DataFrame(pbo_report["split_results"])
+            st.plotly_chart(
+                px.histogram(
+                    logits, x="oos_rank_logit", nbins=20,
+                    title="CSCV out-of-sample rank logits",
+                    labels={"oos_rank_logit": "logit(OOS relative rank)"},
+                ),
+                use_container_width=True,
+            )
+            st.dataframe(logits, use_container_width=True, hide_index=True)
+            with st.expander("Full PSR / DSR reports"):
+                st.json({"psr": psr_report, "dsr": dsr_report})
+    except (ValueError, pd.errors.ParserError) as exc:
+        st.error(f"Return matrix is invalid: {exc}")
 
 st.divider()
 st.markdown('<div id="public-data-workbench"></div>', unsafe_allow_html=True)
