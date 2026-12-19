@@ -36,6 +36,7 @@ from alphaforge.h19_world_order_flow import build_world_order_flow_features
 from alphaforge.public_data import fetch_fred_series, fetch_yahoo_history, metadata_json
 from alphaforge.macro_features import build_macro_market_panel
 from alphaforge.macro_experiment import run_macro_financial_experiment
+from alphaforge.statistics import block_bootstrap_ic_sensitivity
 from alphaforge.selection_bias import (
     deflated_sharpe_ratio, probabilistic_sharpe_ratio,
     probability_of_backtest_overfitting, white_reality_check,
@@ -184,6 +185,81 @@ if uploaded is not None:
             st.download_button("Download predictions",
                 st.session_state["h02_predictions"].to_csv(index=False),
                 file_name="h02_oos_predictions.csv", mime="text/csv")
+            st.markdown("### Dependence sensitivity · moving-block length")
+            st.caption(
+                "Re-estimates the paired OOS IC interval across block lengths. "
+                "The grid must be at least as long as the forward-label horizon; "
+                "this is a sensitivity diagnostic, not a block-length selector."
+            )
+            oos_predictions = st.session_state["h02_predictions"]
+            minimum_axis = int(oos_predictions.groupby(
+                ["family", "model"]
+            ).size().min())
+            block_options = [
+                length for length in (5, 10, 20, 40, 80)
+                if horizon <= length <= minimum_axis
+            ]
+            if not block_options and horizon <= minimum_axis:
+                block_options = [horizon]
+            selected_blocks = st.multiselect(
+                "Moving-block lengths (bars)",
+                options=block_options,
+                default=block_options[:min(3, len(block_options))],
+                key="h02_sensitivity_blocks",
+            )
+            if st.button("Run block-length sensitivity", disabled=not selected_blocks):
+                sensitivity_rows = []
+                with st.spinner("Resampling OOS timestamp series across block lengths..."):
+                    for (family, model_name), group in oos_predictions.groupby(
+                        ["family", "model"], sort=True
+                    ):
+                        diagnostics = block_bootstrap_ic_sensitivity(
+                            group["prediction"].to_numpy(dtype=float),
+                            group["target"].to_numpy(dtype=float),
+                            block_lengths=selected_blocks,
+                            horizon=horizon,
+                            n_bootstrap=300,
+                            random_state=19,
+                        )
+                        for diagnostic in diagnostics:
+                            sensitivity_rows.append({
+                                "family": family,
+                                "model": model_name,
+                                **diagnostic,
+                            })
+                st.session_state["h02_sensitivity"] = pd.DataFrame(sensitivity_rows)
+            if "h02_sensitivity" in st.session_state:
+                sensitivity = st.session_state["h02_sensitivity"]
+                sensitivity = sensitivity.loc[
+                    sensitivity["block_length"].isin(selected_blocks)
+                ]
+                if not sensitivity.empty:
+                    st.dataframe(
+                        sensitivity, use_container_width=True, hide_index=True
+                    )
+                    st.plotly_chart(
+                        px.line(
+                            sensitivity,
+                            x="block_length",
+                            y=["lower", "estimate", "upper"],
+                            color="family",
+                            line_dash="model",
+                            markers=True,
+                            title="OOS Spearman IC · sensitivity to moving-block length",
+                            labels={
+                                "block_length": "Block length (bars)",
+                                "value": "Spearman IC",
+                                "variable": "Interval component",
+                            },
+                        ),
+                        use_container_width=True,
+                    )
+                    st.download_button(
+                        "Download block-length sensitivity",
+                        sensitivity.to_csv(index=False),
+                        file_name="h02_block_length_sensitivity.csv",
+                        mime="text/csv",
+                    )
             st.warning("Research diagnostic only. This is not a cost-adjusted trading backtest. Recent exchange samples are short, non-stationary and not representative of a full historical universe.")
         st.divider()
         st.markdown("## Experiment 02 · State-conditioned event clustering (H03)")
