@@ -21,7 +21,9 @@ def test_h12_transfer_compares_target_and_pooled_sources():
         {"A": _bars(1), "B": _bars(2)}, "A",
         horizon=3, n_splits=3, min_train=80)
     assert report["status"] == "completed"
-    assert set(predictions.family) == {"target_only", "pooled_transfer"}
+    assert set(predictions.family) == {"target_only", "pooled_transfer", "nearest_transfer"}
+    assert report["paired_comparisons_vs_target_only"]
+    assert report["donor_selection_by_fold"]
 
 
 
