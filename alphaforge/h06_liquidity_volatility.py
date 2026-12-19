@@ -21,9 +21,9 @@ def run_liquidity_volatility_experiment(
         raise ValueError("invalid horizon, folds or minimum training size")
     frame = daily_features(bars)
     returns = np.log(frame["close"]).diff()
-    frame["target"] = returns.shift(-1).rolling(horizon, min_periods=horizon).std().shift(-(horizon - 1))
-    frame["target"] = returns.shift(-horizon).rolling(horizon, min_periods=horizon).std()
-    frame["target"] = frame["target"].shift(-(horizon - 1))
+    frame["target"] = returns.shift(-1).rolling(
+        horizon, min_periods=horizon
+    ).std().shift(-(horizon - 1))
     baseline = ["realised_vol_20", "range_pct", "volume_surprise"]
     augmented = baseline + ["liquidity_volatility", "amihud_proxy"]
     n = len(frame)
