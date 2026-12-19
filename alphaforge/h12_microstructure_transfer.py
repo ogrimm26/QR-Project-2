@@ -7,13 +7,15 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from alphaforge.evaluation import (paired_oos_comparisons, purged_walk_forward_splits,\n                                    summarize_oos_predictions)
+from alphaforge.evaluation import (paired_oos_comparisons, purged_walk_forward_splits,
+                                    summarize_oos_predictions)
 from alphaforge.features import daily_features, forward_return
 
 
 def run_microstructure_transfer_experiment(
     asset_bars: dict[str, pd.DataFrame], target_asset: str,
-    horizon: int = 5, n_splits: int = 4, min_train: int = 80,\n    nearest_k: int = 2,
+    horizon: int = 5, n_splits: int = 4, min_train: int = 80,
+    nearest_k: int = 2,
 ) -> tuple[pd.DataFrame, dict]:
     """Compare target-only and pooled source-asset training.
 
