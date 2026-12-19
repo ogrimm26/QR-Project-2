@@ -82,3 +82,12 @@ python scripts/fetch_binance_archive.py --symbol BTC/USDT --start-date 2026-11-0
 pytest
 streamlit run app.py
 ```
+
+
+## Research workstation and reproducibility
+
+The Streamlit workstation provides hypothesis discovery, experiment panels, an execution-cost laboratory and a local append-only SQLite ledger. H02 reports pooled walk-forward rank IC with a paired moving-block bootstrap interval. The dashboard's family-wide Benjamini–Hochberg view is recomputed over p-values in registered runs; it is only as complete as the set of runs actually registered. Register negative and null results as well as positive-looking ones.
+
+The ledger stores a canonical configuration hash, separate run ID, timestamp, result metrics, optional Git commit, notes and data fingerprints where the dashboard has them. Repeated configurations do not overwrite earlier runs. Export the JSON ledger regularly: the default SQLite file is local application state, not a remote database or automatic backup.
+
+Moving-block bootstrap intervals preserve short-range dependence within sampled blocks. They do not solve non-stationarity, selection bias, overlapping labels, or multiple testing. Report and stress-test block length. A confidence interval that excludes zero is not, by itself, evidence of executable alpha.
