@@ -57,8 +57,9 @@ tier = st.multiselect("Data requirements", sorted(data["Data tier"].unique()),
                       default=sorted(data["Data tier"].unique()))
 st.dataframe(data[data["Data tier"].isin(tier)], use_container_width=True, hide_index=True)
 counts = data["Data tier"].value_counts().rename_axis("Data tier").reset_index(name="Hypotheses")
-st.plotly_chart(px.bar(counts, x="Data tier", y="Hypotheses",
-                       title="Hypotheses by data requirement"), use_container_width=True)
+st.plotly_chart(px.bar(counts, y="Data tier", x="Hypotheses", orientation="h", text_auto=True,
+                       title="Research coverage by data requirement",
+                       labels={"Data tier": "Required data", "Hypotheses": "Hypothesis count"}), use_container_width=True)
 
 st.divider()
 st.markdown('<div id="experiment-01-trade-sign-entropy"></div>', unsafe_allow_html=True)
