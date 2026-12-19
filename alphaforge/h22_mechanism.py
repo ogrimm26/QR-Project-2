@@ -37,7 +37,9 @@ def run_h22_mechanism_ablation(
     per fold; their sign stability is descriptive, not inferential.
     """
     if horizon < 1 or execution_delay < 0 or n_splits < 1:
-        raise ValueError("horizon and n_splits must be positive; delay non-negative")
+        raise ValueError(
+            "horizon and n_splits must be positive; execution_delay must be non-negative"
+        )
     if min_train_bars < 20:
         raise ValueError("min_train_bars must be at least 20")
     if n_bootstrap < 100 or n_permutations < 1:
