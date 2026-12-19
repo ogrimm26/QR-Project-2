@@ -7,7 +7,7 @@ import pandas as pd
 from alphaforge.experiments import _new_model
 from alphaforge.falsification import benjamini_hochberg, circular_shift_test
 from alphaforge.evaluation import purged_walk_forward_splits
-from alphaforge.evaluation import summarize_oos_predictions
+from alphaforge.evaluation import summarize_oos_predictions, paired_oos_comparisons
 
 
 def build_event_state_bars(
@@ -129,12 +129,17 @@ def run_event_clustering_experiment(
                         for ts, pred, actual in zip(test.index, predicted, test["target"]))
     predictions = pd.DataFrame(rows)
     if predictions.empty:
-        return predictions, {"status": "insufficient_data", "bars": n}
+        paired_comparisons = paired_oos_comparisons(
+        predictions, baseline="baseline", horizon=horizon,
+        n_bootstrap=300, random_state=19,
+    )
+    return predictions, {"status": "insufficient_data", "bars": n}
     summaries = summarize_oos_predictions(
         predictions if "predictions" in locals() else output,
         horizon=horizon, n_bootstrap=300, n_permutations=499, random_state=19,
     )
     return predictions, {"status": "completed", "bars": n,
+                         "paired_comparisons_vs_baseline": paired_comparisons,
                          "results": sorted(summaries, key=lambda x: x["spearman_ic"]
                                            if np.isfinite(x["spearman_ic"]) else -np.inf,
                                            reverse=True)}
