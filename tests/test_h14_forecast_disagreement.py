@@ -22,3 +22,6 @@ def test_h14_returns_oos_disagreement_and_confidence_weight():
     assert report["status"] == "completed"
     assert {"disagreement", "confidence_weight", "weighted_prediction"} <= set(predictions)
     assert predictions.confidence_weight.between(0, 1).all()
+    assert report["calibration_by_fold"]
+    assert report["paired_comparisons_vs_ensemble_mean"]
+    assert {row["family"] for row in report["results"]} == {"ensemble_mean", "confidence_weighted"}
