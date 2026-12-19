@@ -1,0 +1,68 @@
+# ALPHAFORGE — QR-Project-2
+
+**A research laboratory for information-driven, nonlinear market alpha.**
+
+ALPHAFORGE investigates whether the *interaction* between order-flow information, liquidity resilience, volatility state and event clustering contains predictive information beyond conventional price/volume signals.
+
+This is a research system, not a claim that any signal is profitable. All experiments must survive point-in-time feature construction, walk-forward evaluation, turnover-aware costs, multiple-testing controls and regime/stability analysis.
+
+## Research thesis
+
+A market can exhibit little directional information in raw returns while its *response to events* is predictable. We study the market as a dynamical system: shocks arrive, liquidity absorbs or amplifies them, and the speed/asymmetry of recovery may reveal latent information.
+
+### Initial hypothesis suite
+
+| ID | Hypothesis | Core measurement |
+|---|---|---|
+| H01 | Liquidity recovery asymmetry predicts short-horizon returns after shocks. | Time-to-recover after downside vs upside order-flow shocks |
+| H02 | Trade-sign entropy changes contain information beyond signed volume. | Rolling Shannon entropy and entropy innovations |
+| H03 | Event clustering predicts continuation only in resilient-liquidity states. | Hawkes-style event intensity × liquidity state |
+| H04 | Price impact convexity forecasts subsequent reversal/continuation. | Nonlinear impact curve from signed flow and volatility |
+| H05 | Cross-venue lead-lag strengthens when liquidity fragments. | Venue-specific returns/flow and fragmentation proxy |
+| H06 | Volatility-of-liquidity predicts future realised volatility and returns. | Variance of spread/depth/volume proxies |
+| H07 | A market's response kernel has a predictive term structure. | Distributed-lag response to signed-flow innovations |
+| H08 | Entropy-conditional order-flow imbalance is more useful than unconditional imbalance. | OFI × entropy regime interaction |
+| H09 | Extreme-event recovery speed predicts medium-horizon reversal. | Shock magnitude-normalised recovery half-life |
+| H10 | Market-state transitions create temporary alpha discontinuities. | Online change-point / state transition features |
+| H11 | Symbolic interactions discovered under a complexity budget generalise better than unconstrained search. | Quality-diversity expression search |
+| H12 | Cross-asset transfer works only between assets with similar microstructure fingerprints. | Representation distance × transfer performance |
+| H13 | Liquidity replenishment after aggressive flow predicts execution-adjusted returns. | Replenishment rate conditional on signed flow |
+| H14 | Forecast uncertainty is itself informative about when a signal should be traded. | Ensemble disagreement / calibrated predictive dispersion |
+| H15 | Combining weak, conditionally independent mechanisms improves net alpha more robustly than selecting the strongest standalone signal. | Conditional ensemble and redundancy penalty |
+
+These are falsifiable research questions, not presumed findings. H05/H13 require multi-venue or order-book data; they remain explicitly data-gated.
+
+## Research standards
+
+- Features are computed using information available at the decision timestamp only.
+- Labels are forward returns with explicit horizons and overlap-aware purging/embargo.
+- Walk-forward splits; no random train/test split for time series.
+- Baselines include zero, momentum, reversal, volatility-scaled and linear models.
+- Report IC, rank IC, calibration, turnover, gross/net returns, drawdown and capacity proxies.
+- Correct for multiple testing; retain a complete experiment ledger, including failed trials.
+- Synthetic data is for unit tests and pipeline validation only. Never present it as empirical evidence.
+- Every result records data source, universe, timestamp convention, costs, code version and parameters.
+
+## Initial implementation
+
+The first milestone builds a reusable event/feature layer, an explicit hypothesis registry, and a research dashboard. Daily OHLCV can validate lower-frequency hypotheses; order-book claims require message-level data and must not be inferred from OHLCV.
+
+## Research references
+
+- Nagy et al. (2025), **LOB-Bench: Benchmarking Generative AI for Finance**, ICML / PMLR 267. https://proceedings.mlr.press/v267/nagy25a.html
+- Xiao et al. (2025), **LiT: Limit Order Book Transformer**, Frontiers in AI. https://doi.org/10.3389/frai.2025.1616485
+- Dai, Shi & Zhang (2026), **Estimating market liquidity from daily data: Marrying microstructure models and machine learning**, Journal of Financial Markets 79. https://doi.org/10.1016/j.finmar.2025.101019
+- Pindza (2026), **Microstructure alpha: hierarchical learning and cross-asset transfer in cryptocurrency markets**, Frontiers in Blockchain. https://doi.org/10.3389/fbloc.2026.1811716
+- Zhao & Sha (2026), **GoAnt: Quality-Diversity Multi-Agent Search for Alpha Factor Discovery in Market Microstructure Data**, arXiv:2609.08719. https://arxiv.org/abs/2609.08719
+
+The literature motivates the questions and evaluation design; it does not validate ALPHAFORGE's hypotheses. In particular, impressive forecast metrics are not equivalent to executable net alpha.
+
+## Run locally
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+pytest
+streamlit run app.py
+```
