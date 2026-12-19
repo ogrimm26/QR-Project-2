@@ -32,7 +32,7 @@ A market can exhibit little directional information in raw returns while its *re
 
 These are falsifiable research questions, not presumed findings. H05/H13 require multi-venue or order-book data; H18 requires participant-classified order messages. They remain explicitly data-gated.
 
-## Research standards
+See the [scientific audit](docs/SCIENTIFIC_AUDIT.md) for a measurement-by-measurement review of what the suite does and does not establish.\n\n## Research standards
 
 - Features are computed using information available at the decision timestamp only.
 - Labels are forward returns with explicit horizons and overlap-aware purging/embargo.
