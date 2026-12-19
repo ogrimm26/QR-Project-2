@@ -23,7 +23,7 @@ def _synthetic_panel(n=320):
 def test_macro_experiment_returns_matched_walk_forward_predictions():
     predictions, report = run_macro_financial_experiment(
         _synthetic_panel(), n_splits=3, min_train=60,
-        n_bootstrap=80, n_permutations=79, random_state=7,
+        n_bootstrap=120, n_permutations=100, random_state=7,
     )
     assert report["status"] == "completed"
     assert report["folds"] == 3
