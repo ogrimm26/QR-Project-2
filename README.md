@@ -122,7 +122,7 @@ The point-in-time macro engine and H20 experiment compare a macro-augmented fore
 
 ## Comparable research projects and robustness
 
-See the [peer-project review](docs/PEER_PROJECT_REVIEW.md) for a grounded comparison of similar microstructure research systems and the methods ALPHAFORGE is adapting. The shared regime-conditional OOS diagnostics are implemented in `alphaforge/robustness.py`; supplied regime labels must be causal and known at decision time.
+See the [peer-project review](docs/PEER_PROJECT_REVIEW.md) for a grounded comparison of similar microstructure research systems and the methods ALPHAFORGE is adapting. The shared cross-hypothesis inference across separate sampling units, regime-conditional OOS diagnostics are implemented in `alphaforge/robustness.py`; supplied regime labels must be causal and known at decision time.
 
 
 The shared evaluator alphaforge.evaluation.summarize_multi_horizon_predictions applies the same OOS reporting contract at each horizon and adjusts p-values across the full horizon/model/feature family. See the H02 protocol for the dependence and interpretation caveats.
