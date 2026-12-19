@@ -5,6 +5,7 @@ import pandas as pd
 import plotly.express as px
 from alphaforge.hypotheses import HYPOTHESES
 from alphaforge.experiments import run_entropy_experiment
+from alphaforge.h03_event_clustering import run_event_clustering_experiment
 
 st.set_page_config(page_title="ALPHAFORGE | Research Lab", page_icon="⌁", layout="wide")
 st.title("ALPHAFORGE")
@@ -64,6 +65,32 @@ if uploaded is not None:
                 st.session_state["h02_predictions"].to_csv(index=False),
                 file_name="h02_oos_predictions.csv", mime="text/csv")
             st.warning("Research diagnostic only. This is not a cost-adjusted trading backtest. Recent exchange samples are short, non-stationary and not representative of a full historical universe.")
+        st.divider()
+        st.markdown("## Experiment 02 · State-conditioned event clustering (H03)")
+        st.write("Do bursts of trading activity predict returns differently when contemporaneous price impact is low relative to its recent baseline?")
+        st.caption("Resilience is proxied from trades; it is not observed order-book depth or replenishment.")
+        decay_seconds = st.select_slider("Event-intensity decay (seconds)", options=[60, 120, 300, 600, 1200], value=300)
+        if st.button("Run H03 experiment"):
+            with st.spinner("Building event states and fitting walk-forward models..."):
+                h03_predictions, h03_report = run_event_clustering_experiment(
+                    raw, bar_seconds=bar_seconds, horizon=horizon,
+                    n_splits=folds, min_train_bars=50,
+                    decay_seconds=decay_seconds)
+            if h03_report["status"] != "completed":
+                st.warning(f"Insufficient sample: {h03_report}")
+            else:
+                st.session_state["h03_results"] = pd.DataFrame(h03_report["results"])
+                st.session_state["h03_predictions"] = h03_predictions
+        if "h03_results" in st.session_state:
+            st.markdown("### H03 out-of-sample comparison")
+            st.dataframe(st.session_state["h03_results"], use_container_width=True, hide_index=True)
+            st.plotly_chart(px.bar(st.session_state["h03_results"], x="family", y="spearman_ic",
+                                   title="H03 pooled walk-forward Spearman IC",
+                                   hover_data=["observations", "directional_accuracy", "bh_q_value"]),
+                            use_container_width=True)
+            st.download_button("Download H03 predictions",
+                st.session_state["h03_predictions"].to_csv(index=False),
+                file_name="h03_oos_predictions.csv", mime="text/csv")
     except Exception as exc:
         st.error(f"Could not process the uploaded file: {exc}")
 else:
