@@ -126,6 +126,7 @@ if uploaded is not None:
             else:
                 all_predictions = []
                 run_reports = []
+                skipped_horizons = []
                 with st.spinner("Running fold-isolated models across forecast horizons..."):
                     for horizon_value in sorted(set(h02_horizons)):
                         horizon_predictions, horizon_report = run_entropy_experiment(
@@ -138,6 +139,8 @@ if uploaded is not None:
                             horizon_predictions["horizon_bars"] = int(horizon_value)
                             all_predictions.append(horizon_predictions)
                             run_reports.append(horizon_report)
+                        else:
+                            skipped_horizons.append(int(horizon_value))
                 if not all_predictions:
                     st.warning("Insufficient sample for all selected horizons.")
                 else:
@@ -159,6 +162,7 @@ if uploaded is not None:
                     st.session_state["h02_report"] = {
                         "status": "completed",
                         "horizons_bars": sorted(predictions["horizon_bars"].unique().tolist()),
+                        "skipped_horizons_bars": skipped_horizons,
                         "per_horizon_reports": run_reports,
                         "paired_comparisons_vs_momentum": paired_result.to_dict(orient="records"),
                         "multiplicity_family": "all horizon × feature-family × model comparisons",
@@ -177,7 +181,13 @@ if uploaded is not None:
                     }
         if "h02_results" in st.session_state and st.session_state.get("h02_source_hash") == hashlib.sha256(uploaded.getvalue()).hexdigest():
             st.markdown("### Multi-horizon out-of-sample comparison")
-            st.caption("BH q-values are adjusted jointly across the selected horizons, feature families and model types. Confidence intervals are descriptive per comparison and do not correct for selection.")
+            if st.session_state["h02_report"].get("skipped_horizons_bars"):
+                st.warning(
+                    "Insufficient data for horizons: "
+                    + ", ".join(map(str, st.session_state["h02_report"]["skipped_horizons_bars"]))
+                    + " bars. These horizons were excluded, not scored as zero."
+                )
+            st.caption("BH q-values are adjusted jointly across the completed horizons, feature families and model types. Confidence intervals are descriptive per comparison and do not correct for selection.")
             st.dataframe(st.session_state["h02_results"], use_container_width=True, hide_index=True)
             chart = st.session_state["h02_results"].copy()
             chart["model_family"] = chart["family"] + " · " + chart["model"]
