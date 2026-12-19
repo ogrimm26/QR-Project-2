@@ -259,3 +259,55 @@ def summarize_multi_horizon_predictions(
     for row, q_value in zip(records, q_values):
         row["bh_q_value"] = float(q_value) if np.isfinite(q_value) else np.nan
     return records
+
+
+
+def paired_multi_horizon_comparisons(
+    predictions: pd.DataFrame,
+    *,
+    baseline: str,
+    horizon_column: str = "horizon_bars",
+    family_column: str = "family",
+    strata_columns: tuple[str, ...] = ("model",),
+    n_bootstrap: int = 500,
+    random_state: int = 19,
+) -> list[dict]:
+    """Compare each family with a baseline separately at every horizon/stratum."""
+    required = {
+        "timestamp", "prediction", "target", horizon_column,
+        family_column, *strata_columns,
+    }
+    missing = required.difference(predictions.columns)
+    if missing:
+        raise ValueError(f"predictions missing columns: {sorted(missing)}")
+    frame = predictions.copy()
+    horizons = pd.to_numeric(frame[horizon_column], errors="coerce")
+    if (horizons.isna().any() or not np.isfinite(horizons).all()
+            or (horizons < 1).any()
+            or not np.equal(horizons, np.floor(horizons)).all()):
+        raise ValueError("horizons must be finite positive integers")
+    frame[horizon_column] = horizons.astype(int)
+    identity = [horizon_column, "timestamp", family_column, *strata_columns]
+    if frame.duplicated(identity).any():
+        raise ValueError("duplicate timestamp/horizon/family/stratum rows")
+
+    records = []
+    for horizon, horizon_frame in frame.groupby(horizon_column, sort=True):
+        strata = list(strata_columns)
+        groups = (
+            horizon_frame.groupby(strata, dropna=False, sort=True)
+            if strata else [((), horizon_frame)]
+        )
+        for key, group in groups:
+            if not isinstance(key, tuple):
+                key = (key,)
+            metadata = dict(zip(strata_columns, key))
+            comparisons = paired_oos_comparisons(
+                group, baseline=baseline, family_column=family_column,
+                horizon=int(horizon), n_bootstrap=n_bootstrap,
+                random_state=random_state,
+            )
+            records.extend({
+                horizon_column: int(horizon), **metadata, **comparison,
+            } for comparison in comparisons)
+    return records
