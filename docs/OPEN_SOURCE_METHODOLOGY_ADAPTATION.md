@@ -264,7 +264,7 @@ The first implementation pass has landed:
 - **P1 artifact bundles:** `alphaforge/artifact_store.py` writes config, provenance, OOS predictions and metrics into a non-overwriting directory with SHA-256 verification. It accepts iterable prediction rows and DataFrames.
 - **Dashboard:** family registration, trial pre-registration and lifecycle events are exposed in the experiment ledger section.
 
-**Not yet complete:** the artifact writer is not yet wired into every experiment registration action; P2 DSR/PBO/Reality Check/SPA are not implemented; the complete family manifest is not yet automatically enforced against every experiment's actual feature/model/split choices. A registered manifest is an auditable declaration, not proof that the implementation obeyed it.
+**Not yet complete:** the artifact writer is not yet wired into every experiment registration action; P2 now includes a tested probabilistic/Deflated Sharpe implementation; PBO/Reality Check/SPA remain unimplemented; the complete family manifest is not yet automatically enforced against every experiment's actual feature/model/split choices. A registered manifest is an auditable declaration, not proof that the implementation obeyed it.
 
 ## 5. What not to copy
 
