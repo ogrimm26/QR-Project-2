@@ -122,14 +122,22 @@ def run_entropy_experiment(trades: pd.DataFrame, bar_seconds: int = 60,
                     continue
                 model = _new_model(model_name)
                 model.fit(fit_frame[columns], fit_frame["target"])
-                valid = test.dropna(subset=["target"])
-                if valid.empty:
-                    continue
-                pred = model.predict(valid[columns])
-                for timestamp, prediction, actual in zip(valid.index, pred, valid["target"]):
-                    outputs.append({"timestamp": timestamp, "fold": fold_id,
-                                    "family": family, "model": model_name,
-                                    "prediction": float(prediction), "target": float(actual)})
+                # Retain every test timestamp, including rows whose forward
+                # label is not yet observable (for example, the final H bars).
+                # Inference routines use the NaN target mask without compressing
+                # the original time axis, preserving gaps for block resampling.
+                pred = model.predict(test[columns])
+                for timestamp, prediction, actual in zip(
+                    test.index, pred, test["target"]
+                ):
+                    outputs.append({
+                        "timestamp": timestamp,
+                        "fold": fold_id,
+                        "family": family,
+                        "model": model_name,
+                        "prediction": float(prediction),
+                        "target": float(actual) if np.isfinite(actual) else np.nan,
+                    })
     predictions = pd.DataFrame(outputs)
     if predictions.empty:
         return predictions, {"status": "insufficient_data", "bars": n,
