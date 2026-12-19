@@ -772,6 +772,9 @@ else:
                 "ticker": selected_ticker, "horizon": macro_horizon,
                 "folds": macro_folds, "ridge_alpha": 10.0,
                 "macro_series": sorted(macro_vintages["series_id"].unique()),
+                "macro_transforms": ["level", "change"],
+                "same_day_release_policy": "exclude; source has date-only vintages",
+                "volatility_regime_rule": "fold-training median of lagged realised volatility",
                 "fred_sha256": st.session_state["public_fred_metadata"]["sha256"],
                 "market_sha256": st.session_state["public_yahoo_metadata"]["sha256"],
                 "decision_time": "daily close; macro realtime_start strictly before decision date",
@@ -840,6 +843,8 @@ else:
                     ledger_path, st.session_state["macro_config"],
                     {"results": report["results"],
                      "paired_comparisons": report["paired_comparisons"],
+                     "regime_results": report["regime_results"],
+                     "regime_comparisons": report["regime_comparisons"],
                      "folds": report["folds"], "observations": report["observations"]},
                     notes="Exploratory macro-financial test. Not an untouched holdout; review publication timing and regime stability.",
                 )
