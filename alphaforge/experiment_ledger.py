@@ -411,6 +411,22 @@ def register_confirmatory_run(
     family_id = config.get("family_id")
     if family_id != manifest["family_id"]:
         raise ValueError("config family_id does not match registered manifest")
+    trials = {trial["trial_id"]: trial for trial in list_trials(path)}
+    if trial_id not in trials:
+        raise KeyError(f"unknown preregistered trial: {trial_id}")
+    trial = trials[trial_id]
+    if trial["family_id"] != family_id:
+        raise ValueError("trial family_id does not match registered manifest")
+    manifest_time = datetime.fromisoformat(
+        manifest["registered_at"].replace("Z", "+00:00")
+    )
+    trial_time = datetime.fromisoformat(
+        trial["preregistered_at"].replace("Z", "+00:00")
+    )
+    if manifest_time.tzinfo is None or trial_time.tzinfo is None:
+        raise ValueError("manifest and trial registration times must include timezones")
+    if manifest_time > trial_time:
+        raise ValueError("family manifest must be registered before its trials")
     confirmatory_config = dict(config)
     confirmatory_config["evidence_stage"] = "confirmatory"
     confirmatory_config["manifest_hash"] = manifest["manifest_hash"]
