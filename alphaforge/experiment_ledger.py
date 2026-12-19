@@ -129,19 +129,21 @@ def register_run(
     return {"run_id": run_id, "config_hash": config_hash}
 
 
-def list_runs(path: str | Path, *, limit: int = 100) -> list[dict[str, Any]]:
+def list_runs(path: str | Path, *, limit: int | None = 100) -> list[dict[str, Any]]:
     """Return newest runs with decoded configuration and metric payloads."""
-    if limit < 1:
+    if limit is not None and limit < 1:
         raise ValueError("limit must be positive")
     initialise_ledger(path)
     with sqlite3.connect(path) as connection:
         connection.row_factory = sqlite3.Row
-        rows = connection.execute(
-            """SELECT runs.*, configurations.config_json
-               FROM runs JOIN configurations USING (config_hash)
-               ORDER BY runs.created_at DESC, runs.rowid DESC LIMIT ?""",
-            (limit,),
-        ).fetchall()
+        query = """SELECT runs.*, configurations.config_json
+                   FROM runs JOIN configurations USING (config_hash)
+                   ORDER BY runs.created_at DESC, runs.rowid DESC"""
+        if limit is not None:
+            query += " LIMIT ?"
+            rows = connection.execute(query, (limit,)).fetchall()
+        else:
+            rows = connection.execute(query).fetchall()
     return [
         {
             "run_id": row["run_id"],
@@ -159,7 +161,7 @@ def list_runs(path: str | Path, *, limit: int = 100) -> list[dict[str, Any]]:
 
 
 
-def ledger_test_results(path: str | Path, *, limit: int = 1000) -> list[dict[str, Any]]:
+def ledger_test_results(path: str | Path, *, limit: int | None = None) -> list[dict[str, Any]]:
     """Recompute BH q-values across every p-value-bearing result in the ledger.
 
     This is a read-only family-wide view: stored run records remain immutable.
