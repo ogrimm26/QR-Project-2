@@ -101,3 +101,15 @@ The Streamlit workstation provides hypothesis discovery, experiment panels, an e
 The ledger stores a canonical configuration hash, separate run ID, timestamp, result metrics, optional Git commit, notes and data fingerprints where the dashboard has them. Repeated configurations do not overwrite earlier runs. Export the JSON ledger regularly: the default SQLite file is local application state, not a remote database or automatic backup.
 
 Moving-block bootstrap intervals preserve short-range dependence within sampled blocks. They do not solve non-stationarity, selection bias, overlapping labels, or multiple testing. Report and stress-test block length. A confidence interval that excludes zero is not, by itself, evidence of executable alpha.
+
+
+## Free public-data ingestion
+
+ALPHAFORGE now includes direct FRED/ALFRED and Yahoo Finance adapters. See [public-data documentation](docs/PUBLIC_DATA.md) for usage, point-in-time caveats and provenance fields.
+
+- FRED/ALFRED: set the free `FRED_API_KEY` environment variable; request current observations or a historical vintage.
+- Yahoo Finance: download daily or supported intraday OHLCV for equities, ETFs, indices, FX and crypto tickers.
+- Every fetch returns a tidy dataframe and metadata containing request parameters, retrieval time, row counts and a SHA-256 fingerprint.
+- Open the **Public data workbench** in the Streamlit dashboard to fetch, chart and export datasets with their provenance sidecars.
+
+These are research-grade convenience sources, not a substitute for licensed point-in-time security master data, exchange-grade ticks or survivorship-bias-free historical universes. See the documentation for release-time, corporate-action and licensing cautions.
