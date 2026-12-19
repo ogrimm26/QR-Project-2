@@ -53,3 +53,35 @@ too optimistic. Use non-overlapping evaluation returns where appropriate and
 treat PSR/DSR as descriptive until dependence-aware inference is added. The
 functions require one-dimensional return and trial-Sharpe arrays; they reject
 flattened panels rather than treating multiple assets as one time series.
+
+
+## Probability of Backtest Overfitting
+
+The module also implements combinatorially symmetric cross-validation (CSCV)
+PBO. Supply a matrix with time observations in rows and strategy variants in
+columns:
+
+```python
+from alphaforge.selection_bias import probability_of_backtest_overfitting
+
+pbo = probability_of_backtest_overfitting(
+    strategy_return_matrix,
+    n_blocks=8,
+    metric="sharpe",
+)
+```
+
+The implementation partitions the chronological sample into contiguous
+blocks, evaluates every half-block in-sample / complementary out-of-sample
+combination, selects the in-sample winner, and records its relative OOS rank
+among all submitted variants. PBO is the fraction of partitions in which the
+selected strategy ranks below the OOS median. The default eight blocks produce
+70 partitions; the function refuses partition counts above the explicit
+`max_combinations` limit rather than silently sampling.
+
+PBO is a diagnostic of selection instability across the supplied strategy
+matrix. CSCV is not a forward-in-time deployment simulation and its partitions
+can train on blocks that occur after the test blocks. Keep it separate from
+chronological walk-forward and untouched final-holdout results. The result is
+only meaningful if the columns include the full comparable strategy search,
+including discarded candidates.
