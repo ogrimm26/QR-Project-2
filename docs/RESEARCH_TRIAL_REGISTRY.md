@@ -56,7 +56,11 @@ These are transparent ledger-level views, not proof that all researcher
 degrees of freedom have been captured. A family can only support confirmatory
 interpretation when its full search space and membership were frozen before
 results were observed. Use the separate immutable confirmatory family manifest
-(`alphaforge.research_registry`) for that stronger claim. Adding a trial to a
+(`alphaforge.research_registry`) for that stronger claim. The confirmatory
+registration path verifies that the family manifest predates the trial, the
+trial belongs to the same family, and its primary metric matches the manifest's
+frozen primary endpoint. The dashboard exposes immutable manifest registration
+under **Register a confirmatory research family**. Adding a trial to a
 family after inspecting earlier results changes the family and must be
 disclosed; the q-values are recomputed accordingly.
 
