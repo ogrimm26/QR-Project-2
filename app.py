@@ -500,10 +500,12 @@ if regime_file is not None:
             optional_groups = [column for column in regime_frame.columns
                                if column not in required_regime_columns
                                and column != "net_return_bps"]
-            group_choice = st.selectbox(
+            default_groups = ["family"] if "family" in optional_groups else ["No grouping"]
+            group_choice = st.multiselect(
                 "Group results by (optional)",
                 ["No grouping"] + optional_groups,
-                key="regime_group_column",
+                default=default_groups,
+                key="regime_group_columns",
             )
             minimum_regime_n = st.number_input(
                 "Minimum observations per reported group",
@@ -513,7 +515,10 @@ if regime_file is not None:
             regime_hash = hashlib.sha256(regime_file.getvalue()).hexdigest()
             if st.button("Evaluate regime stability", type="primary",
                          key="run_regime_stability"):
-                group_columns = () if group_choice == "No grouping" else (group_choice,)
+                group_columns = (
+                    () if not group_choice or "No grouping" in group_choice
+                    else tuple(group_choice)
+                )
                 regime_results = regime_stability_report(
                     regime_frame,
                     group_columns=group_columns,
