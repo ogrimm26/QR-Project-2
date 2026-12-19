@@ -83,7 +83,7 @@ with st.sidebar:
 st.caption("Information-driven · nonlinear · event-aware alpha research")
 c1, c2, c3 = st.columns(3)
 c1.metric("Research hypotheses", len(HYPOTHESES))
-c2.metric("Daily-data candidates", sum(h.data_tier in {"daily_ohlcv", "multi_asset"} for h in HYPOTHESES))
+c2.metric("Daily-data candidates", sum(h.data_tier in {"daily_ohlcv", "multi_asset", "macro_market"} for h in HYPOTHESES))
 c3.metric("Specialised data gates", sum(h.data_tier in {"order_book", "multi_venue", "order_messages", "currency_order_flow"} for h in HYPOTHESES))
 st.markdown("### Research thesis")
 st.write("Predictability may reside not only in price direction, but in how liquidity absorbs shocks, how order flow becomes concentrated, and how these dynamics change across market states.")
