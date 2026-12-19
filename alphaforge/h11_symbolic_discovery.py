@@ -4,8 +4,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
-from alphaforge.evaluation import purged_walk_forward_splits
+from alphaforge.evaluation import (paired_oos_comparisons, purged_walk_forward_splits,
+                                    summarize_oos_predictions)
 from alphaforge.features import daily_features, forward_return
 
 
@@ -75,7 +80,7 @@ def run_symbolic_discovery(
     ):
         train = frame.iloc[train_idx]
         test = frame.iloc[test_idx]
-        inner_test_size = max(20, len(train) // 6)
+        inner_test_size = max(20, len(train) // 5)
         inner_folds = list(purged_walk_forward_splits(
             len(train), n_splits=3, test_size=inner_test_size, embargo=horizon
         ))
@@ -124,13 +129,26 @@ def run_symbolic_discovery(
         if not np.isfinite(train_std) or train_std <= 0:
             continue
         prediction = orientation * valid_test.iloc[:, 0] / train_std
-        for timestamp, pred, actual in zip(
-            valid_test.index, prediction, valid_test.iloc[:, 1]
+        baseline_columns = list(_BASE)
+        baseline_fit = train.dropna(subset=["target"])
+        baseline_valid = test.loc[valid_test.index]
+        baseline_model = make_pipeline(
+            SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=10.0)
+        )
+        baseline_model.fit(baseline_fit[baseline_columns], baseline_fit["target"])
+        baseline_prediction = baseline_model.predict(baseline_valid[baseline_columns])
+        for timestamp, pred, actual, base_pred in zip(
+            valid_test.index, prediction, valid_test.iloc[:, 1], baseline_prediction
         ):
             predictions.append({
-                "timestamp": timestamp, "fold": fold,
+                "timestamp": timestamp, "fold": fold, "family": "symbolic",
                 "expression": name, "complexity": complexity,
                 "prediction": float(pred), "target": float(actual),
+            })
+            predictions.append({
+                "timestamp": timestamp, "fold": fold, "family": "baseline",
+                "expression": "baseline", "complexity": 0,
+                "prediction": float(base_pred), "target": float(actual),
             })
         selections.append({
             "fold": fold, "expression": name, "complexity": complexity,
@@ -143,9 +161,24 @@ def run_symbolic_discovery(
     result = pd.DataFrame(predictions)
     if result.empty:
         return result, {"status": "insufficient_data", "observations": n}
-    ic = float(spearmanr(result["prediction"], result["target"]).statistic)
-    return result, {"status": "completed", "observations": n,
-                    "oos_observations": len(result), "oos_spearman_ic": ic,
-                    "selected_expressions": selections,
-                    "grammar_size": len(library),
-                    "warning": "Finite-grammar discovery prototype; selection bias and data-snooping still require broader nested validation."}
+    results = summarize_oos_predictions(
+        result, horizon=horizon, n_bootstrap=300,
+        n_permutations=499, random_state=19,
+    )
+    paired = paired_oos_comparisons(
+        result, baseline="baseline", horizon=horizon,
+        n_bootstrap=300, random_state=19,
+    )
+    symbolic = result[result["family"] == "symbolic"]
+    ic = float(spearmanr(symbolic["prediction"], symbolic["target"]).statistic)
+    return result, {
+        "status": "completed",
+        "observations": n,
+        "oos_observations": len(symbolic),
+        "oos_spearman_ic": ic,
+        "results": results,
+        "paired_comparisons_vs_baseline": paired,
+        "selected_expressions": selections,
+        "grammar_size": len(library),
+        "warning": "Finite grammar with nested purged inner selection; broader search-budget accounting and untouched final holdout are still required.",
+    }
