@@ -802,7 +802,19 @@ else:
             }
         except (ValueError, RuntimeError) as exc:
             st.error(f"Macro experiment could not run: {exc}")
-    if "macro_report" in st.session_state:
+    macro_run_config = st.session_state.get("macro_config", {})
+    macro_inputs_current = (
+        macro_run_config.get("ticker") == selected_ticker
+        and macro_run_config.get("price_basis") == price_basis
+        and macro_run_config.get("horizon") == macro_horizon
+        and macro_run_config.get("folds") == macro_folds
+        and macro_run_config.get("yoy_periods") == yoy_lags
+        and macro_run_config.get("fred_sha256") == st.session_state["public_fred_metadata"]["sha256"]
+        and macro_run_config.get("market_sha256") == st.session_state["public_yahoo_metadata"]["sha256"]
+    )
+    if "macro_report" in st.session_state and not macro_inputs_current:
+        st.warning("Inputs or settings changed since the last run. Rerun H20 before interpreting or registering these results.")
+    elif "macro_report" in st.session_state:
         report = st.session_state["macro_report"]
         if report.get("status") != "completed":
             st.warning(f"Insufficient data for the selected folds: {report}")
