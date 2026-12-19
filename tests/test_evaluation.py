@@ -70,3 +70,35 @@ def test_multi_horizon_report_rejects_duplicate_identity_and_invalid_horizons():
     frame.loc[0, "horizon_bars"] = 0
     with pytest.raises(ValueError, match="positive integers"):
         summarize_multi_horizon_predictions(frame)
+
+
+
+def test_paired_multi_horizon_comparisons_match_baseline_by_model():
+    from alphaforge.evaluation import paired_multi_horizon_comparisons
+
+    rng = np.random.default_rng(123)
+    n = 80
+    rows = []
+    for horizon in (1, 5):
+        target = rng.normal(size=n)
+        for model in ("ridge", "tree"):
+            for family in ("momentum", "signal"):
+                noise_scale = 1.0 if family == "momentum" else 0.25
+                prediction = target + rng.normal(scale=noise_scale, size=n)
+                for i, (pred, actual) in enumerate(zip(prediction, target)):
+                    rows.append({
+                        "timestamp": pd.Timestamp("2025-01-01") + pd.Timedelta(minutes=i),
+                        "horizon_bars": horizon,
+                        "model": model,
+                        "family": family,
+                        "prediction": pred,
+                        "target": actual,
+                    })
+    result = paired_multi_horizon_comparisons(
+        pd.DataFrame(rows), baseline="momentum", n_bootstrap=30,
+    )
+    assert len(result) == 4
+    assert {row["horizon_bars"] for row in result} == {1, 5}
+    assert {row["model"] for row in result} == {"ridge", "tree"}
+    assert all(row["baseline"] == "momentum" for row in result)
+    assert all(row["observations"] == n for row in result)
