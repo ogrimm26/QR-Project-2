@@ -632,7 +632,7 @@ with st.expander("Pre-register a research variant before running it", expanded=F
         try:
             trial_config = json.loads(trial_config_text)
             if not isinstance(trial_config, dict):
-                raise ValueError("Configuration JSON must be an object.")
+                raise TypeError("Configuration JSON must be an object.")
             result = preregister_trial(
                 ledger_path, trial_hypothesis, trial_family, trial_config,
                 rationale=trial_rationale, primary_metric=trial_metric,
