@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import math
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -106,7 +107,7 @@ def write_run_artifact(
             for row in rows:
                 writer.writerow({
                     key: json.dumps(value, sort_keys=True, default=_json_default)
-                    if isinstance(value, (dict, list, tuple)) else value
+                    if isinstance(value, (dict, list, tuple)) else _json_safe(value)
                     for key, value in row.items()
                 })
 
