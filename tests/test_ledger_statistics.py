@@ -351,3 +351,17 @@ def test_ledger_fdr_collects_nested_regime_and_loss_tests(tmp_path):
         "results", "regime_results", "conditional_loss_tests"
     }
     assert all(np.isfinite(item["ledger_bh_q_value_global"]) for item in results)
+
+
+
+def test_degenerate_ic_bootstrap_reports_finite_pair_count():
+    prediction = np.ones(30)
+    target = np.arange(30, dtype=float)
+    prediction[[2, 7, 19]] = np.nan
+
+    result = block_bootstrap_ic_ci(
+        prediction, target, block_length=5, n_bootstrap=100
+    )
+
+    assert np.isnan(result["estimate"])
+    assert result["observations"] == 27
