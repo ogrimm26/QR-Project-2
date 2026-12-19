@@ -7,6 +7,7 @@ import pandas as pd
 import plotly.express as px
 import requests
 from alphaforge.hypotheses import HYPOTHESES
+from alphaforge.research_registry import register_manifest, validate_manifest
 from alphaforge.experiment_ledger import (
     configuration_hash, ledger_test_results, list_runs, list_trials,
     preregister_trial, record_trial_event, register_run,
