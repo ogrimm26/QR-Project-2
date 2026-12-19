@@ -2,7 +2,6 @@
 from __future__ import annotations
 import numpy as np
 import pandas as pd
-from scipy.stats import spearmanr
 from alphaforge.experiments import aggregate_trade_bars
 from alphaforge.evaluation import purged_walk_forward_splits
 from alphaforge.falsification import circular_shift_test, benjamini_hochberg
