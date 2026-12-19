@@ -32,6 +32,10 @@ def test_h02_runs_fold_isolated_models_and_reports_null_adjustment():
     assert not predictions.empty
     assert {"spearman_ic", "shift_test_p", "bh_q_value", "ic_ci_lower", "ic_ci_upper", "ic_block_length"}.issubset(report["results"][0])
     assert predictions["fold"].min() >= 1
+    assert predictions["target"].isna().any()
+    assert predictions.groupby(["family", "model"])["timestamp"].nunique().eq(
+        predictions.groupby(["family", "model"])["timestamp"].nunique().iloc[0]
+    ).all()
 
 
 def test_h02_trade_bars_reject_nonfinite_prices_and_invalid_timestamps():
