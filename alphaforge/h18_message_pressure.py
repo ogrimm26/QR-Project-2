@@ -93,8 +93,9 @@ def build_message_pressure_features(
         scale = pressure.shift(1).rolling(
             window, min_periods=min_periods
         ).std()
+        scale = scale.where(scale > 1e-10)
         output[f"{label}_net_pressure"] = pressure
         output[f"{label}_pressure_surprise"] = (
             pressure - expected
-        ) / (scale + 1e-10)
+        ) / scale
     return output.replace([np.inf, -np.inf], np.nan)
