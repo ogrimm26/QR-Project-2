@@ -123,7 +123,7 @@ def test_confirmatory_ledger_run_requires_matching_registered_manifest(tmp_path)
     trial = preregister_trial(
         ledger_path, "HXX", manifest["family_id"], confirmatory_config,
         rationale="Test exact manifest-bound configuration.",
-        primary_metric="primary_metric",
+        primary_metric=manifest["primary_endpoint"],
         preregistered_at="2026-12-18T10:01:00+00:00",
     )
     record_trial_event(
