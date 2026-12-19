@@ -1,0 +1,63 @@
+{
+  "family_id": "EXAMPLE-2026-001",
+  "registered_at": "2026-12-19T09:00:00+00:00",
+  "protocol_version": "1.0",
+  "hypotheses": [
+    "A predeclared signal predicts the stated forward-return target beyond the named baseline."
+  ],
+  "universe": {
+    "instruments": [
+      "BTCUSDT"
+    ],
+    "venues": [
+      "binance"
+    ]
+  },
+  "sample": {
+    "start": "2024-01-01T00:00:00+00:00",
+    "end": "2025-01-01T00:00:00+00:00"
+  },
+  "frequency": "1min",
+  "data_tier": "trade_aggregates",
+  "target": {
+    "definition": "forward_log_return",
+    "horizon_bars": 5
+  },
+  "features": [
+    "ofi",
+    "sign_entropy"
+  ],
+  "model_variants": [
+    "ridge"
+  ],
+  "split": {
+    "method": "expanding_walk_forward",
+    "folds": 5,
+    "embargo_bars": 5
+  },
+  "primary_endpoint": "paired_oos_spearman_ic_vs_momentum",
+  "baselines": [
+    "momentum"
+  ],
+  "null_tests": [
+    "circular_shift",
+    "moving_block_bootstrap"
+  ],
+  "cost_scenarios": [
+    {
+      "name": "base",
+      "fee_bps": 5,
+      "spread_bps": 2
+    },
+    {
+      "name": "stress",
+      "fee_bps": 12,
+      "spread_bps": 5
+    }
+  ],
+  "promotion_criteria": [
+    "positive_incremental_oos_ic",
+    "stable_across_folds",
+    "survives_stress_costs"
+  ]
+}
