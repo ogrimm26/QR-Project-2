@@ -76,3 +76,26 @@ The bootstrap preserves missing positions rather than compressing the time axis.
 - Muhle-Karbe, Ouazzani Chahdi, Rosenbaum & Szymanski (2026), *A unified theory of order flow, market impact, and volatility*. https://arxiv.org/abs/2601.23172
 
 The references motivate testable mechanisms and measurement choices. They are not evidence that ALPHAFORGE has discovered profitable signals.
+
+
+## H20 — Macro-financial incremental information
+
+H20 compares a market-only Ridge model (lagged returns and realised volatility)
+with a macro-augmented Ridge model on identical expanding-window test dates.
+The macro features are built from ALFRED vintages with a strict
+realtime_start < decision_date rule. This is intentionally conservative because
+vintage dates do not reveal intraday release times. The experiment uses fold-
+local imputation/scaling and an embargo equal to the forward horizon. It is a
+prototype: daily market returns may be too noisy for macro predictors, the
+current model is not a recession classifier, and a final untouched holdout,
+regime stability, and economic-cost evaluation remain outstanding.
+
+Research context: yield-curve forecasting evidence is time-varying and
+sensitive to specification (Haubrich, 2021,
+https://doi.org/10.1146/annurev-financial-100620-065648). Federal Reserve
+out-of-sample comparisons find that combining term spreads with credit-risk
+measures can outperform univariate spread models for recession probability
+(Pike & Vazquez-Grande, 2019,
+https://doi.org/10.17016/2380-7172.2454). These findings motivate testing
+incremental information; they do not imply that the same predictors forecast
+short-horizon equity or crypto returns.
