@@ -24,7 +24,9 @@ and engineering patterns, not code wholesale.
 The new alphaforge.robustness.regime_stability_report accepts timestamped OOS
 predictions and precomputed regime labels, then reports overall and
 regime-conditional IC, directional accuracy, MAE, target dispersion and,
-when supplied, net-return observations and mean net bps.
+when supplied, net-return observations and mean net bps. The companion
+quantile_spread_report sorts OOS forecasts into score buckets and reports the
+realised target spread between the top and bottom buckets.
 
 The function deliberately does not infer regimes. The regime labels must be
 constructed from information available at the prediction time. Small groups
@@ -60,8 +62,8 @@ registered and visible, not discarded.
 
 ## Prioritised roadmap
 
-1. **Implemented in this PR:** regime-conditional OOS reporting, a Streamlit upload/workbench, CSV export and append-only ledger registration.
-2. **Next:** connect the report directly to native experiment prediction outputs; add horizon decay and quantile spreads to a shared evaluator.
+1. **Implemented in this PR:** regime-conditional OOS reporting, forecast quantile spreads, a Streamlit upload/workbench, CSV export and append-only ledger registration.
+2. **Next:** connect the report directly to native experiment prediction outputs; add horizon decay and incremental-information diagnostics to a shared evaluator.
 3. **Then:** add cross-asset/venue transfer with a training-only domain-shift score and a conservative baseline fallback.
 4. **Then:** build event-level execution replay with explicit fill assumptions, partial fills, delay, adverse selection and participation.
 5. **Later:** build feature-state stability diagnostics and event-interval-aware CPCV. Keep these separate from the final chronological holdout.
