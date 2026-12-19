@@ -860,6 +860,7 @@ if selection_returns_file is not None:
             ).hexdigest(),
             "candidate": str(candidate),
             "benchmark": str(benchmark_choice),
+            "strategy_columns": [str(column) for column in strategy_variants.columns],
             "n_blocks": pbo_blocks,
             "pbo_metric": pbo_metric,
             "periods_per_year": periods_per_year,
