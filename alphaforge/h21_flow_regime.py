@@ -48,7 +48,7 @@ def build_flow_regime_features(
     bars["flow_extremeness"] = flow_abs / tail_threshold.replace(0.0, np.nan)
     bars["flow_tail_state"] = (
         flow_abs > tail_threshold
-    ).where(tail_threshold.notna()).astype(float)
+    ).where(tail_threshold.notna() & flow_abs.notna()).astype(float)
     bars["flow_tail_kurtosis"] = prior_flow_abs.rolling(
         state_window, min_periods=min_periods
     ).kurt()
@@ -61,7 +61,7 @@ def build_flow_regime_features(
     bars["volatility_state_threshold"] = volatility_threshold
     bars["high_volatility_state"] = (
         volatility > volatility_threshold
-    ).where(volatility_threshold.notna()).astype(float)
+    ).where(volatility.notna() & volatility_threshold.notna()).astype(float)
 
     bars["buy_flow"] = flow.clip(lower=0.0)
     bars["sell_flow"] = (-flow).clip(lower=0.0)
