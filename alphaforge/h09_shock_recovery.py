@@ -39,7 +39,7 @@ def build_recovery_half_life_features(
         if age > max_recovery_bars:
             continue
         signed_displacement = current_sign * np.log(
-            prices[i] / prices[current_shock])
+            prices[i] / prices[max(current_shock - 1, 0)])
         if initial_move > 1e-10:
             recovery_fraction = 1.0 - signed_displacement / initial_move
             progress[i] = recovery_fraction
