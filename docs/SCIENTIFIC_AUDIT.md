@@ -85,8 +85,12 @@ with a macro-augmented Ridge model on identical expanding-window test dates.
 The macro features are built from ALFRED vintages with a strict
 realtime_start < decision_date rule. This is intentionally conservative because
 vintage dates do not reveal intraday release times. The experiment uses fold-
-local imputation/scaling and an embargo equal to the forward horizon. It is a
-prototype: daily market returns may be too noisy for macro predictors, the
+local imputation/scaling and an embargo equal to the forward horizon. It now
+reports prespecified conditional partitions for volatility, policy-rate
+changes, inflation momentum and credit spreads; each threshold is estimated
+inside the training fold and applied unchanged to its test fold. These are
+observable proxies, not latent Markov states or identified structural shocks.
+It is a prototype: daily market returns may be too noisy for macro predictors, the
 current model is not a recession classifier, and a final untouched holdout,
 regime stability, and economic-cost evaluation remain outstanding.
 
