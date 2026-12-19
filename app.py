@@ -3,7 +3,7 @@ from io import BytesIO
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from alphaforge.hypotheses import HYPOTHESES
+from alphaforge.hypotheses import HYPOTHESES\nfrom alphaforge.execution import simulate_execution
 from alphaforge.experiments import run_entropy_experiment
 from alphaforge.h03_event_clustering import run_event_clustering_experiment
 from alphaforge.h04_impact_convexity import run_impact_convexity_experiment
@@ -310,3 +310,83 @@ with st.expander("Hypothesis details"):
         st.markdown(f"**{h.id} — {h.title}**")
         st.write(h.statement)
         st.caption(f"Mechanism: {h.mechanism} | Features: {', '.join(h.features)} | Data: {h.data_tier}")
+
+
+st.divider()
+st.markdown("## Execution laboratory · Common cost model")
+st.caption(
+    "Upload out-of-sample predictions from any ALPHAFORGE experiment and matching "
+    "bar prices. The default one-bar delay prevents same-close execution."
+)
+execution_predictions_file = st.file_uploader(
+    "OOS predictions CSV (timestamp, prediction)", type=["csv"], key="execution_predictions"
+)
+execution_prices_file = st.file_uploader(
+    "Price bars CSV (timestamp, close; optional base-asset volume)",
+    type=["csv"], key="execution_prices"
+)
+if execution_predictions_file is not None and execution_prices_file is not None:
+    try:
+        execution_predictions = pd.read_csv(BytesIO(execution_predictions_file.getvalue()))
+        execution_prices = pd.read_csv(BytesIO(execution_prices_file.getvalue()))
+        ec1, ec2, ec3 = st.columns(3)
+        execution_delay = ec1.selectbox("Execution delay (bars)", [0, 1, 2], index=1)
+        execution_capital = ec2.number_input(
+            "Capital (quote currency)", min_value=1_000.0,
+            value=1_000_000.0, step=10_000.0
+        )
+        execution_leverage = ec3.slider(
+            "Maximum gross exposure", min_value=0.1, max_value=2.0,
+            value=1.0, step=0.1
+        )
+        ec4, ec5, ec6, ec7 = st.columns(4)
+        execution_fee = ec4.number_input("Fee (bps)", min_value=0.0, value=1.0, step=0.5)
+        execution_spread = ec5.number_input(
+            "Half-spread (bps)", min_value=0.0, value=2.0, step=0.5
+        )
+        execution_slippage = ec6.number_input(
+            "Slippage (bps)", min_value=0.0, value=1.0, step=0.5
+        )
+        execution_impact = ec7.number_input(
+            "Impact coefficient (bps)", min_value=0.0, value=10.0, step=1.0
+        )
+        execution_mode = st.selectbox("Position construction", ["sign", "linear"])
+        if st.button("Run common execution simulation"):
+            execution_path, execution_report = simulate_execution(
+                execution_predictions, execution_prices,
+                execution_delay=execution_delay,
+                position_mode=execution_mode,
+                max_leverage=execution_leverage,
+                fee_bps=execution_fee,
+                half_spread_bps=execution_spread,
+                slippage_bps=execution_slippage,
+                impact_coefficient_bps=execution_impact,
+                capital=execution_capital,
+            )
+            st.session_state["execution_path"] = execution_path
+            st.session_state["execution_report"] = execution_report
+        if "execution_report" in st.session_state:
+            execution_report = st.session_state["execution_report"]
+            st.write(execution_report)
+            if execution_report.get("status") == "completed":
+                execution_path = st.session_state["execution_path"]
+                eq1, eq2, eq3, eq4 = st.columns(4)
+                eq1.metric("Gross return", f"{execution_report['gross_return']:.2%}")
+                eq2.metric("Net return", f"{execution_report['net_return']:.2%}")
+                eq3.metric("Annualised Sharpe", f"{execution_report['annualised_sharpe']:.2f}")
+                eq4.metric("Maximum drawdown", f"{execution_report['max_drawdown']:.2%}")
+                st.plotly_chart(
+                    px.line(execution_path, x=execution_path.index,
+                            y="equity_curve", title="Net equity curve"),
+                    use_container_width=True
+                )
+                st.dataframe(execution_path.reset_index().tail(100),
+                             use_container_width=True, hide_index=True)
+                st.download_button(
+                    "Download execution ledger",
+                    execution_path.to_csv(index=True),
+                    file_name="alphaforge_execution_ledger.csv",
+                    mime="text/csv",
+                )
+    except (ValueError, KeyError) as exc:
+        st.error(f"Execution inputs are invalid: {exc}")
