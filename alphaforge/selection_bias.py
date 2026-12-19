@@ -110,7 +110,7 @@ def expected_max_sharpe(trial_sharpes) -> dict[str, float | int]:
     )
     benchmark = centre + dispersion * extreme_value_adjustment
     return {
-        "n_trials": int(n_trials),
+        "n_trials": n_trials,
         "mean_trial_sharpe": centre,
         "trial_sharpe_dispersion": dispersion,
         "expected_max_sharpe": float(benchmark),
@@ -234,9 +234,9 @@ def probability_of_backtest_overfitting(
     logits = np.asarray([item["oos_rank_logit"] for item in split_results])
     return {
         "pbo": float(np.mean(logits < 0.0)),
-        "n_trials": int(n_trials),
-        "n_observations": int(n_observations),
-        "n_blocks": int(n_blocks),
+        "n_trials": n_trials,
+        "n_observations": n_observations,
+        "n_blocks": n_blocks,
         "n_partitions": len(split_results),
         "metric": metric,
         "higher_is_better": higher_is_better,
@@ -312,8 +312,8 @@ def white_reality_check(
         / (n_bootstrap + 1)
     )
     return {
-        "observations": int(sample_size),
-        "n_strategies": int(strategies.shape[1]),
+        "observations": sample_size,
+        "n_strategies": strategies.shape[1],
         "best_strategy_index": best_index,
         "best_mean_excess_return": float(observed_means[best_index]),
         "reality_check_statistic": observed_statistic,
