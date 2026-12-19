@@ -151,6 +151,15 @@ def run_entropy_experiment(trades: pd.DataFrame, bar_seconds: int = 60,
     for item, q_value in zip(summary, adjusted):
         item["bh_q_value"] = float(q_value) if np.isfinite(q_value) else np.nan
     return predictions, {"status": "completed", "bars": n,
+                          "bar_seconds": bar_seconds, "horizon_bars": horizon,
+                          "n_splits": n_splits, "min_train_bars": min_train_bars,
+                          "fold_embargo_bars": horizon,
+                          "target": f"log(close[t+{horizon}]/close[t])",
+                          "decision_time": "bar_close",
+                          "random_seeds": {"hist_gradient_boosting": 17,
+                                           "circular_shift": 19,
+                                           "block_bootstrap": 19},
+                          "feature_families": list(feature_sets),
                           "results": sorted(summary, key=lambda x: x["spearman_ic"]
                                             if np.isfinite(x["spearman_ic"]) else -np.inf,
                                             reverse=True)}
