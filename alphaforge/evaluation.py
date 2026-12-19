@@ -81,7 +81,7 @@ def summarize_oos_predictions(
         y = pd.to_numeric(group["target"], errors="coerce").to_numpy(dtype=float)
         valid = np.isfinite(x) & np.isfinite(y)
         x_valid, y_valid = x[valid], y[valid]
-        if len(x_valid) < 10:
+        if len(x_valid) < 10 or np.ptp(x_valid) == 0 or np.ptp(y_valid) == 0:
             continue
         ic = float(spearmanr(x_valid, y_valid).statistic)
         block_length = min(len(x), max(5, 2 * horizon))
@@ -194,7 +194,8 @@ def paired_oos_comparisons(
         results.append({
             "baseline": baseline,
             "challenger": family,
-            "observations": len(aligned),
+            "observations": interval["observations"],
+            "time_axis_observations": len(aligned),
             "delta_spearman_ic": interval["estimate"],
             "delta_ic_ci_lower": interval["lower"],
             "delta_ic_ci_upper": interval["upper"],
