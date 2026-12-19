@@ -167,3 +167,6 @@ ALPHA-003 tests five- and ten-bar horizons with matching overlapping holding coh
 
 
 ALPHA-004 isolates H22 buy/sell, volatility and tail interactions with fold-level coefficient diagnostics. The results do not establish a robust mechanism; see the [H22 ablation protocol](docs/ALPHA_004_H22_MECHANISM_PROTOCOL.md) and [results](docs/ALPHA_004_H22_MECHANISM_RESULTS.md).
+
+
+ALPHA-005 evaluates the existing H02 trade-sign entropy programme with execution-aligned targets, matched economic screens against momentum and flow, and a global 96-test BH correction. No candidate passed; see the [H02 economic protocol](docs/ALPHA_005_H02_ECONOMIC_PROTOCOL.md) and [results](docs/ALPHA_005_H02_ECONOMIC_RESULTS.md).
