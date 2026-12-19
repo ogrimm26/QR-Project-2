@@ -30,8 +30,11 @@ def _paired_mae_test(group: pd.DataFrame, *, horizon: int) -> dict:
                 "hac_t": np.nan, "p_value": np.nan,
                 "ci_lower": np.nan, "ci_upper": np.nan}
     target = wide_target["market_only"]
-    baseline_error = (target - wide_prediction["market_only"]).abs()
-    macro_error = (target - wide_prediction["macro_augmented"]).abs()
+    same_target = np.isclose(
+        target, wide_target["macro_augmented"], rtol=1e-10, atol=1e-12
+    )
+    baseline_error = (target - wide_prediction["market_only"]).abs().where(same_target)
+    macro_error = (target - wide_prediction["macro_augmented"]).abs().where(same_target)
     paired = pd.concat([baseline_error, macro_error], axis=1).dropna()
     paired.columns = ["baseline_error", "macro_error"]
     differential = (
