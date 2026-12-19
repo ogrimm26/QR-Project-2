@@ -43,6 +43,12 @@ def test_macro_experiment_returns_matched_walk_forward_predictions():
     assert report["regime_thresholds"]
     assert all("threshold" in fold["policy"]
                for fold in report["regime_thresholds"].values())
+    assert report["conditional_loss_tests"]
+    assert {item["regime_axis"] for item in report["conditional_loss_tests"]} == {
+        "volatility", "policy", "inflation", "credit"
+    }
+    assert all(item["observations"] >= 0
+               for item in report["conditional_loss_tests"])
 
 
 def test_macro_experiment_rejects_missing_macro_features():
