@@ -1,0 +1,30 @@
+import numpy as np
+import pandas as pd
+from alphaforge.experiments import run_entropy_experiment
+
+def test_h02_runs_fold_isolated_models_and_reports_null_adjustment():
+    rng = np.random.default_rng(22)
+    bars = 800
+    stamps = []
+    prices = []
+    sizes = []
+    sides = []
+    price = 100.0
+    for i in range(bars):
+        base = pd.Timestamp("2025-01-01", tz="UTC") + pd.Timedelta(seconds=10 * i)
+        latent = 1 if (i // 25) % 2 == 0 else -1
+        for j in range(3):
+            side = latent if rng.random() < .65 else -latent
+            price *= np.exp(.00002 * side + rng.normal(0, .0001))
+            stamps.append(base + pd.Timedelta(milliseconds=100 * j))
+            prices.append(price)
+            sizes.append(float(rng.uniform(.1, 1.0)))
+            sides.append(side)
+    trades = pd.DataFrame({"timestamp": stamps, "price": prices,
+                           "size": sizes, "side": sides})
+    predictions, report = run_entropy_experiment(
+        trades, bar_seconds=10, horizon=1, n_splits=4, min_train_bars=50)
+    assert report["status"] == "completed"
+    assert not predictions.empty
+    assert {"spearman_ic", "shift_test_p", "bh_q_value"}.issubset(report["results"][0])
+    assert predictions["fold"].min() >= 1
