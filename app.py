@@ -47,8 +47,8 @@ with st.sidebar:
 st.caption("Information-driven · nonlinear · event-aware alpha research")
 c1, c2, c3 = st.columns(3)
 c1.metric("Research hypotheses", len(HYPOTHESES))
-c2.metric("Daily-data candidates", sum(h.data_tier == "daily_ohlcv" for h in HYPOTHESES))
-c3.metric("Order-book gated", sum(h.data_tier in {"order_book", "multi_venue"} for h in HYPOTHESES))
+c2.metric("Daily-data candidates", sum(h.data_tier in {"daily_ohlcv", "multi_asset"} for h in HYPOTHESES))
+c3.metric("Message / book gated", sum(h.data_tier in {"order_book", "multi_venue", "order_messages"} for h in HYPOTHESES))
 st.markdown("### Research thesis")
 st.write("Predictability may reside not only in price direction, but in how liquidity absorbs shocks, how order flow becomes concentrated, and how these dynamics change across market states.")
 
@@ -323,20 +323,45 @@ if daily_uploaded is not None:
         st.error(f"Daily experiment failed: {exc}")
 
 st.markdown("## Cross-asset transfer (H12)")
-st.caption("Upload two daily OHLCV files. The first is the target asset; the second is a source asset. This is a daily-data transfer baseline, not order-book microstructure transfer.")
-target_upload = st.file_uploader("Target asset OHLCV", type=["csv"], key="h12_target")
-source_upload = st.file_uploader("Source asset OHLCV", type=["csv"], key="h12_source")
-if target_upload is not None and source_upload is not None and st.button("Run H12 transfer experiment"):
-    target_bars = read_uploaded_frame(target_upload.getvalue(), target_upload.name)
-    source_bars = read_uploaded_frame(source_upload.getvalue(), source_upload.name)
-    h12_predictions, h12_report = run_microstructure_transfer_experiment(
-        {"target": target_bars, "source": source_bars}, "target",
-        horizon=5, n_splits=3, min_train=80)
-    st.write(h12_report)
-    st.dataframe(h12_predictions.head(100), use_container_width=True, hide_index=True)
-    st.download_button("Download H12 predictions",
-        h12_predictions.to_csv(index=False), file_name="h12_oos_predictions.csv",
-        mime="text/csv")
+st.caption("Upload two or more aligned daily OHLCV files. Compare target-only training with pooled and nearest-donor transfer; donor selection is training-fold only.")
+h12_uploads = st.file_uploader("H12 asset OHLCV files", type=["csv"], accept_multiple_files=True, key="h12_multi_asset")
+h12_input_hash = None
+if h12_uploads:
+    h12_assets = {file.name.rsplit(".", 1)[0]: read_uploaded_frame(file.getvalue(), file.name)
+                  for file in h12_uploads}
+    h12_input_hash = hashlib.sha256(b"".join(
+        file.name.encode() + file.getvalue()
+        for file in sorted(h12_uploads, key=lambda item: item.name)
+    )).hexdigest()
+    if len(h12_assets) < 2:
+        st.warning("Upload at least two uniquely named asset files.")
+    else:
+        h12_target = st.selectbox("H12 target asset", sorted(h12_assets), key="h12_target_asset")
+        h12_nearest_k = st.selectbox("Nearest donor assets", [1, 2, 3], index=1, key="h12_nearest_k")
+        if st.button("Run H12 similarity-conditioned transfer"):
+            try:
+                h12_predictions, h12_report = run_microstructure_transfer_experiment(
+                    h12_assets, h12_target, horizon=5, n_splits=3,
+                    min_train=80, nearest_k=h12_nearest_k)
+                st.session_state["h12_predictions"] = h12_predictions
+                st.session_state["h12_report"] = h12_report
+                st.session_state["h12_input_hash"] = h12_input_hash
+                st.session_state["h12_config"] = {
+                    "hypothesis_id": "H12", "target_asset": h12_target,
+                    "assets": sorted(h12_assets), "dataset_sha256": h12_input_hash,
+                    "horizon_days": 5, "walk_forward_folds": 3,
+                    "min_train": 80, "nearest_k": h12_nearest_k,
+                }
+            except (ValueError, KeyError) as exc:
+                st.error(f"H12 inputs are invalid: {exc}")
+        if "h12_report" in st.session_state and st.session_state.get("h12_input_hash") == h12_input_hash:
+            st.write(st.session_state["h12_report"])
+            if not st.session_state["h12_predictions"].empty:
+                st.dataframe(pd.DataFrame(st.session_state["h12_report"]["results"]),
+                             use_container_width=True, hide_index=True)
+                st.download_button("Download H12 predictions",
+                    st.session_state["h12_predictions"].to_csv(index=False),
+                    file_name="h12_oos_predictions.csv", mime="text/csv")
 
 
 st.divider()
@@ -501,6 +526,10 @@ if uploaded is not None and 'h16_report' in st.session_state and 'h16_config' in
     if st.button('Register latest H16 run', key='register_h16'):
         register_run(ledger_path, st.session_state['h16_config'], st.session_state['h16_report'], notes='Intraday seasonal liquidity experiment; see H16 protocol.')
         st.success('H16 run appended to the experiment ledger.')
+if h12_input_hash is not None and 'h12_report' in st.session_state and 'h12_config' in st.session_state and st.session_state.get('h12_input_hash') == h12_input_hash:
+    if st.button('Register latest H12 run', key='register_h12'):
+        register_run(ledger_path, st.session_state['h12_config'], st.session_state['h12_report'], notes='Similarity-conditioned daily OHLCV transfer; see H12 protocol.')
+        st.success('H12 run appended to the experiment ledger.')
 if h17_input_hash is not None and 'h17_report' in st.session_state and 'h17_config' in st.session_state and st.session_state.get('h17_input_hash') == h17_input_hash:
     if st.button('Register latest H17 run', key='register_h17'):
         register_run(ledger_path, st.session_state['h17_config'], st.session_state['h17_report'], notes='Cross-asset daily liquidity commonality; see H17 protocol.')
