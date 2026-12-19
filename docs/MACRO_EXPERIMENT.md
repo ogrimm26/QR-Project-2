@@ -75,3 +75,20 @@ Conditional regime-level circular-shift p-values also receive a single
 Benjamini–Hochberg adjustment across all reported model-by-state cells. This
 does not correct for unregistered experiments or for the broader research
 programme; the full ledger-level correction remains necessary.
+
+## Conditional forecast-loss inference
+
+For each state partition, H20 additionally aligns market-only and macro-model
+predictions by timestamp and computes the paired absolute-error differential
+`|e_market| - |e_macro|`. Positive values indicate lower macro-model MAE.
+A two-sided HAC t-test is reported with a Bartlett/Newey–West variance
+estimator and at least five lags (or more when the forward horizon requires
+it). A 95% interval and a global Benjamini–Hochberg adjustment across all
+reported state-level loss tests are included. Cells with fewer than 20 matched
+observations are descriptive and receive no inferential p-value.
+
+This is a conditional forecast-loss diagnostic, not a full Giacomini–White
+conditional predictive-ability test: it does not estimate a general
+conditioning-variable regression or establish a stable decision rule. The
+HAC approximation can be weak in small or highly persistent samples. Inspect
+state counts and run sensitivity checks before interpreting significance.
