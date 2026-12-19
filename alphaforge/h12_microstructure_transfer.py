@@ -2,19 +2,18 @@
 from __future__ import annotations
 import numpy as np
 import pandas as pd
-from scipy.stats import spearmanr
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from alphaforge.evaluation import purged_walk_forward_splits
+from alphaforge.evaluation import (paired_oos_comparisons, purged_walk_forward_splits,\n                                    summarize_oos_predictions)
 from alphaforge.features import daily_features, forward_return
 
 
 def run_microstructure_transfer_experiment(
     asset_bars: dict[str, pd.DataFrame], target_asset: str,
-    horizon: int = 5, n_splits: int = 4, min_train: int = 80,
+    horizon: int = 5, n_splits: int = 4, min_train: int = 80,\n    nearest_k: int = 2,
 ) -> tuple[pd.DataFrame, dict]:
     """Compare target-only and pooled source-asset training.
 
@@ -23,7 +22,7 @@ def run_microstructure_transfer_experiment(
     """
     if target_asset not in asset_bars or len(asset_bars) < 2:
         raise ValueError("provide at least two assets including target_asset")
-    if horizon < 1 or n_splits < 1 or min_train < 40:
+    if horizon < 1 or n_splits < 1 or min_train < 40 or nearest_k < 1:
         raise ValueError("invalid horizon, folds or minimum training size")
     features = ["log_return", "realised_vol_20", "range_pct",
                 "amihud_proxy", "volume_surprise", "liquidity_volatility"]
@@ -42,6 +41,7 @@ def run_microstructure_transfer_experiment(
         return pd.DataFrame(), {"status": "insufficient_data", "observations": n}
     rows = []
     source_cutoffs = []
+    donor_selection = []
     for fold, (train_idx, test_idx) in enumerate(
         purged_walk_forward_splits(n, n_splits, test_size, embargo=horizon), 1
     ):
@@ -75,12 +75,19 @@ def run_microstructure_transfer_experiment(
                 "max_source_label_end": source_train["label_end_date"].max(),
                 "test_start": test_dates.min(),
             })
-        # Compare target-only to pooled source + target observations. The
-        # source transfer is pooled, not a claim of optimal donor selection.
-        for family in ("target_only", "pooled_transfer"):
+        nearest_sources = sorted(source_frames, key=lambda item: item[0])[:nearest_k]
+        donor_selection.append({
+            "fold": fold,
+            "nearest_sources": [item[1]["asset"].iloc[0] for item in nearest_sources],
+            "distances": [float(item[0]) for item in nearest_sources],
+        })
+        for family in ("target_only", "pooled_transfer", "nearest_transfer"):
             fit = target_train.copy()
-            if family == "pooled_transfer" and source_frames:
-                fit = pd.concat([fit] + [item[1] for item in source_frames]).sort_index()
+            selected_sources = (source_frames if family == "pooled_transfer"
+                                else nearest_sources if family == "nearest_transfer"
+                                else [])
+            if selected_sources:
+                fit = pd.concat([fit] + [item[1] for item in selected_sources]).sort_index()
             model = make_pipeline(SimpleImputer(strategy="median"),
                                   StandardScaler(), Ridge(alpha=10.0))
             model.fit(fit[features], fit["target"])
@@ -94,13 +101,22 @@ def run_microstructure_transfer_experiment(
     predictions = pd.DataFrame(rows)
     if predictions.empty:
         return predictions, {"status": "insufficient_data", "observations": n}
-    result = []
-    for family, group in predictions.groupby("family"):
-        ic = spearmanr(group["prediction"], group["target"]).statistic
-        result.append({"family": family, "observations": len(group),
-                       "spearman_ic": float(ic) if np.isfinite(ic) else np.nan})
-    return predictions, {"status": "completed", "target_asset": target_asset,
-                          "results": result,
-                          "source_training_cutoffs": source_cutoffs,
-                          "label_horizon": horizon,
-                          "limitation": "Daily OHLCV fingerprints are coarse; pooled transfer is not a microstructure representation learned from order-book events."}
+    results = summarize_oos_predictions(
+        predictions, horizon=horizon, n_bootstrap=300,
+        n_permutations=499, random_state=19,
+    )
+    paired = paired_oos_comparisons(
+        predictions, baseline="target_only", horizon=horizon,
+        n_bootstrap=300, random_state=19,
+    )
+    return predictions, {
+        "status": "completed",
+        "target_asset": target_asset,
+        "results": results,
+        "paired_comparisons_vs_target_only": paired,
+        "source_training_cutoffs": source_cutoffs,
+        "donor_selection_by_fold": donor_selection,
+        "nearest_k": nearest_k,
+        "label_horizon": horizon,
+        "limitation": "Similarity uses trailing daily OHLCV fingerprints, not learned order-book representations.",
+    }
