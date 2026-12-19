@@ -45,6 +45,7 @@ def manifest_hash(manifest: dict[str, Any]) -> str:
     validate_manifest(manifest)
     payload = dict(manifest)
     payload.pop("manifest_hash", None)
+    payload.pop("schema_version", None)
     return hashlib.sha256(_canonical_json(payload).encode("utf-8")).hexdigest()
 
 
@@ -90,6 +91,8 @@ def validate_manifest(manifest: dict[str, Any]) -> None:
         end = datetime.fromisoformat(str(sample["end"]).replace("Z", "+00:00"))
     except ValueError as exc:
         raise ValueError("sample start/end must be ISO-8601 timestamps") from exc
+    if start.tzinfo is None or end.tzinfo is None:
+        raise ValueError("sample start/end must include timezones")
     if start >= end:
         raise ValueError("sample start must precede sample end")
 
