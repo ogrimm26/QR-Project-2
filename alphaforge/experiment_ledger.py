@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from alphaforge.falsification import benjamini_hochberg
+
 
 SCHEMA_VERSION = 1
 
@@ -151,3 +153,35 @@ def list_runs(path: str | Path, *, limit: int = 100) -> list[dict[str, Any]]:
         }
         for row in rows
     ]
+
+
+
+def ledger_test_results(path: str | Path, *, limit: int = 1000) -> list[dict[str, Any]]:
+    """Recompute BH q-values across every p-value-bearing result in the ledger.
+
+    This is a read-only family-wide view: stored run records remain immutable.
+    Only runs that have actually been registered are included in the family.
+    """
+    records = []
+    for run in list_runs(path, limit=limit):
+        results = run["metrics"].get("results", [])
+        if not isinstance(results, list):
+            continue
+        for result in results:
+            if not isinstance(result, dict):
+                continue
+            p_value = result.get("shift_test_p", result.get("p_value"))
+            if p_value is None:
+                continue
+            records.append({
+                "run_id": run["run_id"],
+                "config_hash": run["config_hash"],
+                "hypothesis_id": run["config"].get("hypothesis_id", "unspecified"),
+                "family": result.get("family", "unspecified"),
+                "model": result.get("model", "unspecified"),
+                "p_value": float(p_value),
+            })
+    adjusted = benjamini_hochberg([record["p_value"] for record in records])
+    for record, q_value in zip(records, adjusted):
+        record["ledger_bh_q_value"] = float(q_value)
+    return records
