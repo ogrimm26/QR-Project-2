@@ -7,7 +7,10 @@ import pandas as pd
 import plotly.express as px
 import requests
 from alphaforge.hypotheses import HYPOTHESES
-from alphaforge.experiment_ledger import ledger_test_results, list_runs, register_run
+from alphaforge.experiment_ledger import (
+    ledger_test_results, list_runs, list_trials, preregister_trial,
+    record_trial_event, register_run,
+)
 from alphaforge.execution import simulate_execution
 from alphaforge.experiments import run_entropy_experiment
 from alphaforge.h03_event_clustering import run_event_clustering_experiment
@@ -567,6 +570,79 @@ st.divider()
 st.markdown('## Experiment ledger')
 st.caption('Append-only local record of configurations, data fingerprints and results.')
 ledger_path = 'data/alphaforge_ledger.sqlite'
+
+with st.expander("Pre-register a research variant before running it", expanded=False):
+    st.caption(
+        "Register the exact configuration, family, primary endpoint and rationale "
+        "before execution. Each variant gets its own immutable trial ID."
+    )
+    with st.form("trial_preregistration_form"):
+        hypothesis_options = [hypothesis.id for hypothesis in HYPOTHESES]
+        trial_hypothesis = st.selectbox("Hypothesis", hypothesis_options)
+        trial_family = st.text_input(
+            "Prospective research family ID",
+            value=f"{trial_hypothesis}-EXPLORATORY-2026-01",
+        )
+        trial_config_text = st.text_area(
+            "Exact configuration JSON",
+            value='{"horizon": 1, "model": "ridge", "universe": "define-me"}',
+            height=120,
+            help="Include every searched choice: data, universe, horizon, features, model, parameters, seeds and filters.",
+        )
+        trial_rationale = st.text_input("Why is this variant being tested?")
+        trial_metric = st.text_input("Primary metric / endpoint", value="paired_oos_spearman_ic")
+        trial_direction = st.selectbox(
+            "Expected direction", ["greater", "less", "two-sided"]
+        )
+        submit_trial = st.form_submit_button("Pre-register variant")
+    if submit_trial:
+        try:
+            trial_config = json.loads(trial_config_text)
+            if not isinstance(trial_config, dict):
+                raise ValueError("Configuration JSON must be an object.")
+            result = preregister_trial(
+                ledger_path, trial_hypothesis, trial_family, trial_config,
+                rationale=trial_rationale, primary_metric=trial_metric,
+                direction=trial_direction,
+            )
+            st.success(
+                f"Trial registered: {result['trial_id']} · "
+                f"config {result['config_hash'][:12]}"
+            )
+        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            st.error(f"Could not pre-register trial: {exc}")
+
+trials = list_trials(ledger_path)
+if trials:
+    with st.expander("Record a trial lifecycle event", expanded=False):
+        trial_labels = {
+            trial["trial_id"]: (
+                f"{trial['hypothesis_id']} · {trial['family_id']} · "
+                f"{trial['config_hash'][:10]} · {trial['latest_event']}"
+            )
+            for trial in trials
+        }
+        selected_trial_id = st.selectbox(
+            "Trial", list(trial_labels),
+            format_func=lambda trial_id: trial_labels[trial_id],
+        )
+        event_type = st.selectbox(
+            "Event", ["started", "failed", "abandoned", "excluded"]
+        )
+        event_details = st.text_input(
+            "Event details", placeholder="e.g. API timeout; empty sample; protocol deviation"
+        )
+        if st.button("Append trial event", key="append_trial_event"):
+            try:
+                details = {"note": event_details} if event_details else {}
+                record_trial_event(
+                    ledger_path, selected_trial_id, event_type, details=details
+                )
+                st.success("Trial event appended.")
+                st.rerun()
+            except (KeyError, ValueError, TypeError) as exc:
+                st.error(f"Could not append event: {exc}")
+
 if (uploaded is not None and 'h02_report' in st.session_state
         and 'h02_config' in st.session_state
         and st.session_state.get('h02_source_hash') == hashlib.sha256(uploaded.getvalue()).hexdigest()
@@ -623,8 +699,26 @@ runs = list_runs(ledger_path, limit=100)
 family_tests = ledger_test_results(ledger_path)
 if family_tests:
     st.markdown("### Registered test family · Benjamini–Hochberg")
-    st.caption("Recomputed across all p-values currently registered in this ledger. Unregistered trials are not included.")
+    st.caption("Global BH covers every p-value in registered runs. Family BH groups runs by the exact preregistered trial family; legacy runs remain explicitly labelled legacy-unregistered. Neither correction can account for trials never entered into the registry.")
     st.dataframe(pd.DataFrame(family_tests), use_container_width=True, hide_index=True)
+if trials:
+    trial_view = pd.DataFrame([{
+        "Pre-registered (UTC)": trial["preregistered_at"],
+        "Hypothesis": trial["hypothesis_id"],
+        "Family": trial["family_id"],
+        "Status": trial["latest_event"],
+        "Primary endpoint": trial["primary_metric"],
+        "Config hash": trial["config_hash"][:12],
+        "Trial ID": trial["trial_id"][:12],
+    } for trial in trials])
+    st.markdown("### Complete pre-registered trial history")
+    st.dataframe(trial_view, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Export all trials and lifecycle events (JSON)",
+        json.dumps(trials, indent=2, allow_nan=False),
+        file_name="alphaforge_preregistered_trials.json",
+        mime="application/json",
+    )
 if runs:
     ledger_view = pd.DataFrame([{'Created (UTC)': run['created_at'], 'Status': run['status'], 'Hypothesis / experiment': run['config'].get('hypothesis_id', run['config'].get('experiment', 'unspecified')), 'Config hash': run['config_hash'][:12], 'Run ID': run['run_id'][:12]} for run in runs])
     st.dataframe(ledger_view, use_container_width=True, hide_index=True)
