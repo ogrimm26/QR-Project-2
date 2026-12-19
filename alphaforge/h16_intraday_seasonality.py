@@ -11,7 +11,7 @@ def _trailing_robust_z_by_slot(values, slots, lookback_days, min_history_days):
         prior = series.shift(1)
         rolling = prior.rolling(lookback_days, min_periods=min_history_days)
         median = rolling.median()
-        mad = rolling.apply(lambda sample: float(np.median(np.abs(sample - np.median(sample)))), raw=True)
+        mad = rolling.apply(lambda sample: float(np.median(np.abs(sample - np.median(sample)))), raw=True, min_periods=min_history_days)
         return (series - median) / (1.4826 * mad + 1e-10)
     return values.groupby(slots, sort=False).transform(transform)
 
