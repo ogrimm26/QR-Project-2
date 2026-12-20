@@ -46,11 +46,13 @@ ledger view and are not misrepresented as members of a pre-registered family.
 
 The ledger recomputes:
 
-- **Global BH:** all nested `p_value` and `shift_test_p` fields from
+- **Global BH and BY:** all nested `p_value` and `shift_test_p` fields from
   every registered run, including regime-conditional and forecast-loss tests
   as well as historical unregistered runs;
-- **Family BH:** the same p-value set grouped by the family ID of the exact
-  linked trial. Unlinked historical runs are placed in `legacy-unregistered`.
+- **Family BH and BY:** the same p-value set grouped by the family ID of the
+  exact linked trial. Unlinked historical runs are placed in
+  `legacy-unregistered`. BY is the more conservative FDR sensitivity under
+  arbitrary dependence, assuming valid marginal p-values.
 
 These are transparent ledger-level views, not proof that all researcher
 degrees of freedom have been captured. A family can only support confirmatory
