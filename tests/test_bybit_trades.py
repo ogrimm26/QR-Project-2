@@ -133,6 +133,7 @@ def test_aggregate_trade_bars_preserves_taker_sign_and_rpi_counts(tmp_path):
 
     assert len(bars) == 2
     first = bars.iloc[0]
+    assert first["bar_end_timestamp_ms"] == first["timestamp_ms"] + 1000
     assert first["open"] == 101
     assert first["high"] == 101
     assert first["low"] == 100
@@ -291,3 +292,28 @@ def test_missing_rpi_is_reported_as_unknown_not_non_rpi(tmp_path):
     assert bars.iloc[0]["unknown_rpi_trade_count"] == 1
     assert bars.iloc[0]["known_non_rpi_trade_count"] == 0
     assert bars.iloc[0]["unknown_rpi_signed_volume"] == -2
+
+
+
+def test_book_join_uses_bar_end_not_bar_start_for_decision_time():
+    trade_bars = pd.DataFrame({
+        "timestamp_ms": [1000],
+        "bar_end_timestamp_ms": [2000],
+        "symbol": ["BTCUSDT"],
+        "close": [100.0],
+    })
+    book = pd.DataFrame({
+        "alignment_timestamp_ms": [1500, 2500],
+        "symbol": ["BTCUSDT", "BTCUSDT"],
+        "book_valid": [True, True],
+        "mid_price": [99.0, 101.0],
+    })
+
+    merged = merge_bybit_trade_bars_with_book(
+        trade_bars, book, tolerance_ms=1000
+    )
+
+    assert merged.iloc[0]["decision_timestamp_ms"] == 2000
+    assert merged.iloc[0]["book_timestamp_ms"] == 1500
+    assert merged.iloc[0]["book_age_ms"] == 500
+    assert merged.iloc[0]["mid_price"] == 99.0
