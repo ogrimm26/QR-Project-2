@@ -2,9 +2,7 @@ import io
 import json
 import zipfile
 
-import numpy as np
-import pandas as pd
-import pytest
+import numpy as npimport pytest
 
 from alphaforge.bybit_orderbook import (
     download_bybit_orderbook_archives,
@@ -238,6 +236,10 @@ def test_download_streams_crc_checks_and_records_sha256(tmp_path):
         (tmp_path / "linear" / "BTCUSDT" / "manifest.json").read_text()
     )
     assert manifest[0]["sha256"] == results[0]["sha256"]
+    run_manifest = json.loads(
+        (tmp_path / "linear" / "BTCUSDT" / "download_run.json").read_text()
+    )
+    assert run_manifest["results"][0]["status"] == "downloaded"
     assert len(session.calls) == 2
 
 
@@ -255,5 +257,5 @@ def test_spot_rejects_unsupported_500_level_archive():
     with pytest.raises(ValueError, match="spot archive depth"):
         download_bybit_orderbook_archives(
             "BTCUSDT", "2026-08-01", "2026-08-01",
-            market="spot", depth=500, session=_FakeSession(b""),
+            market="spot", depth="500", session=_FakeSession(b""),
         )
