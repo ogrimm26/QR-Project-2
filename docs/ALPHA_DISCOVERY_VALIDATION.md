@@ -32,9 +32,16 @@ market-like data is a software test fixture only.
 | Search accounting | Preregistered family and append-only trial ledger | Failed, rejected and abandoned variants remain visible and count toward the declared search family. |
 | Economic gate | Matched OOS predictions through conservative/stressed costs | No candidate passes on gross performance alone. |
 
-The existing H11 suite implements the finite-grammar, prefix-causality,
-planted-signal, null-fixture and future-perturbation contracts. The shared
-research suite separately tests evaluation and selection-bias primitives.
+H11 now fingerprints its finite grammar and returns scored/rejected
+candidate audit rows plus exact inner-fold candidate-attempt counts. Tests
+verify that the budget arithmetic reconciles and that repeated fixed-seed runs
+reproduce predictions, selections, audits and budget metadata. H11 also tests
+prefix-causality, planted-signal recovery, null behaviour and future-data
+perturbation. H24 tests planted depth-signal recovery, a null fixture and
+first-fold invariance under future perturbation. The shared research suite
+separately tests evaluation and selection-bias primitives. Repository-wide
+trial-family accounting and an untouched final holdout remain additional
+promotion gates.
 
 ## Candidate-generation controls
 
