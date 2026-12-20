@@ -19,6 +19,8 @@ Improvement (RPI) orders are not included in the standard feed.
 
 References:
 - [Bybit historical order-book archive](https://quote-saver.bycsi.com/orderbook/linear/)
+- [Bybit public linear/inverse trade archive](https://public.bybit.com/trading/)
+- [Bybit recent public trades API](https://bybit-exchange.github.io/docs/v5/market/recent-trade) — documents taker-side semantics and millisecond REST timestamps; the CSV archive uses a separate seconds-based timestamp field.
 - [Bybit public order-book stream semantics](https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook)
 - [Bybit full-order-book synchronization and update-ID rules](https://bybit-exchange.github.io/docs/v5/websocket/public/full-ob)
 - [Open-source Bybit historical downloader](https://github.com/Anton495/bybit-data-downloader) — inspected for archive naming, JSONL packaging and practical download patterns; no code is copied.
