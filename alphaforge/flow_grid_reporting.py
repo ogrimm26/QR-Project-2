@@ -204,7 +204,6 @@ def aggregate_flow_grid(
             mean_global_q=("global_bh_q_value", "mean"),
             best_global_by_q=("global_by_q_value", "min"),
             mean_global_by_q=("global_by_q_value", "mean"),
-            mean_global_by_q=("global_by_q_value", "mean"),
             globally_significant_cells=(
                 "global_bh_q_value", lambda values: int((values < 0.05).sum())
             ),
