@@ -104,6 +104,10 @@ def test_symbolic_discovery_selects_on_train_and_returns_oos_predictions():
     assert budget["candidate_fold_attempts"] == sum(
         row["candidate_fold_attempts"] for row in report["candidate_audit"]
     )
+    assert budget["candidate_fold_attempts"] == sum(
+        row["candidate_count"] * row["inner_fold_count"]
+        for row in report["candidate_audit"]
+    )
     assert budget["valid_candidate_fold_scores"] == sum(
         candidate["inner_fold_count"]
         for row in report["candidate_audit"]
@@ -114,6 +118,24 @@ def test_symbolic_discovery_selects_on_train_and_returns_oos_predictions():
         == report["grammar_size"]
         for row in report["candidate_audit"]
     )
+    assert len({
+        item["expression"] for item in report["grammar_manifest"]
+    }) == report["grammar_size"]
+    for audit, selection in zip(
+        report["candidate_audit"], report["selected_expressions"]
+    ):
+        scored_names = [item["expression"] for item in audit["candidate_scores"]]
+        rejected_names = [
+            item["expression"] for item in audit["rejected_candidates"]
+        ]
+        assert len(scored_names) == len(set(scored_names))
+        assert len(rejected_names) == len(set(rejected_names))
+        assert set(scored_names).isdisjoint(rejected_names)
+        assert audit["candidate_scores"] == sorted(
+            audit["candidate_scores"],
+            key=lambda item: (-item["score"], item["expression"]),
+        )
+        assert audit["candidate_scores"][0]["expression"] == selection["expression"]
     # This generator has no predictive relationship between past features
     # and future returns. Discovery should not turn selection into evidence.
     assert abs(report["oos_spearman_ic"]) < 0.30
