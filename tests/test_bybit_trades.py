@@ -22,7 +22,11 @@ TRADE_HEADER = (
 
 
 def _csv_gzip(rows, *, include_rpi=True):
-    header = TRADE_HEADER if include_rpi else TRADE_HEADER.replace(",RPI\n", "\n")
+    if include_rpi:
+        header = TRADE_HEADER
+    else:
+        header = TRADE_HEADER.replace(",RPI\n", "\n")
+        rows = [",".join(row.split(",")[:-1]) for row in rows]
     payload = header + "\n".join(rows) + "\n"
     return gzip.compress(payload.encode())
 
