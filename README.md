@@ -21,6 +21,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev,data]"
 python scripts/fetch_binance_archive.py --symbol BTC/USDT --start-date 2026-11-01 --end-date 2026-11-02
+python scripts/fetch_bybit_orderbook.py --symbol BTCUSDT --market linear --start-date 2026-11-01 --end-date 2026-11-02 --depth auto
 pytest
 streamlit run app.py
 ```
@@ -29,7 +30,7 @@ The archive-fetch command is an example for downloading a short sample. Check th
 
 ## Research suite
 
-The current executable suite covers H01–H04, H06–H07, H09–H12, H14–H17, H20 and H21–H23. The ALPHA-002/003 suite-wide inference audit applies one BH correction across all asset-period-horizon cells, not only within individual runs; see [the global inference audit](docs/ALPHA_002_003_GLOBAL_INFERENCE.md). H05, H08, H13, H18 and H19 are data-gated or feature-only and must not be described as completed return-prediction experiments.
+The current executable suite covers H01–H04, H06–H07, H09–H12, H14–H17, H20 and H21–H23. Historical Bybit L2 ingestion and fail-closed snapshot/delta replay are now available; see [the Bybit L2 data guide](docs/BYBIT_L2_DATA.md). This adds a genuine displayed-depth data tier, but does not yet make H05/H08/H13 empirical experiments. The ALPHA-002/003 suite-wide inference audit applies one BH correction across all asset-period-horizon cells, not only within individual runs; see [the global inference audit](docs/ALPHA_002_003_GLOBAL_INFERENCE.md). H05, H08, H13, H18 and H19 are data-gated or feature-only and must not be described as completed return-prediction experiments.
 
 | Study | Research question / measurement |
 |---|---|
