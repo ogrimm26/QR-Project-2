@@ -2,7 +2,8 @@ import io
 import json
 import zipfile
 
-import numpy as npimport pytest
+import numpy as np
+import pytest
 
 from alphaforge.bybit_orderbook import (
     download_bybit_orderbook_archives,
