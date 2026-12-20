@@ -262,3 +262,14 @@ def test_spot_rejects_unsupported_500_level_archive():
             "BTCUSDT", "2026-08-01", "2026-08-01",
             market="spot", depth="500", session=_FakeSession(b""),
         )
+
+
+def test_snapshot_without_matching_engine_time_uses_message_clock_fallback():
+    event = _snapshot()
+    event["cts"] = None
+    frame, report = replay_bybit_orderbook(
+        [event], depth_levels=5, sample_every_ms=1
+    )
+
+    assert frame.iloc[0]["alignment_timestamp_ms"] == 1000
+    assert frame.iloc[0]["alignment_clock"] == "message_fallback"
