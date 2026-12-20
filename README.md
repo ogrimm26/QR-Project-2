@@ -31,7 +31,7 @@ The archive-fetch command is an example for downloading a short sample. Check th
 
 ## Research suite
 
-The current executable suite covers H01–H04, H06–H07, H09–H12, H14–H17, H20 and H21–H23. Historical Bybit L2 and same-venue linear/inverse trade ingestion are now available, along with a backward-only trade/book panel builder; see [the Bybit L2 data guide](docs/BYBIT_L2_DATA.md). This adds genuine displayed-depth measurements, but does not yet make H05/H08/H13 empirical findings. The ALPHA-002/003 suite-wide inference audit applies one BH correction across all asset-period-horizon cells, not only within individual runs; see [the global inference audit](docs/ALPHA_002_003_GLOBAL_INFERENCE.md). H05, H08, H13, H18 and H19 are data-gated or feature-only and must not be described as completed return-prediction experiments.
+The current executable suite covers H01–H04, H06–H07, H09–H12, H14–H17, H20 and H21–H24. H24 adds a prototype L2 imbalance evaluation suite. Historical Bybit L2 and same-venue linear/inverse trade ingestion are now available, along with a backward-only trade/book panel builder; see [the Bybit L2 data guide](docs/BYBIT_L2_DATA.md). This adds genuine displayed-depth measurements and a synthetic-tested H24 harness, but H24 has not yet been run on real archives and H05/H08/H13 remain unvalidated. The ALPHA-002/003 suite-wide inference audit applies one BH correction across all asset-period-horizon cells, not only within individual runs; see [the global inference audit](docs/ALPHA_002_003_GLOBAL_INFERENCE.md). H05, H08, H13, H18 and H19 are data-gated or feature-only and must not be described as completed return-prediction experiments.
 
 | Study | Research question / measurement |
 |---|---|
