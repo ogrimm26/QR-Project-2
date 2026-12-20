@@ -1,0 +1,103 @@
+# Alpha generation and discovery validation contract
+
+Status: development and synthetic-validation protocol. Passing these tests
+establishes software behaviour, not a market alpha or an investable strategy.
+
+## Research design
+
+The alpha pipeline has four separate responsibilities:
+
+1. **Generation:** create candidates from an explicit, finite feature grammar.
+2. **Selection:** rank candidates using only inner, chronological training folds.
+3. **Evaluation:** score the selected candidate on outer walk-forward observations
+   that were not used to choose the candidate.
+4. **Promotion:** require complete family accounting, independent confirmation,
+   and cost-aware execution analysis before making stronger claims.
+
+A candidate that wins a discovery search is not thereby validated. Synthetic
+market-like data is a software test fixture only.
+
+## Required automated tests
+
+| Contract | Test fixture | Required behaviour |
+|---|---|---|
+| Finite search space | H11 expression library | Candidate count is bounded and feature/operator inventory is inspectable. |
+| Causal feature construction | Prefix versus full-history feature generation | Appending future rows cannot alter any earlier feature value. |
+| Nested selection | Chronological outer and inner splits | Candidate selection uses only outer-training data; the outer test fold is never used to select its expression or orientation. |
+| Planted-signal recovery | Synthetic OHLCV with a known lagged volume-surprise effect | A real, deliberately strong causal signal is recovered out of sample. |
+| Null calibration | Independent synthetic returns and features | Search does not routinely manufacture a large OOS effect from a null fixture. |
+| Future perturbation | Change price and volume observations strictly after the first fold's final label | First-fold candidate identity, predictions and targets remain exactly unchanged. |
+| Matched comparison | Candidate and baseline predictions | Comparisons use identical timestamps and realised targets. |
+| Determinism | Fixed inputs and seeds | Repeated runs produce identical candidate selections and predictions. |
+| Search accounting | Preregistered family and append-only trial ledger | Failed, rejected and abandoned variants remain visible and count toward the declared search family. |
+| Economic gate | Matched OOS predictions through conservative/stressed costs | No candidate passes on gross performance alone. |
+
+The existing H11 suite implements the finite-grammar, prefix-causality,
+planted-signal, null-fixture and future-perturbation contracts. The shared
+research suite separately tests evaluation and selection-bias primitives.
+
+## Candidate-generation controls
+
+- Keep the grammar finite, typed and versioned. Record feature provenance,
+  operator arity, rolling-window bounds and maximum expression complexity.
+- Use numerically safe operators: guarded division, bounded powers, finite
+  transforms and explicit missing-value propagation.
+- Reject constant, duplicate and near-duplicate candidates before expensive
+  evaluation. Preserve a similarity/diversity audit rather than allowing
+  a high-scoring pool to collapse to one formula family.
+- Record the complete generation trajectory: seed, grammar version, search
+  budget, candidates proposed, candidates invalidated, duplicates, failures,
+  survivors and selection scores.
+- Any LLM, evolutionary or MCTS generator must propose candidates only. It
+  must not control its own evaluation split, choose which failures are kept,
+  or promote a result based on a development score.
+
+## Statistical and economic gates
+
+- Use point-in-time features and an explicit decision timestamp.
+- For forward horizon H, purge at least the overlapping label interval and
+  embargo the required adjacent observations. Prefer interval-aware purging
+  for irregular event-time labels; a fixed bar-count gap is not a universal
+  substitute for label-interval metadata.
+- Keep hyperparameter, feature, expression, universe, horizon and model
+  selection inside the training portion of each outer fold.
+- Register the entire permitted family before the evaluation. Apply the
+  declared multiplicity correction to the full family, not only the winning
+  candidate or the survivors.
+- Report fold-level and pooled results, paired incremental performance against
+  a named baseline, dependence-aware uncertainty, null/placebo diagnostics,
+  and cost-stress results.
+- Reserve a final later chronological holdout for one frozen evaluation.
+  Any modification after viewing it consumes that holdout.
+- Treat DSR, PBO/CSCV, Reality Check/SPA and block-bootstrap intervals as
+  complementary diagnostics. None repairs leakage, missing trials, bad data,
+  or misspecified costs.
+
+## External methods reviewed
+
+| Source | Useful method | QR2 integration decision |
+|---|---|---|
+| [AlphaCFG](https://github.com/HanYang544/AlphaCFG) and [Alpha discovery via grammar-guided learning and search](https://arxiv.org/abs/2601.22119) | Typed syntax/semantic grammars, explicit expression-size bounds, MCTS generation and tree-similarity-aware pools. | Borrow grammar/version metadata, complexity bounds, structural duplicate tests and diversity accounting. Do not add its neural MCTS stack until the simple finite grammar is demonstrably insufficient. Repository license inspected: MIT. |
+| [Microsoft Qlib](https://github.com/microsoft/qlib) | Separation of data, feature, model, evaluation, portfolio and execution contracts. | Continue modular separation; do not replace the microstructure-specific data contracts with a broad factor framework. |
+| [Microsoft RD-Agent](https://github.com/microsoft/RD-Agent) and [R&D-Agent-Quant](https://arxiv.org/abs/2505.15155) | Iterative research/development/feedback loop and joint factor/model iteration. | Use as a supervised idea-to-test workflow. Human-approved preregistration, fixed splits and append-only trial history remain mandatory. |
+| [AlphaSeek](https://arxiv.org/abs/2608.13913) | Trajectory-level factor discovery, controlled mutation/crossover and redundancy-aware factor libraries. | Use candidate ancestry and diversity as ledger fields; do not use in-sample score feedback to promote discoveries. |
+| [AutoAlpha](https://github.com/bigsuperFishfish/AutoAlpha) and [paper](https://arxiv.org/abs/2002.08245) | Hierarchical evolutionary generation and quality-diversity search. | Useful alternative candidate-generation baseline; compare on equal search budgets and a common frozen evaluation contract. |
+| [purgedcv](https://github.com/eslazarev/purged-cross-validation) | Purged/embargoed splitters, CPCV path reconstruction and PSR/DSR support. | Use as an implementation benchmark for interval-aware split tests and path diagnostics. Keep QR2's current splitter until label intervals are standardised; do not add a dependency solely for API similarity. Repository declares MIT. |
+| [FactorEngine](https://arxiv.org/abs/2603.16365) | Separates factor-logic revision from parameter tuning and records experience from failed attempts. | Keep logic changes and parameter variants as separate registered trial dimensions. |
+| [The Price Impact of Order Book Events](https://doi.org/10.1093/jjfinec/nbt003) | Order-flow imbalance and depth as a microstructure mechanism. | Keep H24's depth-normalised incremental-information comparison against trade-flow baselines; require real same-venue book data for empirical claims. |
+
+## Relevant methodological papers
+
+- Bailey and López de Prado, [The Deflated Sharpe Ratio](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2460551): selection-aware Sharpe interpretation under multiple trials and non-normality.
+- Bailey et al., [The Probability of Backtest Overfitting](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2326253): CSCV/PBO as a selection-instability diagnostic, not a chronological deployment simulation.
+- Arian et al. (2024), [Backtest overfitting in the machine learning era](https://doi.org/10.1016/j.knosys.2024.112477): controlled comparisons of OOS validation methods; use its synthetic controlled-experiment framing, not a universal claim that one splitter always dominates.
+- Cont, Kukanov and Stoikov (2014), [The Price Impact of Order Book Events](https://doi.org/10.1093/jjfinec/nbt003): empirical link between order-flow imbalance, price changes and market depth.
+- Tripathi, Dixit and Vipul (2021), [Information content of order imbalance in an order-driven market: Indian Evidence](https://doi.org/10.1016/j.frl.2020.101863): a useful Indian-market motivation; the reported horizon dependence should be treated as a hypothesis to replicate, not imported as a QR2 result.
+
+## Claim discipline
+
+A green test suite means the implementation satisfies its specified software
+contracts. It does not show that the data feed is representative, the candidate
+is novel, the feature is economically incremental, the cost model is calibrated,
+or a strategy is profitable. QR2 should keep each of those claims separately
+evidenced and reproducible.
