@@ -262,3 +262,16 @@ def test_download_records_missing_dates_and_rejects_spot(tmp_path):
             "BTCUSDT", "2026-08-01", "2026-08-01",
             market="spot", output_dir=tmp_path, session=session,
         )
+
+
+def test_book_join_rejects_nonmonotonic_alignment_timestamps():
+    trade_bars = pd.DataFrame({
+        "timestamp_ms": [1500], "symbol": ["BTCUSDT"],
+    })
+    book = pd.DataFrame({
+        "alignment_timestamp_ms": [2000, 1000],
+        "symbol": ["BTCUSDT", "BTCUSDT"],
+        "book_valid": [True, True],
+    })
+    with pytest.raises(ValueError, match="monotonic"):
+        merge_bybit_trade_bars_with_book(trade_bars, book)
