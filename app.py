@@ -882,8 +882,8 @@ if (execution_predictions_file is not None and execution_prices_file is not None
 runs = list_runs(ledger_path, limit=100)
 family_tests = ledger_test_results(ledger_path)
 if family_tests:
-    st.markdown("### Registered test family · Benjamini–Hochberg")
-    st.caption("Global BH covers every p-value in registered runs. Family BH groups runs by the exact preregistered trial family; legacy runs remain explicitly labelled legacy-unregistered. Neither correction can account for trials never entered into the registry.")
+    st.markdown("### Registered test family · Benjamini–Hochberg and Benjamini–Yekutieli")
+    st.caption("Global and family BH/BY adjustments cover every p-value in registered runs. BY is the conservative sensitivity for arbitrary dependence, assuming valid marginal p-values. Family corrections group runs by the exact preregistered trial family; legacy runs remain explicitly labelled legacy-unregistered. Neither correction can account for trials never entered into the registry.")
     st.dataframe(pd.DataFrame(family_tests), use_container_width=True, hide_index=True)
 if trials:
     trial_view = pd.DataFrame([{
