@@ -82,7 +82,7 @@ def test_h24_runs_matched_purged_walk_forward_and_global_inference():
     assert report["result_count"] == 18
     assert report["primary_comparison_count"] == 12
     assert set(predictions["family"]) == {
-        "price_only", "trade_flow",
+        "price_quote", "trade_flow",
         "H24_depth_1", "H24_depth_5",
         "H24_depth_10", "H24_depth_20",
     }
