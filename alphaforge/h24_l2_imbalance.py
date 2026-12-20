@@ -30,9 +30,18 @@ def _validate_regular_panel(panel: pd.DataFrame) -> tuple[pd.DataFrame, int, str
         raise ValueError(f"H24 panel missing columns: {sorted(missing)}")
     if panel.empty:
         raise ValueError("H24 panel must not be empty")
-    frame = panel.sort_values(
+    if len(panel) < 10:
+        raise ValueError("H24 panel requires at least 10 regular observations")
+    frame = panel.copy()
+    decision_times = pd.to_numeric(
+        frame["decision_timestamp_ms"], errors="coerce"
+    )
+    if decision_times.isna().any() or not np.isfinite(decision_times.to_numpy()).all():
+        raise ValueError("decision timestamps must be finite")
+    frame["decision_timestamp_ms"] = decision_times.astype(np.int64)
+    frame = frame.sort_values(
         "decision_timestamp_ms", kind="mergesort"
-    ).reset_index(drop=True).copy()
+    ).reset_index(drop=True)
     symbols = set(frame["symbol"].dropna().astype(str))
     if len(symbols) != 1:
         raise ValueError("H24 run requires exactly one symbol")
