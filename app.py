@@ -34,6 +34,7 @@ from alphaforge.h17_liquidity_commonality import run_liquidity_commonality_exper
 from alphaforge.h18_message_pressure import build_message_pressure_features
 from alphaforge.h19_world_order_flow import build_world_order_flow_features
 from alphaforge.h21_flow_regime import build_flow_regime_features, run_flow_regime_suite
+from alphaforge.h24_l2_imbalance import run_h24_l2_imbalance_suite
 from alphaforge.public_data import fetch_fred_series, fetch_yahoo_history, metadata_json
 from alphaforge.macro_features import build_macro_market_panel
 from alphaforge.macro_experiment import run_macro_financial_experiment
@@ -1419,3 +1420,266 @@ else:
                     notes="Exploratory macro-financial test. Not an untouched holdout; review publication timing and regime stability.",
                 )
                 st.success("Macro experiment appended to the ledger.")
+
+
+# H24 · Displayed-depth incremental information
+st.divider()
+st.header("H24 · Does displayed depth add information beyond trade flow?")
+st.caption(
+    "Upload a same-venue Bybit microstructure Parquet panel. The model compares "
+    "price/quote state, executed trade flow, and four L2 depth bands using "
+    "purged chronological folds. This is a predictive diagnostic, not an execution backtest."
+)
+
+h24_upload = st.file_uploader(
+    "Bybit trade + L2 panel (.parquet)",
+    type=["parquet"],
+    key="h24_microstructure_panel_upload",
+)
+if h24_upload is None:
+    st.info(
+        "Build a panel with scripts/build_bybit_microstructure_panel.py, then upload "
+        "the resulting *_microstructure.parquet file. No H24 empirical result is "
+        "available until a real panel is processed."
+    )
+else:
+    h24_payload = h24_upload.getvalue()
+    h24_panel_hash = hashlib.sha256(h24_payload).hexdigest()
+    h24_panel = read_uploaded_frame(h24_payload, h24_upload.name)
+    h24_symbol = (
+        str(h24_panel["symbol"].dropna().iloc[0])
+        if "symbol" in h24_panel and h24_panel["symbol"].notna().any()
+        else "unknown"
+    )
+    st.write(
+        f"Loaded **{h24_symbol}** · {len(h24_panel):,} rows · "
+        f"SHA-256 {h24_panel_hash[:16]}…"
+    )
+
+    h24_col1, h24_col2, h24_col3 = st.columns(3)
+    with h24_col1:
+        h24_horizons = st.multiselect(
+            "Forward horizons (bars)",
+            options=[1, 5, 10],
+            default=[1, 5, 10],
+            key="h24_horizons",
+        )
+    with h24_col2:
+        h24_depths = st.multiselect(
+            "Depth bands",
+            options=[1, 5, 10, 20],
+            default=[1, 5, 10, 20],
+            key="h24_depth_bands",
+        )
+    with h24_col3:
+        h24_folds = st.slider(
+            "Expanding folds", min_value=2, max_value=8, value=5,
+            key="h24_n_splits",
+        )
+
+    h24_col4, h24_col5, h24_col6 = st.columns(3)
+    with h24_col4:
+        h24_min_train = st.number_input(
+            "Minimum valid training bars", min_value=20, max_value=50000,
+            value=500, step=100, key="h24_min_train",
+        )
+    with h24_col5:
+        h24_bootstrap = st.select_slider(
+            "Block bootstrap draws", options=[100, 200, 300, 500, 1000],
+            value=300, key="h24_bootstrap",
+        )
+    with h24_col6:
+        h24_permutations = st.select_slider(
+            "Circular-shift draws", options=[59, 99, 199, 499, 999],
+            value=499, key="h24_permutations",
+        )
+
+    h24_config = {
+        "hypothesis_id": "H24",
+        "symbol": h24_symbol,
+        "panel_sha256": h24_panel_hash,
+        "horizons_bars": list(h24_horizons),
+        "depth_bands": list(h24_depths),
+        "n_splits": int(h24_folds),
+        "min_train_bars": int(h24_min_train),
+        "n_bootstrap": int(h24_bootstrap),
+        "n_permutations": int(h24_permutations),
+        "decision_clock": "bar_end",
+        "book_join": "backward_asof",
+    }
+    h24_config_hash = configuration_hash(h24_config)
+
+    if st.button(
+        "Run H24 L2 imbalance suite",
+        type="primary",
+        disabled=not h24_horizons or not h24_depths,
+        key="run_h24_l2_suite",
+    ):
+        try:
+            with st.spinner("Running matched purged walk-forward models…"):
+                h24_predictions, h24_report = run_h24_l2_imbalance_suite(
+                    h24_panel,
+                    horizons_bars=tuple(h24_horizons),
+                    depth_bands=tuple(h24_depths),
+                    n_splits=int(h24_folds),
+                    min_train_bars=int(h24_min_train),
+                    n_bootstrap=int(h24_bootstrap),
+                    n_permutations=int(h24_permutations),
+                )
+            st.session_state["h24_predictions"] = h24_predictions
+            st.session_state["h24_report"] = h24_report
+            st.session_state["h24_config"] = h24_config
+            st.session_state["h24_config_hash"] = h24_config_hash
+        except Exception as exc:
+            st.error(f"H24 run failed validation: {type(exc).__name__}: {exc}")
+
+    if "h24_report" in st.session_state:
+        if st.session_state.get("h24_config_hash") != h24_config_hash:
+            st.warning(
+                "The uploaded panel or settings changed after the last H24 run. "
+                "Rerun before interpreting or registering these results."
+            )
+        else:
+            h24_report = st.session_state["h24_report"]
+            h24_predictions = st.session_state["h24_predictions"]
+            if h24_report.get("status") != "completed":
+                st.warning(h24_report.get("limitations", h24_report))
+            else:
+                diagnostics = h24_report["feature_diagnostics"]
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("Valid book share", f"{diagnostics['valid_book_share']:.1%}")
+                m2.metric("Median book age", f"{diagnostics['median_book_age_ms']:.0f} ms")
+                m3.metric("OOS predictions", f"{len(h24_predictions):,}")
+                m4.metric(
+                    "Global BY discoveries",
+                    f"{h24_report['primary_global_by_significant']}/"
+                    f"{h24_report['primary_comparison_count']}",
+                )
+                if diagnostics["valid_book_share"] < 0.95:
+                    st.warning(
+                        "Less than 95% of panel rows have a valid book. Inspect "
+                        "sequence gaps, archive coverage and join staleness before interpreting IC."
+                    )
+                if diagnostics.get("trade_bar_observed_share") is not None:
+                    st.caption(
+                        f"Trade-active seconds: {diagnostics['trade_bar_observed_share']:.1%} · "
+                        f"mean quoted spread: {diagnostics['mean_spread_bps']:.3f} bps"
+                    )
+
+                h24_results = pd.DataFrame(h24_report["results"])
+                st.subheader("Out-of-sample model comparison")
+                st.dataframe(
+                    h24_results.sort_values(["horizon_seconds", "family"]),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+                st.plotly_chart(
+                    px.bar(
+                        h24_results,
+                        x="horizon_seconds",
+                        y="spearman_ic",
+                        color="family",
+                        barmode="group",
+                        error_y=(
+                            h24_results["ic_ci_upper"] - h24_results["spearman_ic"]
+                        ).clip(lower=0),
+                        error_y_minus=(
+                            h24_results["spearman_ic"] - h24_results["ic_ci_lower"]
+                        ).clip(lower=0),
+                        title="OOS rank IC by horizon · global model-family correction",
+                        labels={
+                            "horizon_seconds": "Horizon (seconds)",
+                            "spearman_ic": "Spearman IC",
+                            "family": "Model family",
+                        },
+                    ),
+                    use_container_width=True,
+                )
+
+                paired = pd.DataFrame(
+                    h24_report["paired_comparisons_vs_trade_flow"]
+                )
+                primary = paired.loc[
+                    paired["challenger"].astype(str).str.startswith("H24_depth_")
+                ].copy()
+                st.subheader("Incremental L2 information beyond trade flow")
+                st.caption(
+                    "Primary comparison: paired OOS Δ Spearman IC against the "
+                    "same-venue trade-flow baseline. Intervals use a moving-block "
+                    "bootstrap; q-values correct the complete depth-band × horizon family."
+                )
+                st.dataframe(
+                    primary[
+                        [
+                            "challenger", "horizon_seconds", "delta_spearman_ic",
+                            "delta_ic_ci_lower", "delta_ic_ci_upper", "p_value",
+                            "global_bh_q_value", "global_by_q_value", "observations",
+                        ]
+                    ].sort_values(["horizon_seconds", "challenger"]),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+                if not primary.empty:
+                    primary["depth_band"] = primary["challenger"].str.replace(
+                        "H24_depth_", "", regex=False
+                    )
+                    heat = primary.pivot(
+                        index="depth_band",
+                        columns="horizon_seconds",
+                        values="delta_spearman_ic",
+                    )
+                    st.plotly_chart(
+                        px.imshow(
+                            heat,
+                            text_auto=".4f",
+                            aspect="auto",
+                            color_continuous_scale="RdBu",
+                            color_continuous_midpoint=0,
+                            title="Paired incremental OOS IC · L2 depth vs trade flow",
+                            labels={
+                                "x": "Horizon (seconds)",
+                                "y": "Depth band (levels)",
+                                "color": "Δ Spearman IC",
+                            },
+                        ),
+                        use_container_width=True,
+                    )
+
+                st.download_button(
+                    "Download H24 OOS predictions",
+                    h24_predictions.to_csv(index=False),
+                    file_name=f"h24_{h24_symbol}_oos_predictions.csv",
+                    mime="text/csv",
+                )
+                st.download_button(
+                    "Download H24 inference report",
+                    json.dumps(h24_report, indent=2, allow_nan=False),
+                    file_name=f"h24_{h24_symbol}_report.json",
+                    mime="application/json",
+                )
+                if st.button(
+                    "Register H24 run in immutable ledger",
+                    key="register_h24_run",
+                ):
+                    register_dashboard_run(
+                        ledger_path,
+                        st.session_state["h24_config"],
+                        {
+                            "results": h24_report["results"],
+                            "paired_comparisons_vs_trade_flow": primary.to_dict("records"),
+                            "global_inference": {
+                                "primary_comparison_count": h24_report["primary_comparison_count"],
+                                "primary_global_bh_significant": h24_report["primary_global_bh_significant"],
+                                "primary_global_by_significant": h24_report["primary_global_by_significant"],
+                            },
+                            "feature_diagnostics": diagnostics,
+                            "fold_diagnostics": h24_report["fold_diagnostics"],
+                        },
+                        notes=(
+                            "H24 prototype on same-venue Bybit L2/trade panel. "
+                            "Synthetic tests validate software only; this run is "
+                            "exploratory unless matched to a preregistered trial. "
+                            "No execution or capacity claim."
+                        ),
+                    )
+                    st.success("H24 run appended to the immutable ledger.")
