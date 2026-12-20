@@ -58,6 +58,7 @@ def test_h24_features_are_prefix_causal():
     columns = [
         "mid_return_1", "mid_return_5", "mid_return_10",
         "mid_volatility_10", "log_volume", "log_trade_count",
+        "depth_imbalance_5", "microprice_basis_points", "spread_bps",
     ]
     pd.testing.assert_frame_equal(
         original_features.loc[:cutoff, columns],
