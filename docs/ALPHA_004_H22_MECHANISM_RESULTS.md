@@ -6,6 +6,15 @@
 
 The coefficient diagnostics show a recurring pattern—positive base buy/sell-flow coefficients and mostly negative high-volatility interaction coefficients—but the interaction signs are not invariant across assets. Treat this as a descriptive lead, not a causal finding.
 
+## Multiple-testing scope
+
+The q-values shown in the original per-cell tables are adjusted within each
+cell's six model families. They are **not** adjusted across all eight cells.
+The complete ALPHA-004 grid contains 48 predictive comparisons. Run the
+[global inference audit](ALPHA_004_GLOBAL_INFERENCE.md) on all eight workflow
+artifacts before making a family-wide significance statement. Until that
+aggregation has been run, the tables below are descriptive per-cell results.
+
 ## Aggregate results
 
 Eight cells were evaluated: BTC/USDT and ETH/USDT, August and September 2026, at 5- and 10-bar horizons. Each cell uses five expanding walk-forward folds and identical OOS timestamps across six nested families.
