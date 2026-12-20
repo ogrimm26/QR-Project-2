@@ -12,7 +12,7 @@ This audit records what the current code actually measures, what has been streng
 | Multi-venue | Synchronized venue-level quotes/trades | Venue dispersion and lead-lag, subject to clock and symbol alignment | Universal price-discovery leadership from one pair or one period |
 | Classified order messages | Aggressive/add/cancel events plus provider-supplied participant class | Participant-class pressure and message-traffic surprise | HFT classification inferred solely from event frequency |
 
-The public Binance aggTrades archive is an execution archive, not a full market-by-order feed. The recent CCXT fetcher is suitable for smoke tests, not historical point-in-time inference. Every real study should record source, symbol mapping, timestamp unit, aggressor convention, filters, missing intervals, venue and data checksum.
+The public Binance aggTrades archive is an execution archive, not a full market-by-order feed. A Bybit historical L2 archive adapter now streams snapshot/delta JSONL, verifies ZIP CRC, records SHA-256 provenance, replays update IDs and fails closed on gaps until the next snapshot. It provides visible price-level depth only; the standard feed excludes RPI and contains no individual order IDs or participant labels. Bybit L2 must not be merged with Binance trades as if they were the same venue. A same-venue Bybit trade adapter and timestamp reconciliation remain necessary for trade-conditioned impact studies. Every real study should record source, symbol mapping, timestamp unit, aggressor convention, filters, missing intervals, venue and data checksum.
 
 ## 2. What the existing mechanisms mean
 
@@ -58,7 +58,7 @@ The bootstrap preserves missing positions rather than compressing the time axis.
 
 ## 5. Priority empirical sequence
 
-1. Obtain a reproducible multi-week or multi-month trade archive for at least several liquid instruments; record checksums and exact schema.
+1. Obtain a reproducible multi-week or multi-month Bybit L2 archive plus same-venue trades for several liquid instruments; record checksums, update continuity, clock fields and exact schemas.
 2. Freeze a small H02/H03/H04/H07/H16 research family, run all variants, and register every attempt.
 3. Compare baseline and augmented forecasts with paired block intervals and fold/regime stability.
 4. Export only OOS predictions into the common execution simulator; calibrate cost assumptions to the venue and size.
@@ -148,7 +148,7 @@ Important limits:
 - Buy/sell asymmetry is predictive reduced-form evidence, not a structural impact estimate.
 - Lagged OFI is not a fitted Hawkes process or structural propagator.
 - The BH family is limited to model families in the current run; all horizons, bar widths and other trials still require pre-registration and programme-level accounting.
-- No empirical claim is possible until real multi-symbol archives and an untouched later holdout have been evaluated.
+- The Bybit L2 archive reader is now implemented, but no empirical H21–H23 or H05/H08/H13 claim follows from data availability alone; use a frozen multi-symbol sample and untouched later holdout.
 
 See [H21–H23 protocol](EXPERIMENT_H21_H23.md) and [research basis](H21_H23_RESEARCH_BASIS.md).
 
