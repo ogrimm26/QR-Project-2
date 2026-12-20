@@ -347,8 +347,8 @@ def replay_bybit_orderbook(
     arrives. Sequence IDs are checked for monotonicity but are not assumed to
     be consecutive. This is deliberately fail-closed.
     """
-    if not 1 <= depth_levels <= 200:
-        raise ValueError("depth_levels must be between 1 and 200")
+    if not 1 <= depth_levels <= 500:
+        raise ValueError("depth_levels must be between 1 and 500")
     if sample_every_ms < 1:
         raise ValueError("sample_every_ms must be positive")
 
@@ -421,7 +421,7 @@ def replay_bybit_orderbook(
             timestamp = int(event["ts"])
             update_id = int(data["u"])
             sequence = int(data["seq"])
-            event_symbol = str(data["s"])
+            event_symbol = data["s"]
             matching_timestamp = (
                 int(event["cts"]) if event.get("cts") is not None else None
             )
@@ -429,7 +429,10 @@ def replay_bybit_orderbook(
             counts["invalid_books"] += 1
             invalidate()
             continue
-        if timestamp < 0 or update_id < 0 or sequence < 0 or not event_symbol:
+        if (
+            timestamp < 0 or update_id < 0 or sequence < 0
+            or not isinstance(event_symbol, str) or not event_symbol
+        ):
             counts["invalid_books"] += 1
             invalidate()
             continue
