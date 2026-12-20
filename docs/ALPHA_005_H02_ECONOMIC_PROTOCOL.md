@@ -75,3 +75,19 @@ Each asset-period artifact contains three horizon subdirectories with:
 
 Use the aggregation script to combine all 12 reports and apply the global
 96-test BH correction.
+
+## Artifact completeness gate
+
+The aggregation command is deliberately fail-closed. It requires all 12
+asset-period-horizon reports, each with the complete 4 feature-family × 2
+model predictive grid (96 tests in total), finite p-values, a valid input
+SHA-256 and matching horizon/execution-delay provenance. Each report must
+also contain all 48 economic rows (4 families × 2 models × 2 baselines × 3
+cost scenarios). Missing, duplicate or malformed rows stop aggregation;
+they are never silently dropped from the correction family.
+
+The aggregator writes a cell-level provenance manifest alongside the
+row-level global q-values and economic summary. Cell-local q-values are
+retained as diagnostics only; the global q-value is the relevant correction
+for ALPHA-005-wide statements. The correction still covers only the frozen
+ALPHA-005 grid, not unregistered researcher degrees of freedom.
