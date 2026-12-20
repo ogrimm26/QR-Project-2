@@ -151,3 +151,15 @@ Important limits:
 - No empirical claim is possible until real multi-symbol archives and an untouched later holdout have been evaluated.
 
 See [H21–H23 protocol](EXPERIMENT_H21_H23.md) and [research basis](H21_H23_RESEARCH_BASIS.md).
+
+## 5. Dependence-aware multiplicity sensitivity
+
+The ALPHA-002/003, ALPHA-004 and ALPHA-005 artifact aggregators now report
+both global Benjamini–Hochberg (BH) and Benjamini–Yekutieli (BY) q-values.
+BH is more powerful but requires independence or suitable positive dependence
+among valid p-values. BY is conservative and controls FDR under arbitrary
+dependence, assuming the individual p-values are valid. In the completed
+grids reviewed on 20 December 2026, no result survives BH; the minimum BY
+q-value is 1.000 in each grid. This does not validate the circular-shift
+null, correct for unregistered research, or replace an untouched holdout.
+

@@ -71,3 +71,13 @@ claim being made. H22 remains exploratory and post-hoc; even a surviving
 global q-value would not, by itself, make this an independent confirmatory
 test. A genuinely confirmatory follow-up would need a new untouched sample
 and a frozen manifest registered before that sample is examined.
+
+## Dependence-robust sensitivity
+
+The 48-test BY correction gives a minimum adjusted q-value of **1.000** and
+0/48 significant comparisons. This is more conservative than BH and is
+included because the six mechanism families and eight asset-period-horizon
+cells are not independent. BY controls FDR under arbitrary dependence if the
+individual p-values are valid; the circular-shift test's stationarity
+assumption remains a separate limitation.
+

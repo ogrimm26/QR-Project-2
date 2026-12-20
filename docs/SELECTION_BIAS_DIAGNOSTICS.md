@@ -118,6 +118,18 @@ and consistent treatment of poor alternatives remain separate work. Neither
 procedure replaces a chronological final holdout.
 
 
+## Multiple-testing adjustment
+
+The project provides both Benjamini–Hochberg and
+Benjamini–Yekutieli adjustments in `alphaforge.falsification`.
+BH is appropriate under independence or suitable positive dependence among
+valid p-values. BY multiplies the BH adjusted values by the harmonic factor
+and controls FDR under arbitrary dependence, at a substantial power cost.
+Both procedures require valid marginal p-values and a complete, prospectively
+defined test family. They do not account for unregistered experiments or
+researcher degrees of freedom outside the supplied family.
+
+
 ## Research references
 
 - Bailey, Borwein, López de Prado & Zhu (2017), *The Probability of

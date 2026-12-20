@@ -77,6 +77,8 @@ def test_h02_aggregation_applies_global_bh_across_reports_and_all_models(tmp_pat
     assert summary["finite_p_value_count"] == 16
     assert predictive["global_bh_q_value"].tolist() == [0.02] * 8 + [0.04] * 8
     assert summary["global_bh_significant_count"] == 16
+    assert summary["global_by_significant_count"] == 0
+    assert (predictive["global_by_q_value"] >= predictive["global_bh_q_value"]).all()
     assert len(summary["data_fingerprints"]) == 2
     assert len(pd.read_csv(output / "cell_manifest.csv")) == 2
     assert len(pd.read_csv(output / "economic_results.csv")) == 96

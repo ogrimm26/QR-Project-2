@@ -1,7 +1,11 @@
 import numpy as np
 import pandas as pd
 import pytest
-from alphaforge.falsification import benjamini_hochberg, circular_shift_test
+from alphaforge.falsification import (
+    benjamini_hochberg,
+    benjamini_yekutieli,
+    circular_shift_test,
+)
 
 def test_bh_adjustment_is_monotone_in_sorted_pvalues():
     p = np.array([.04, .01, .03, .5])
@@ -49,3 +53,24 @@ def test_circular_shift_preserves_missing_timestamp_positions():
 def test_circular_shift_rejects_misaligned_inputs():
     with pytest.raises(ValueError, match="aligned"):
         circular_shift_test(np.ones(20), np.ones(19))
+
+
+
+def test_by_is_at_least_as_conservative_as_bh():
+    p_values = np.array([0.001, 0.01, 0.03, 0.04, 0.2, 0.8])
+    bh = benjamini_hochberg(p_values)
+    by = benjamini_yekutieli(p_values)
+
+    assert np.all(by >= bh)
+    assert np.all(by <= 1.0)
+    assert np.all(np.diff(by[np.argsort(p_values)]) >= -1e-12)
+
+
+def test_by_preserves_missing_values_and_uses_finite_family_size():
+    p_values = np.array([0.01, np.nan, 0.2])
+    bh = benjamini_hochberg(p_values)
+    by = benjamini_yekutieli(p_values)
+
+    assert np.isnan(by[1])
+    assert by[0] == pytest.approx(bh[0] * 1.5)
+    assert by[2] == pytest.approx(min(bh[2] * 1.5, 1.0))

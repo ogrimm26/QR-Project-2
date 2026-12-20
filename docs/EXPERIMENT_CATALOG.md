@@ -59,3 +59,11 @@ The suite is considered structurally implemented when every hypothesis has eithe
 ## H21–H23 suite
 
 See [the H21–H23 experiment protocol](EXPERIMENT_H21_H23.md) and [research basis](H21_H23_RESEARCH_BASIS.md). The suite shares a timestamped-trade input, causal feature construction, common expanding folds, matched OOS timestamps, paired block-bootstrap comparisons and explicit trade-only measurement limits. H21–H23 are prototypes, not empirical findings.
+
+## Dependence-aware multiplicity
+
+The common inference layer exposes both BH and BY adjusted p-values. BH
+assumes independence or suitable positive dependence among valid tests; BY
+controls FDR under arbitrary dependence but is more conservative. Neither
+procedure compensates for unregistered variants, invalid marginal p-values,
+or a research family defined after results have been inspected.

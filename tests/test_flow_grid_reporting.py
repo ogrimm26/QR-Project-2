@@ -73,6 +73,8 @@ def test_flow_grid_applies_one_bh_correction_across_cells(tmp_path):
     assert summary["predictive_comparison_count"] == 10
     assert summary["finite_p_value_count"] == 10
     assert summary["global_bh_significant_count"] == 10
+    assert summary["global_by_significant_count"] == 0
+    assert (predictive["global_by_q_value"] >= predictive["global_bh_q_value"]).all()
     assert predictive["global_bh_q_value"].tolist() == [0.02] * 5 + [0.04] * 5
     assert len(pd.read_csv(output / "cell_manifest.csv")) == 2
     assert len(pd.read_csv(output / "economic_results.csv")) == 30

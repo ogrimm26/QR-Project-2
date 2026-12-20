@@ -63,3 +63,12 @@ aggregator. It does not correct for H22 variants or other research decisions
 that were not registered in this grid, and it does not convert an exploratory
 post-hoc ablation into confirmatory evidence. The cell-local q-values are
 descriptive and must not be used for family-wide claims.
+
+## Dependence sensitivity
+
+The aggregator now reports both global BH and global BY q-values. BY uses the
+harmonic dependence correction and controls FDR under arbitrary dependence,
+assuming valid marginal p-values. The 48-test BY minimum is 1.000, so no H22
+comparison survives this more conservative sensitivity either. The original
+BH values remain useful for comparison with prior reporting; neither
+adjustment repairs the stationarity assumptions of circular-shift p-values.
