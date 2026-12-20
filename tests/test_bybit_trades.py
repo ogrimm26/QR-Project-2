@@ -1,5 +1,4 @@
 import gzip
-import io
 import json
 
 import numpy as np
@@ -145,6 +144,9 @@ def test_aggregate_trade_bars_preserves_taker_sign_and_rpi_counts(tmp_path):
     assert first["trade_count"] == 2
     assert first["rpi_trade_count"] == 1
     assert first["known_non_rpi_trade_count"] == 1
+    assert first["rpi_signed_volume"] == 2
+    assert first["non_rpi_signed_volume"] == -1
+    assert first["unknown_rpi_signed_volume"] == 0
 
 
 def test_book_join_is_backward_only_and_keeps_invalid_gap_marker():
