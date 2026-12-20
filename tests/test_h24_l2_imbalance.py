@@ -44,6 +44,38 @@ def _synthetic_panel(n=1200, seed=29):
     return panel
 
 
+
+
+
+def _synthetic_null_panel(n=1200, seed=43):
+    """Independent features and returns: there is no planted depth alpha."""
+    rng = np.random.default_rng(seed)
+    returns = rng.normal(scale=0.00008, size=n)
+    mid = 100.0 * np.exp(np.cumsum(returns))
+    imbalance = np.tanh(rng.normal(size=n))
+    return pd.DataFrame({
+        "symbol": "BTCUSDT",
+        "decision_timestamp_ms": 1_800_000_000_000 + np.arange(n) * 1000,
+        "bar_seconds": 1,
+        "mid_price": mid,
+        "book_valid": True,
+        "book_age_ms": rng.uniform(10, 250, size=n),
+        "spread_bps": rng.uniform(0.5, 3.0, size=n),
+        "microprice_basis_points": rng.normal(scale=0.2, size=n),
+        "depth_imbalance_1": rng.normal(size=n),
+        "depth_imbalance_5": imbalance,
+        "depth_imbalance_10": rng.normal(size=n),
+        "depth_imbalance_20": rng.normal(size=n),
+        "signed_volume": rng.normal(size=n),
+        "non_rpi_signed_volume": rng.normal(size=n),
+        "unknown_rpi_signed_volume": rng.normal(scale=0.2, size=n),
+        "signed_trade_count": rng.normal(size=n),
+        "trade_count": rng.poisson(8, size=n),
+        "volume": rng.lognormal(mean=1.0, sigma=0.3, size=n),
+        "trade_bar_observed": rng.random(n) > 0.05,
+    })
+
+
 def test_h24_features_are_prefix_causal():
     panel = _synthetic_panel()
     cutoff = 700
@@ -89,6 +121,17 @@ def test_h24_runs_matched_purged_walk_forward_and_global_inference():
     assert predictions.groupby(
         ["horizon_bars", "family"]
     )["timestamp"].nunique().min() > 100
+
+    planted_depth = next(
+        row for row in report["results"]
+        if row["family"] == "H24_depth_5" and row["horizon_bars"] == 1
+    )
+    incremental_depth = next(
+        row for row in report["paired_comparisons_vs_trade_flow"]
+        if row["challenger"] == "H24_depth_5" and row["horizon_bars"] == 1
+    )
+    assert planted_depth["spearman_ic"] > 0.15
+    assert incremental_depth["delta_spearman_ic"] > 0.03
 
     primary = [
         row for row in report["paired_comparisons_vs_trade_flow"]
@@ -151,3 +194,76 @@ def test_h24_rejects_irregular_time_grid_and_invalid_configuration():
             n_bootstrap=100,
             n_permutations=59,
         )
+
+
+
+def test_h24_null_fixture_does_not_create_large_incremental_depth_ic():
+    _, report = run_h24_l2_imbalance_suite(
+        _synthetic_null_panel(),
+        horizons_bars=(1,),
+        depth_bands=(5,),
+        n_splits=3,
+        min_train_bars=100,
+        n_bootstrap=100,
+        n_permutations=59,
+        random_state=7,
+    )
+
+    depth_result = next(
+        row for row in report["results"]
+        if row["family"] == "H24_depth_5"
+    )
+    incremental = next(
+        row for row in report["paired_comparisons_vs_trade_flow"]
+        if row["challenger"] == "H24_depth_5"
+    )
+    assert abs(depth_result["spearman_ic"]) < 0.15
+    assert abs(incremental["delta_spearman_ic"]) < 0.15
+
+
+def test_h24_future_perturbation_cannot_change_first_oos_fold():
+    panel = _synthetic_panel(n=900)
+    n_splits = 3
+    horizon = 1
+    test_size = max(1, len(panel) // (n_splits + 2))
+    first_test = len(panel) - n_splits * test_size
+    first_test_stop = first_test + test_size
+    first_perturbation = first_test_stop + horizon
+
+    altered = panel.copy()
+    future_index = altered.index[first_perturbation:]
+    scale = np.linspace(0.8, 1.2, len(future_index))
+    altered.loc[future_index, "mid_price"] *= scale
+    for column in (
+        "depth_imbalance_5", "microprice_basis_points",
+        "signed_volume", "non_rpi_signed_volume", "spread_bps",
+        "book_age_ms", "volume",
+    ):
+        altered.loc[future_index, column] *= 3.0
+
+    config = {
+        "horizons_bars": (horizon,),
+        "depth_bands": (5,),
+        "n_splits": n_splits,
+        "min_train_bars": 100,
+        "n_bootstrap": 100,
+        "n_permutations": 59,
+    }
+    original_predictions, _ = run_h24_l2_imbalance_suite(panel, **config)
+    altered_predictions, _ = run_h24_l2_imbalance_suite(altered, **config)
+
+    columns = [
+        "symbol", "family", "horizon_bars", "timestamp",
+        "prediction", "target", "fold",
+    ]
+    original_first_fold = (
+        original_predictions.loc[original_predictions["fold"] == 1, columns]
+        .sort_values(["timestamp", "family"], kind="mergesort")
+        .reset_index(drop=True)
+    )
+    altered_first_fold = (
+        altered_predictions.loc[altered_predictions["fold"] == 1, columns]
+        .sort_values(["timestamp", "family"], kind="mergesort")
+        .reset_index(drop=True)
+    )
+    pd.testing.assert_frame_equal(original_first_fold, altered_first_fold)
