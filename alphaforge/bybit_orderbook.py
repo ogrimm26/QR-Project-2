@@ -10,7 +10,8 @@ import os
 from pathlib import Path
 import re
 import time
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 import zipfile
 
 import numpy as np
@@ -272,7 +273,7 @@ def iter_bybit_orderbook_archive(path: str | Path) -> Iterable[dict[str, Any]]:
                         f"invalid JSON on archive line {line_number}"
                     ) from exc
                 if not isinstance(event, dict):
-                    raise ValueError(f"archive line {line_number} is not a JSON object")
+                    raise TypeError(f"archive line {line_number} is not a JSON object")
                 yield event
     except zipfile.BadZipFile as exc:
         raise ValueError(f"invalid Bybit order-book ZIP archive: {path}") from exc
@@ -282,7 +283,7 @@ def _parse_levels(
     levels: Any, *, side: str, allow_deletes: bool
 ) -> list[tuple[float, float]]:
     if not isinstance(levels, list):
-        raise ValueError(f"{side} levels must be a list")
+        raise TypeError(f"{side} levels must be a list")
     parsed: list[tuple[float, float]] = []
     seen: set[float] = set()
     for level in levels:
