@@ -139,6 +139,14 @@ def test_future_data_perturbation_cannot_change_first_oos_fold():
     altered_predictions, altered_report = run_symbolic_discovery(
         altered, horizon=horizon, n_splits=n_splits, min_train=80
     )
+    repeated_predictions, repeated_report = run_symbolic_discovery(
+        bars, horizon=horizon, n_splits=n_splits, min_train=80
+    )
+    pd.testing.assert_frame_equal(original_predictions, repeated_predictions)
+    assert (
+        original_report["selected_expressions"]
+        == repeated_report["selected_expressions"]
+    )
 
     columns = ["timestamp", "family", "expression", "prediction", "target"]
     original_first_fold = (
