@@ -249,7 +249,7 @@ def download_bybit_orderbook_archives(
         "results": results,
     }
     (destination / "download_run.json").write_text(
-        json.dumps(run_manifest, indent=2, sort_keys=True, allow_nan=False) + "\\n",
+        json.dumps(run_manifest, indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     return results
