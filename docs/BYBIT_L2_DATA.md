@@ -72,7 +72,9 @@ than silently filtered.
 
 The archive timestamp is not the same field or unit as the public REST
 recent-trade API's millisecond time. Do not apply the REST API's unit to the
-CSV archive. Historical files can have coarse whole-second timestamps, and
+CSV archive. The bar builder keeps total signed size and separate RPI,
+non-RPI and unknown-RPI signed-flow columns because the standard L2 book
+excludes RPI orders. Historical files can have coarse whole-second timestamps, and
 older files may be reverse-ordered. The loader sorts by timestamp with a
 stable source-row tie-break; where timestamps are tied at coarse resolution,
 the true within-second event order cannot be recovered and must not be
