@@ -21,7 +21,7 @@ import requests
 BYBIT_ORDERBOOK_BASE_URL = "https://quote-saver.bycsi.com/orderbook"
 _MARKET_PATHS = {"linear": "linear", "spot": "spot", "inverse": "inverse"}
 _ARCHIVE_PATTERN = re.compile(
-    r"^(?P<date>\d{4}-\d{2}-\d{2})_(?P<symbol>[A-Z0-9]+)_ob(?P<depth>200|500)\.data\.zip$"
+    r"^(?P<date>\d{4}-\d{2}-\d{2})_(?P<symbol>[A-Z0-9-]+)_ob(?P<depth>200|500)\.data\.zip$"
 )
 _DEPTH_BANDS = (1, 5, 10, 20)
 
@@ -41,7 +41,7 @@ class _DirectoryLinks(HTMLParser):
 
 def parse_bybit_archive_listing(html: str, symbol: str) -> dict[str, list[dict[str, Any]]]:
     """Parse archive filenames from the official Bybit directory listing."""
-    if not isinstance(symbol, str) or not re.fullmatch(r"[A-Z0-9]+", symbol):
+    if not isinstance(symbol, str) or not re.fullmatch(r"[A-Z0-9-]+", symbol):
         raise ValueError("symbol must be uppercase alphanumeric")
     parser = _DirectoryLinks()
     parser.feed(html)
@@ -113,7 +113,7 @@ def download_bybit_orderbook_archives(
     available for each date. Downloads are streamed to a temporary file,
     CRC-checked, and atomically renamed only after validation.
     """
-    if not isinstance(symbol, str) or not re.fullmatch(r"[A-Z0-9]+", symbol):
+    if not isinstance(symbol, str) or not re.fullmatch(r"[A-Z0-9-]+", symbol):
         raise ValueError("symbol must be uppercase alphanumeric")
     if market not in _MARKET_PATHS:
         raise ValueError(f"market must be one of {sorted(_MARKET_PATHS)}")
