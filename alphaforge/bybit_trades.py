@@ -425,6 +425,7 @@ def aggregate_bybit_trade_bars(
         trade_count=("trade_id", "size"),
         buy_trade_count=("buy_trade", "sum"),
         sell_trade_count=("sell_trade", "sum"),
+        signed_trade_count=("aggressor_sign", "sum"),
         gross_value=("grossValue", "sum"),
         signed_gross_value=("signed_gross_value", "sum"),
         home_notional=("homeNotional", "sum"),
@@ -448,6 +449,75 @@ def aggregate_bybit_trade_bars(
     )
     bars["bar_seconds"] = bar_seconds
     return bars
+
+
+def regularize_bybit_trade_bars(
+    trade_bars: pd.DataFrame,
+    *,
+    bar_seconds: int = 1,
+) -> pd.DataFrame:
+    """Create a complete regular bar-end grid, zero-filling empty trade bars.
+
+    OHLC remains missing for empty intervals. Flow, count and notional fields
+    are zero because no prints were observed in those intervals. The output
+    preserves both interval start and decision-time end timestamps.
+    """
+    if bar_seconds < 1:
+        raise ValueError("bar_seconds must be positive")
+    if trade_bars.empty:
+        return pd.DataFrame()
+    required = {
+        "timestamp_ms", "bar_end_timestamp_ms", "symbol", "trade_count", "bar_seconds"
+    }
+    if missing := required.difference(trade_bars.columns):
+        raise ValueError(f"trade bars missing columns: {sorted(missing)}")
+    symbols = set(trade_bars["symbol"].dropna().astype(str))
+    if len(symbols) != 1:
+        raise ValueError("regularization requires exactly one symbol")
+    if trade_bars["bar_end_timestamp_ms"].duplicated().any():
+        raise ValueError("trade bars must have unique bar-end timestamps")
+    bar_ms = bar_seconds * 1000
+    if not (trade_bars["bar_seconds"] == bar_seconds).all():
+        raise ValueError("trade bar interval does not match bar_seconds")
+    start = int(trade_bars["bar_end_timestamp_ms"].min())
+    end = int(trade_bars["bar_end_timestamp_ms"].max())
+    if start % bar_ms or end % bar_ms:
+        raise ValueError("bar-end timestamps must align to the requested interval")
+    grid_end = np.arange(start, end + bar_ms, bar_ms, dtype=np.int64)
+    grid = pd.DataFrame({
+        "bar_end_timestamp_ms": grid_end,
+        "timestamp_ms": grid_end - bar_ms,
+        "symbol": next(iter(symbols)),
+    })
+    result = grid.merge(
+        trade_bars,
+        on=["bar_end_timestamp_ms", "timestamp_ms", "symbol"],
+        how="left",
+        validate="one_to_one",
+        suffixes=("", "_source"),
+    )
+    result["trade_bar_observed"] = result["trade_count"].notna()
+    zero_columns = (
+        "volume", "signed_volume", "buy_volume", "sell_volume",
+        "trade_count", "buy_trade_count", "sell_trade_count",
+        "signed_trade_count", "gross_value", "signed_gross_value",
+        "home_notional", "signed_home_notional",
+        "foreign_notional", "signed_foreign_notional",
+        "rpi_trade_count", "known_non_rpi_trade_count",
+        "unknown_rpi_trade_count", "rpi_signed_volume",
+        "non_rpi_signed_volume", "unknown_rpi_signed_volume",
+    )
+    for column in zero_columns:
+        if column in result:
+            result[column] = result[column].fillna(0.0)
+    result["timestamp_utc"] = pd.to_datetime(
+        result["timestamp_ms"], unit="ms", utc=True
+    )
+    result["bar_end_timestamp_utc"] = pd.to_datetime(
+        result["bar_end_timestamp_ms"], unit="ms", utc=True
+    )
+    result["bar_seconds"] = bar_seconds
+    return result
 
 
 def merge_bybit_trade_bars_with_book(

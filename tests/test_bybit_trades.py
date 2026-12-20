@@ -11,6 +11,7 @@ from alphaforge.bybit_trades import (
     load_bybit_trade_archive,
     merge_bybit_trade_bars_with_book,
     parse_bybit_trade_listing,
+    regularize_bybit_trade_bars,
 )
 
 
@@ -147,6 +148,7 @@ def test_aggregate_trade_bars_preserves_taker_sign_and_rpi_counts(tmp_path):
     assert first["foreign_notional"] == 302
     assert first["signed_foreign_notional"] == 102
     assert first["trade_count"] == 2
+    assert first["signed_trade_count"] == 0
     assert first["rpi_trade_count"] == 1
     assert first["known_non_rpi_trade_count"] == 1
     assert first["rpi_signed_volume"] == 2
@@ -317,3 +319,38 @@ def test_book_join_uses_bar_end_not_bar_start_for_decision_time():
     assert merged.iloc[0]["book_timestamp_ms"] == 1500
     assert merged.iloc[0]["book_age_ms"] == 500
     assert merged.iloc[0]["mid_price"] == 99.0
+
+
+
+def test_regularizer_creates_zero_flow_rows_without_fabricating_ohlc(tmp_path):
+    path = tmp_path / "BTCUSDT2026-08-01.csv.gz"
+    rows = [
+        _row(1_800_000_000.100, "Buy", 2, 101, "trade-1"),
+        _row(1_800_000_002.100, "Sell", 1, 100, "trade-2"),
+    ]
+    path.write_bytes(_csv_gzip(rows))
+    trades = load_bybit_trade_archive(path)
+    bars = aggregate_bybit_trade_bars(trades, bar_seconds=1)
+
+    regular = regularize_bybit_trade_bars(bars, bar_seconds=1)
+
+    assert len(regular) == 3
+    assert regular["trade_bar_observed"].tolist() == [True, False, True]
+    assert regular["trade_count"].tolist() == [1, 0, 1]
+    assert regular["volume"].tolist() == [2, 0, 1]
+    assert pd.isna(regular.iloc[1]["open"])
+    assert regular["bar_end_timestamp_ms"].tolist() == [
+        1_800_000_001_000, 1_800_000_002_000, 1_800_000_003_000
+    ]
+
+
+def test_regularizer_rejects_inconsistent_interval():
+    bars = pd.DataFrame({
+        "timestamp_ms": [1000],
+        "bar_end_timestamp_ms": [2000],
+        "bar_seconds": [1],
+        "symbol": ["BTCUSDT"],
+        "trade_count": [1],
+    })
+    with pytest.raises(ValueError, match="does not match"):
+        regularize_bybit_trade_bars(bars, bar_seconds=2)

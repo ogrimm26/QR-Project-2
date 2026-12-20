@@ -40,7 +40,7 @@ This catalogue distinguishes executable prototypes from feature-only data-gated 
 
 ## Common inference contract
 
-The trade-based experiments H01-H04, H07, H09-H10, H16 and H21-H23, and daily experiments H06, H12, H14 and H15, use a shared OOS summary: pooled Spearman IC, moving-block confidence interval, circular-shift diagnostic, fold-level IC dispersion, error metrics and BH adjustment within the returned comparison set. They also report paired moving-block IC differences versus a named baseline on matched timestamps. For H06, directional accuracy is deliberately omitted because its target is volatility, not signed returns. This is stronger than comparing independent confidence intervals, but it is not a substitute for nested model selection or a programme-wide registry of every trial.
+The trade-based experiments H01-H04, H07, H09-H10, H16 and H21-H23, the L2 experiment H24, and daily experiments H06, H12, H14 and H15, use a shared OOS summary: pooled Spearman IC, moving-block confidence interval, circular-shift diagnostic, fold-level IC dispersion, error metrics and BH adjustment within the returned comparison set. They also report paired moving-block IC differences versus a named baseline on matched timestamps. For H06, directional accuracy is deliberately omitted because its target is volatility, not signed returns. This is stronger than comparing independent confidence intervals, but it is not a substitute for nested model selection or a programme-wide registry of every trial.
 
 ## Explicit remaining research gaps
 
@@ -48,7 +48,7 @@ The trade-based experiments H01-H04, H07, H09-H10, H16 and H21-H23, and daily ex
 2. Add nested model/feature selection and a global experiment registry to account for researcher degrees of freedom across the full registered hypothesis programme.
 3. Add block-bootstrap confidence intervals and stability analysis by asset, period and regime.
 4. Use the new Bybit L2 archive for visible-depth/spread/replenishment measurements in H01/H03/H09; the trade-derived proxies remain separate and should not be relabelled as order-book impact.
-5. Build label-aligned forecasting/evaluation harnesses for H05/H08/H13 on the same-venue Bybit trade/L2 panel; ingestion and causal joins are implemented, but empirical tests are not.
+5. Build label-aligned forecasting/evaluation harnesses for H05/H08/H13 on the same-venue Bybit trade/L2 panel; ingestion and causal joins are implemented, but empirical tests are not. Run H24 on frozen real-data panels across symbols and dates before making any claim.
 6. Upgrade H11's finite grammar to a nested evolutionary / quality-diversity search, with strict search-budget accounting.
 7. Upgrade H12 from daily OHLCV pooling to learned, training-only microstructure representations and leave-one-asset-out tests.
 8. Calibrate H14 disagreement using a larger ensemble and proper predictive scoring rules.
@@ -59,6 +59,10 @@ The suite is considered structurally implemented when every hypothesis has eithe
 ## H21–H23 suite
 
 See [the H21–H23 experiment protocol](EXPERIMENT_H21_H23.md) and [research basis](H21_H23_RESEARCH_BASIS.md). The suite shares a timestamped-trade input, causal feature construction, common expanding folds, matched OOS timestamps, paired block-bootstrap comparisons and explicit trade-only measurement limits. H21–H23 are prototypes, not empirical findings.
+
+## H24 — displayed-depth incremental information
+
+See [the H24 L2 protocol](EXPERIMENT_H24_L2.md). H24 compares price-only and same-venue trade-flow baselines with four displayed-depth imbalance bands over 1/5/10-bar mid-price returns. It uses a complete regular bar-end panel, purged expanding folds, matched paired OOS comparisons and a global BH/BY correction across the 12 depth-band × horizon tests per symbol. H24 is a synthetic-tested prototype; no real-data result is reported.
 
 ## Dependence-aware multiplicity
 

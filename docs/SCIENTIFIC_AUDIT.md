@@ -148,7 +148,7 @@ Important limits:
 - Buy/sell asymmetry is predictive reduced-form evidence, not a structural impact estimate.
 - Lagged OFI is not a fitted Hawkes process or structural propagator.
 - The BH family is limited to model families in the current run; all horizons, bar widths and other trials still require pre-registration and programme-level accounting.
-- The Bybit L2 archive reader is now implemented, but no empirical H21–H23 or H05/H08/H13 claim follows from data availability alone; use a frozen multi-symbol sample and untouched later holdout.
+- The Bybit L2 and same-venue trade readers, causal panel builder and H24 prototype are now implemented, but no empirical H21–H24 or H05/H08/H13 claim follows from data availability alone; use a frozen multi-symbol sample and untouched later holdout.
 
 See [H21–H23 protocol](EXPERIMENT_H21_H23.md) and [research basis](H21_H23_RESEARCH_BASIS.md).
 

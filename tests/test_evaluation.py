@@ -211,3 +211,37 @@ def test_research_suite_paired_comparisons_preserve_model_strata():
     assert len(paired) == 2
     assert {row["model"] for row in paired} == {"ridge", "tree"}
     assert all(row["observations"] == 120 for row in paired)
+
+
+def test_paired_oos_comparison_reports_centered_block_bootstrap_p_value():
+    from alphaforge.evaluation import paired_oos_comparisons
+
+    rng = np.random.default_rng(71)
+    target = rng.normal(size=160)
+    baseline = target * 0.1 + rng.normal(scale=1.0, size=160)
+    challenger = target * 0.8 + rng.normal(scale=0.5, size=160)
+    rows = []
+    for family, prediction in (
+        ("trade_flow", baseline),
+        ("depth", challenger),
+    ):
+        rows.extend(
+            {
+                "family": family,
+                "timestamp": i,
+                "prediction": float(prediction[i]),
+                "target": float(target[i]),
+            }
+            for i in range(len(target))
+        )
+
+    result = paired_oos_comparisons(
+        pd.DataFrame(rows),
+        baseline="trade_flow",
+        horizon=5,
+        n_bootstrap=100,
+    )
+
+    assert len(result) == 1
+    assert 0.0 <= result[0]["p_value"] <= 1.0
+    assert result[0]["delta_spearman_ic"] > 0

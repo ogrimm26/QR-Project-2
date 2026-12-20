@@ -213,6 +213,7 @@ def paired_oos_comparisons(
             "delta_spearman_ic": interval["estimate"],
             "delta_ic_ci_lower": interval["lower"],
             "delta_ic_ci_upper": interval["upper"],
+            "p_value": interval["p_value"],
             "block_length": block_length,
         })
     return results

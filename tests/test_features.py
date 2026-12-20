@@ -38,7 +38,7 @@ def test_forward_return_alignment():
 
 def test_hypothesis_registry_is_unique_and_data_gated():
     ids = [h.id for h in HYPOTHESES]
-    assert ids == [f"H{i:02d}" for i in range(1, 24)]
+    assert ids == [f"H{i:02d}" for i in range(1, 25)]
     assert len(set(ids)) == len(ids)
     assert any(h.data_tier == "order_book" for h in HYPOTHESES)
     assert any(h.data_tier == "daily_ohlcv" for h in HYPOTHESES)

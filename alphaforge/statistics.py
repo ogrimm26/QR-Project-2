@@ -218,6 +218,8 @@ def paired_block_bootstrap_ic_difference(
         )
 
     estimate = delta(sample_matrix)
+    if not np.isfinite(estimate):
+        raise ValueError("paired IC difference is undefined for the supplied predictions")
     rng = np.random.default_rng(random_state)
     draws = [
         value for _ in range(n_bootstrap)
@@ -227,8 +229,13 @@ def paired_block_bootstrap_ic_difference(
         raise ValueError("too many degenerate bootstrap samples")
     tail = (1 - confidence) / 2
     lower, upper = np.quantile(draws, [tail, 1 - tail])
+    centered_draws = np.asarray(draws, dtype=float) - estimate
+    p_value = float(
+        (1 + np.sum(np.abs(centered_draws) >= abs(estimate))) / (len(draws) + 1)
+    )
     return {
         "estimate": estimate, "lower": float(lower), "upper": float(upper),
+        "p_value": p_value,
         "confidence": confidence, "block_length": block_length,
         "n_bootstrap": n_bootstrap, "observations": int(valid.sum()),
     }
