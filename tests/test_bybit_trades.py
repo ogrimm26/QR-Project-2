@@ -279,3 +279,15 @@ def test_book_join_rejects_nonmonotonic_alignment_timestamps():
     })
     with pytest.raises(ValueError, match="monotonic"):
         merge_bybit_trade_bars_with_book(trade_bars, book)
+
+
+def test_missing_rpi_is_reported_as_unknown_not_non_rpi(tmp_path):
+    path = tmp_path / "BTCUSDT2026-08-01.csv.gz"
+    row = _row(1_800_000_000.0, "Sell", 2, 100, "trade-1")
+    path.write_bytes(_csv_gzip([row], include_rpi=False))
+    trades = load_bybit_trade_archive(path)
+    bars = aggregate_bybit_trade_bars(trades, bar_seconds=1)
+
+    assert bars.iloc[0]["unknown_rpi_trade_count"] == 1
+    assert bars.iloc[0]["known_non_rpi_trade_count"] == 0
+    assert bars.iloc[0]["unknown_rpi_signed_volume"] == -2
