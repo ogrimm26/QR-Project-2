@@ -1530,7 +1530,7 @@ else:
             st.session_state["h24_report"] = h24_report
             st.session_state["h24_config"] = h24_config
             st.session_state["h24_config_hash"] = h24_config_hash
-        except Exception as exc:
+        except (ValueError, KeyError, TypeError, ArithmeticError) as exc:
             st.error(f"H24 run failed validation: {type(exc).__name__}: {exc}")
 
     if "h24_report" in st.session_state:
