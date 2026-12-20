@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from alphaforge.falsification import benjamini_hochberg
+from alphaforge.falsification import benjamini_hochberg, benjamini_yekutieli
 
 
 EXPECTED_FAMILIES = {
@@ -192,6 +192,9 @@ def aggregate_flow_grid(
             "global BH must not silently omit comparisons"
         )
     predictive["global_bh_q_value"] = benjamini_hochberg(p_values)
+    predictive["global_by_q_value"] = benjamini_yekutieli(p_values)
+    predictive["global_by_q_value"] = benjamini_yekutieli(p_values)
+    predictive["global_by_q_value"] = benjamini_yekutieli(p_values)
 
     economic = pd.concat(economic_frames, ignore_index=True)
     predictive_summary = (
@@ -203,6 +206,9 @@ def aggregate_flow_grid(
             mean_global_q=("global_bh_q_value", "mean"),
             globally_significant_cells=(
                 "global_bh_q_value", lambda values: int((values < 0.05).sum())
+            ),
+            global_by_significant_cells=(
+                "global_by_q_value", lambda values: int((values < 0.05).sum())
             ),
         )
     )
@@ -231,6 +237,9 @@ def aggregate_flow_grid(
         "predictive_comparison_count": len(predictive),
         "finite_p_value_count": int(np.isfinite(p_values).sum()),
         "global_bh_significant_count": int((predictive["global_bh_q_value"] < 0.05).sum()),
+        "global_by_significant_count": int((predictive["global_by_q_value"] < 0.05).sum()),
+        "minimum_global_bh_q_value": float(predictive["global_bh_q_value"].min()),
+        "minimum_global_by_q_value": float(predictive["global_by_q_value"].min()),
         "minimum_raw_p_value": float(np.min(p_values)),
         "minimum_global_q_value": float(predictive["global_bh_q_value"].min()),
         "economic_result_rows": len(economic),
