@@ -31,7 +31,7 @@ def _validate_report(report: dict, cell: str) -> tuple[int, int, str, dict]:
 
     provenance = report.get("data_provenance")
     if not isinstance(provenance, dict):
-        raise ValueError(f"{cell}: missing data_provenance")
+        raise TypeError(f"{cell}: data_provenance must be a mapping")
     digest = provenance.get("sha256")
     if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
         raise ValueError(f"{cell}: missing valid SHA-256 data fingerprint")
@@ -101,7 +101,7 @@ def aggregate_h02_artifacts(
 
         results = report.get("results")
         if not isinstance(results, list):
-            raise ValueError(f"{cell}: results must be a list")
+            raise TypeError(f"{cell}: results must be a list")
         observed_pairs = {
             (row.get("family"), row.get("model"))
             for row in results
