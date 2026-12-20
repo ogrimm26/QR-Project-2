@@ -97,3 +97,15 @@ or researcher decisions outside those grids. It also does not make these
 studies independent confirmatory tests. A future confirmatory claim still
 requires a new, untouched sample and a manifest registered before that
 sample is examined.
+
+## Dependence-robust sensitivity
+
+The primary table reports BH-adjusted q-values. Because tests across related
+families, assets and horizons are dependent, the aggregators also report
+Benjamini–Yekutieli (BY) q-values, which control FDR under arbitrary dependence
+when the individual p-values are valid. Recomputing BY across the same complete
+families gives a minimum q-value of **1.000** for both ALPHA-002 (20 tests) and
+ALPHA-003 (40 tests); no comparison survives. This is a deliberately
+conservative dependence sensitivity, not a fix for invalid circular-shift
+p-values or unregistered researcher choices.
+
