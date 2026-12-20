@@ -400,6 +400,14 @@ def aggregate_bybit_trade_bars(
         data["RPI"].eq(0).fillna(False).astype("int8")
     )
     data["unknown_rpi_trade"] = data["RPI"].isna().astype("int8")
+    rpi_mask = data["RPI"].eq(1).fillna(False)
+    non_rpi_mask = data["RPI"].eq(0).fillna(False)
+    unknown_rpi_mask = data["RPI"].isna()
+    data["rpi_signed_size"] = data["signed_size"].where(rpi_mask, 0.0)
+    data["non_rpi_signed_size"] = data["signed_size"].where(non_rpi_mask, 0.0)
+    data["unknown_rpi_signed_size"] = data["signed_size"].where(
+        unknown_rpi_mask, 0.0
+    )
 
     grouped = data.groupby("bar_timestamp_ms", sort=True)
     bars = grouped.agg(
@@ -420,6 +428,9 @@ def aggregate_bybit_trade_bars(
         rpi_trade_count=("rpi_trade", "sum"),
         known_non_rpi_trade_count=("known_non_rpi_trade", "sum"),
         unknown_rpi_trade_count=("unknown_rpi_trade", "sum"),
+        rpi_signed_volume=("rpi_signed_size", "sum"),
+        non_rpi_signed_volume=("non_rpi_signed_size", "sum"),
+        unknown_rpi_signed_volume=("unknown_rpi_signed_size", "sum"),
     ).reset_index()
     bars = bars.rename(columns={"bar_timestamp_ms": "timestamp_ms"})
     bars["timestamp_utc"] = pd.to_datetime(
