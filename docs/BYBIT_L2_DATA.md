@@ -19,6 +19,8 @@ Improvement (RPI) orders are not included in the standard feed.
 
 References:
 - [Bybit historical order-book archive](https://quote-saver.bycsi.com/orderbook/linear/)
+- [Bybit public linear/inverse trade archive](https://public.bybit.com/trading/)
+- [Bybit recent public trades API](https://bybit-exchange.github.io/docs/v5/market/recent-trade) — documents taker-side semantics and millisecond REST timestamps; the CSV archive uses a separate seconds-based timestamp field.
 - [Bybit public order-book stream semantics](https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook)
 - [Bybit full-order-book synchronization and update-ID rules](https://bybit-exchange.github.io/docs/v5/websocket/public/full-ob)
 - [Open-source Bybit historical downloader](https://github.com/Anton495/bybit-data-downloader) — inspected for archive naming, JSONL packaging and practical download patterns; no code is copied.
@@ -53,6 +55,37 @@ The provider does not publish a SHA-256 sidecar for these order-book archives.
 The downloader therefore verifies the ZIP CRC and records its own SHA-256;
 the latter identifies the downloaded bytes but is not an independent
 provider-authenticated checksum.
+
+## Same-venue linear/inverse trades
+
+Bybit also publishes daily futures trade CSV.GZ archives under
+public.bybit.com/trading. The adapter supports linear and inverse contracts
+and normalizes the archive's Unix-seconds timestamp (including fractional
+seconds) to integer microseconds, while preserving the raw seconds and
+millisecond representation for joins. The taker side is Buy or Sell; the
+adapter maps it to an aggressor sign. Optional RPI fields are retained rather
+than silently filtered.
+
+    python scripts/fetch_bybit_trades.py \
+      --symbol BTCUSDT \
+      --market linear \
+      --start-date 2026-08-01 \
+      --end-date 2026-08-02
+
+The archive timestamp is not the same field or unit as the public REST
+recent-trade API's millisecond time. Do not apply the REST API's unit to the
+CSV archive. The bar builder keeps total signed size and separate RPI,
+non-RPI and unknown-RPI signed-flow columns because the standard L2 book
+excludes RPI orders. Historical files can have coarse whole-second timestamps, and
+older files may be reverse-ordered. The loader sorts by timestamp with a
+stable source-row tie-break; where timestamps are tied at coarse resolution,
+the true within-second event order cannot be recovered and must not be
+treated as observed.
+
+Linear and inverse size/notional fields retain their native contract units.
+Do not compare size directly across contract types without an explicit unit
+conversion. RPI is optional in older files. The standard L2 book omits RPI,
+so keep RPI prints identifiable when studying visible-book impact.
 
 ## Replay and sample features
 
@@ -111,10 +144,26 @@ H08 or H13, define the sampling clock, target horizon, cost assumptions and
 full comparison family in advance.
 
 Do not merge Bybit book data with Binance trades and treat them as one venue.
-A same-venue executed-trade adapter and timestamp reconciliation are required
-for trade-conditioned impact and flow studies. Cross-venue combinations must
-be framed explicitly as cross-venue research and account for asynchronous
-clocks and venue-specific liquidity.
+A same-venue Bybit linear/inverse trade adapter is now available. The
+microstructure-panel builder uses a backward as-of join on matching-engine
+timestamps where available, falling back to the order-book message timestamp
+for snapshot samples. It retains invalid book samples, enforces monotonic
+alignment time, and applies an explicit maximum staleness tolerance.
+
+    python scripts/build_bybit_microstructure_panel.py \
+      --trade-archive data/raw/bybit_trades/linear/BTCUSDT/BTCUSDT2026-08-01.csv.gz \
+      --book-archive data/raw/bybit_orderbook/linear/BTCUSDT/2026-08-01_BTCUSDT_ob200.data.zip \
+      --bar-seconds 1 \
+      --book-sample-ms 1000 \
+      --depth-levels 20 \
+      --tolerance-ms 1000
+
+Install the data extra for Parquet output. The builder writes a Parquet panel
+and JSON report containing both source SHA-256 hashes, row counts, replay
+diagnostics and join coverage. This is a reproducible measurement panel, not
+a backtest or an alpha result. Cross-venue combinations must still be framed
+explicitly as cross-venue research and account for asynchronous clocks and
+venue-specific liquidity.
 
 The archive's standard L2 feed omits RPI orders and aggregates displayed
 quantity by price. It does not reveal individual order IDs, queue priority,

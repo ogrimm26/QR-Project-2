@@ -397,6 +397,12 @@ def replay_bybit_orderbook(
         row: dict[str, Any] = {
             "timestamp_ms": timestamp,
             "matching_engine_timestamp_ms": matching_timestamp,
+            "alignment_timestamp_ms": (
+                matching_timestamp if matching_timestamp is not None else timestamp
+            ),
+            "alignment_clock": (
+                "matching_engine" if matching_timestamp is not None else "message_fallback"
+            ),
             "symbol": symbol,
             "book_valid": valid,
             "book_update_id": last_update_id,

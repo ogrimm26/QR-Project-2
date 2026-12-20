@@ -91,6 +91,8 @@ def test_replay_applies_deltas_and_computes_l2_metrics():
     assert last["depth_imbalance_1"] == pytest.approx(5 / 9)
     assert last["book_update_id"] == 102
     assert last["matching_engine_timestamp_ms"] == 1199
+    assert last["alignment_timestamp_ms"] == 1199
+    assert last["alignment_clock"] == "matching_engine"
 
 
 def test_update_gap_invalidates_book_until_next_snapshot():
@@ -260,3 +262,14 @@ def test_spot_rejects_unsupported_500_level_archive():
             "BTCUSDT", "2026-08-01", "2026-08-01",
             market="spot", depth="500", session=_FakeSession(b""),
         )
+
+
+def test_snapshot_without_matching_engine_time_uses_message_clock_fallback():
+    event = _snapshot()
+    event["cts"] = None
+    frame, _report = replay_bybit_orderbook(
+        [event], depth_levels=5, sample_every_ms=1
+    )
+
+    assert frame.iloc[0]["alignment_timestamp_ms"] == 1000
+    assert frame.iloc[0]["alignment_clock"] == "message_fallback"
