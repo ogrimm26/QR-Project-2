@@ -47,8 +47,8 @@ The trade-based experiments H01-H04, H07, H09-H10, H16 and H21-H23, and daily ex
 1. Integrate a common execution simulator and cost model across experiments.
 2. Add nested model/feature selection and a global experiment registry to account for researcher degrees of freedom across the full registered hypothesis programme.
 3. Add block-bootstrap confidence intervals and stability analysis by asset, period and regime.
-4. Replace trade-derived resilience proxies with message-level order-book measurements for H01/H03/H09.
-5. Build label-aligned forecasting/evaluation harnesses for H05/H08/H13 once suitable data is connected.
+4. Use the new Bybit L2 archive for visible-depth/spread/replenishment measurements in H01/H03/H09; the trade-derived proxies remain separate and should not be relabelled as order-book impact.
+5. Build label-aligned forecasting/evaluation harnesses for H05/H08/H13 on the new Bybit L2 data tier; archive ingestion is implemented, but empirical tests are not.
 6. Upgrade H11's finite grammar to a nested evolutionary / quality-diversity search, with strict search-budget accounting.
 7. Upgrade H12 from daily OHLCV pooling to learned, training-only microstructure representations and leave-one-asset-out tests.
 8. Calibrate H14 disagreement using a larger ensemble and proper predictive scoring rules.
