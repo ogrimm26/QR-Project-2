@@ -141,6 +141,10 @@ def test_aggregate_trade_bars_preserves_taker_sign_and_rpi_counts(tmp_path):
     assert first["signed_volume"] == 1
     assert first["buy_volume"] == 2
     assert first["sell_volume"] == 1
+    assert first["home_notional"] == 3
+    assert first["signed_home_notional"] == 1
+    assert first["foreign_notional"] == 302
+    assert first["signed_foreign_notional"] == 102
     assert first["trade_count"] == 2
     assert first["rpi_trade_count"] == 1
     assert first["known_non_rpi_trade_count"] == 1
