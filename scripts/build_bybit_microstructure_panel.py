@@ -11,6 +11,7 @@ from alphaforge.bybit_trades import (
     aggregate_bybit_trade_bars,
     load_bybit_trade_archive,
     merge_bybit_trade_bars_with_book,
+    regularize_bybit_trade_bars,
 )
 
 
@@ -42,6 +43,9 @@ def main() -> None:
     trade_bars = aggregate_bybit_trade_bars(
         trades, bar_seconds=args.bar_seconds
     )
+    regular_trade_bars = regularize_bybit_trade_bars(
+        trade_bars, bar_seconds=args.bar_seconds
+    )
     book_features, book_report = load_bybit_orderbook_archive(
         book_path,
         depth_levels=args.depth_levels,
@@ -52,7 +56,7 @@ def main() -> None:
             f"trade/book symbol mismatch: {symbol} vs {book_report.get('symbol')}"
         )
     joined = merge_bybit_trade_bars_with_book(
-        trade_bars,
+        regular_trade_bars,
         book_features,
         tolerance_ms=args.tolerance_ms,
     )
@@ -79,6 +83,8 @@ def main() -> None:
         "book_archive_sha256": _sha256(book_path),
         "trade_rows": len(trades),
         "trade_bar_rows": len(trade_bars),
+        "regularized_trade_bar_rows": len(regular_trade_bars),
+        "seconds_without_prints": int((~regular_trade_bars["trade_bar_observed"]).sum()),
         "book_sample_rows": len(book_features),
         "valid_book_sample_rows": int(book_features["book_valid"].sum()),
         "joined_rows": len(joined),
