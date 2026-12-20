@@ -82,3 +82,12 @@ Do not promote H02 or invert its sign based on this sample. A direction reversal
 - The global 96-test BH correction is reproducible with
   `python scripts/aggregate_h02_economic_runs.py --artifacts-dir <extracted-artifacts> --output-dir artifacts/h02_aggregate`.
 - Protocol: [ALPHA-005 H02 economic protocol](ALPHA_005_H02_ECONOMIC_PROTOCOL.md)
+
+## Dependence-robust sensitivity
+
+The global BY correction across the same 96 predictive comparisons gives a
+minimum adjusted q-value of **1.000** and 0/96 significant comparisons. The
+BH result is already non-significant; BY adds a conservative sensitivity for
+dependence across related model families, assets and horizons. It does not
+repair any invalidity in the underlying circular-shift p-values.
+
