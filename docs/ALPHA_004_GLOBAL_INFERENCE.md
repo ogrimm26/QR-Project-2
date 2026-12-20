@@ -44,11 +44,22 @@ SHA-256 data fingerprints, and the full 48-row comparison grid.
 - `cell_manifest.csv`: cell identity, data fingerprints and time coverage.
 - `aggregate_report.json`: completeness checks and correction-family size.
 
+## Audited result
+
+The eight workflow artifacts were retrieved and checked. All 48 expected
+family-level rows and all 48 finite circular-shift p-values were present.
+An independent recomputation of BH across the full 48-value set gives a
+minimum global q-value of **0.928**, with **0/48** comparisons below 0.05.
+The full table and interpretation are in
+[ALPHA-004 global inference results](ALPHA_004_GLOBAL_INFERENCE_RESULTS.md).
+
+The previously published cell-level q-values are not global q-values and
+must not be used for grid-wide significance claims.
+
 ## Interpretation boundary
 
 This correction covers only the ALPHA-004 artifacts supplied to the
 aggregator. It does not correct for H22 variants or other research decisions
 that were not registered in this grid, and it does not convert an exploratory
-post-hoc ablation into confirmatory evidence. The existing ALPHA-004 result
-tables report cell-local q-values; they must not be described as globally
-adjusted until the aggregation has been run and its output reviewed.
+post-hoc ablation into confirmatory evidence. The cell-local q-values are
+descriptive and must not be used for family-wide claims.
