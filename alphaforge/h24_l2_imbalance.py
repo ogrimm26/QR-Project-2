@@ -189,8 +189,8 @@ def run_h24_l2_imbalance_suite(
                         "family": family,
                         "horizon_bars": horizon_bars,
                         "fold": fold_id,
-                        "train_rows": int(len(train_index)),
-                        "test_rows": int(len(test_index)),
+                        "train_rows": len(train_index)),
+                        "test_rows": len(test_index)),
                         "status": "insufficient_valid_rows",
                     })
                     continue
@@ -215,8 +215,8 @@ def run_h24_l2_imbalance_suite(
                     "family": family,
                     "horizon_bars": horizon_bars,
                     "fold": fold_id,
-                    "train_rows": int(len(train_index)),
-                    "test_rows": int(len(test_index)),
+                    "train_rows": len(train_index)),
+                    "test_rows": len(test_index)),
                     "status": "completed",
                 })
 
@@ -318,7 +318,7 @@ def run_h24_l2_imbalance_suite(
         row["global_by_q_value"] = float(by_q)
 
     diagnostics = {
-        "panel_rows": int(len(frame)),
+        "panel_rows": len(frame)),
         "valid_book_share": float(frame["book_valid"].mean()),
         "trade_bar_observed_share": (
             float(frame["trade_bar_observed"].mean())
@@ -336,7 +336,7 @@ def run_h24_l2_imbalance_suite(
         "hypothesis": "H24",
         "symbol": symbol,
         "bar_seconds": bar_seconds,
-        "horizons_bars": list(sorted(horizons_bars)),
+        "horizons_bars": sorted(horizons_bars),
         "depth_bands": list(depth_bands),
         "model_families": list(families),
         "result_count": len(result_rows),
