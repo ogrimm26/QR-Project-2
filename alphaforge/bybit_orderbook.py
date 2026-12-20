@@ -125,7 +125,8 @@ def download_bybit_orderbook_archives(
     end = date.fromisoformat(end_date)
     if start > end:
         raise ValueError("start_date must not be after end_date")
-    if market == "spot" and depth == 500:
+    depth_value = None if depth == "auto" else int(depth)
+    if market == "spot" and depth_value == 500:
         raise ValueError("Bybit spot archive depth is 200 levels")
 
     client = session or requests.Session()
@@ -238,6 +239,19 @@ def download_bybit_orderbook_archives(
         )
         day += timedelta(days=1)
 
+    run_manifest = {
+        "provider": "Bybit public historical order-book archive",
+        "symbol": symbol,
+        "market": market,
+        "start_date_inclusive": start.isoformat(),
+        "end_date_inclusive": end.isoformat(),
+        "requested_depth": depth,
+        "results": results,
+    }
+    (destination / "download_run.json").write_text(
+        json.dumps(run_manifest, indent=2, sort_keys=True, allow_nan=False) + "\\n",
+        encoding="utf-8",
+    )
     return results
 
 
