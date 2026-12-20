@@ -117,9 +117,11 @@ q-values.
     python scripts/build_bybit_microstructure_panel.py --trade-archive <trade.csv.gz> --book-archive <book.data.zip> --bar-seconds 1 --book-sample-ms 1000 --depth-levels 20 --tolerance-ms 1000
 
 Then load the resulting Parquet panel and call
-alphaforge.h24_l2_imbalance.run_h24_l2_imbalance_suite. The returned prediction
-frame contains timestamped OOS predictions; the report contains global
-inference, paired comparisons and fold diagnostics.
+alphaforge.h24_l2_imbalance.run_h24_l2_imbalance_suite. The dashboard also
+accepts the Parquet panel directly, renders OOS IC comparisons and a paired
+incremental-IC heatmap, and can append the result to the immutable experiment
+ledger. The returned prediction frame contains timestamped OOS predictions;
+the report contains global inference, paired comparisons and fold diagnostics.
 
 ## Current status
 
