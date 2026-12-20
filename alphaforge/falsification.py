@@ -72,3 +72,24 @@ def benjamini_hochberg(p_values) -> np.ndarray:
     restored[order] = adjusted
     result[valid] = restored
     return result
+
+def benjamini_yekutieli(p_values) -> np.ndarray:
+    """Benjamini-Yekutieli adjusted p-values under arbitrary test dependence.
+
+    The BY procedure multiplies BH adjusted p-values by the harmonic factor
+    H_m = sum(1 / i, i=1..m), where m is the number of finite p-values. It
+    controls the false-discovery rate under arbitrary dependence, assuming
+    the individual p-values are themselves valid. Missing values are
+    preserved, matching benjamini_hochberg.
+    """
+    p = np.asarray(p_values, dtype=float)
+    adjusted = benjamini_hochberg(p)
+    valid_count = int(np.isfinite(p).sum())
+    if valid_count == 0:
+        return adjusted
+    dependence_factor = float(np.sum(1.0 / np.arange(1, valid_count + 1)))
+    adjusted[np.isfinite(adjusted)] = np.minimum(
+        adjusted[np.isfinite(adjusted)] * dependence_factor,
+        1.0,
+    )
+    return adjusted
