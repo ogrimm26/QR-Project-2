@@ -267,7 +267,7 @@ def test_spot_rejects_unsupported_500_level_archive():
 def test_snapshot_without_matching_engine_time_uses_message_clock_fallback():
     event = _snapshot()
     event["cts"] = None
-    frame, report = replay_bybit_orderbook(
+    frame, _report = replay_bybit_orderbook(
         [event], depth_levels=5, sample_every_ms=1
     )
 
