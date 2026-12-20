@@ -74,6 +74,8 @@ def test_h22_aggregation_corrects_across_all_cells_and_families(tmp_path):
     assert summary["report_count"] == 2
     assert summary["predictive_comparison_count"] == 12
     assert summary["finite_p_value_count"] == 12
+    assert summary["global_by_significant_count"] == 0
+    assert (predictive["global_by_q_value"] >= predictive["global_bh_q_value"]).all()
     assert summary["global_bh_significant_count"] == int(
         (predictive["global_bh_q_value"] < 0.05).sum()
     )
