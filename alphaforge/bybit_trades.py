@@ -439,8 +439,12 @@ def aggregate_bybit_trade_bars(
         unknown_rpi_signed_volume=("unknown_rpi_signed_size", "sum"),
     ).reset_index()
     bars = bars.rename(columns={"bar_timestamp_ms": "timestamp_ms"})
+    bars["bar_end_timestamp_ms"] = bars["timestamp_ms"] + bar_ms
     bars["timestamp_utc"] = pd.to_datetime(
         bars["timestamp_ms"], unit="ms", utc=True
+    )
+    bars["bar_end_timestamp_utc"] = pd.to_datetime(
+        bars["bar_end_timestamp_ms"], unit="ms", utc=True
     )
     bars["bar_seconds"] = bar_seconds
     return bars
@@ -451,19 +455,28 @@ def merge_bybit_trade_bars_with_book(
     book_features: pd.DataFrame,
     *,
     tolerance_ms: int = 1000,
+    trade_time_column: str | None = None,
 ) -> pd.DataFrame:
     """Causally attach the most recent Bybit L2 state to same-venue trade bars.
 
-    Matching uses book alignment_timestamp_ms (matching-engine time when
-    available, otherwise the message timestamp) and a backward as-of join.
-    Invalid book samples are retained so stale pre-gap depth cannot leak
-    forward through an update gap.
+    By default, bars are joined at bar_end_timestamp_ms because bar flow is
+    only known after the interval closes. Matching uses book alignment time
+    (matching-engine time when available, otherwise message time) and a
+    backward as-of join. Invalid book samples are retained so stale pre-gap
+    depth cannot leak forward through an update gap.
     """
     if tolerance_ms < 0:
         raise ValueError("tolerance_ms must be non-negative")
     if trade_bars.empty or book_features.empty:
         return pd.DataFrame()
     required_trades = {"timestamp_ms", "symbol"}
+    if trade_time_column is None:
+        trade_time_column = (
+            "bar_end_timestamp_ms"
+            if "bar_end_timestamp_ms" in trade_bars else "timestamp_ms"
+        )
+    if trade_time_column not in trade_bars:
+        raise ValueError(f"trade bars missing decision time column {trade_time_column}")
     required_book = {"alignment_timestamp_ms", "symbol", "book_valid"}
     if missing := required_trades.difference(trade_bars.columns):
         raise ValueError(f"trade bars missing columns: {sorted(missing)}")
@@ -484,7 +497,7 @@ def merge_bybit_trade_bars_with_book(
     if pd.Series(alignment_times).duplicated().any():
         raise ValueError("book alignment timestamps must be unique after sampling")
 
-    left = trade_bars.sort_values("timestamp_ms", kind="mergesort").copy()
+    left = trade_bars.sort_values(trade_time_column, kind="mergesort").copy()
     right = book_features.sort_values(
         "alignment_timestamp_ms", kind="mergesort"
     ).copy()
@@ -494,15 +507,16 @@ def merge_bybit_trade_bars_with_book(
     merged = pd.merge_asof(
         left,
         right,
-        left_on="timestamp_ms",
+        left_on=trade_time_column,
         right_on="book_timestamp_ms",
         by="symbol",
         direction="backward",
         tolerance=tolerance_ms,
         suffixes=("_trade", "_book"),
     )
+    merged["decision_timestamp_ms"] = merged[trade_time_column]
     merged["book_age_ms"] = (
-        merged["timestamp_ms"] - merged["book_timestamp_ms"]
+        merged["decision_timestamp_ms"] - merged["book_timestamp_ms"]
     )
     merged["book_valid"] = merged["book_valid"].fillna(False).astype(bool)
     return merged
