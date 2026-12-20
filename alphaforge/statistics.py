@@ -218,6 +218,8 @@ def paired_block_bootstrap_ic_difference(
         )
 
     estimate = delta(sample_matrix)
+    if not np.isfinite(estimate):
+        raise ValueError("paired IC difference is undefined for the supplied predictions")
     rng = np.random.default_rng(random_state)
     draws = [
         value for _ in range(n_bootstrap)
