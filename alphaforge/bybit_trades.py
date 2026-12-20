@@ -379,7 +379,9 @@ def aggregate_bybit_trade_bars(
     required = {
         "timestamp_ms", "timestamp_us", "symbol", "side", "price",
         "size", "signed_size", "aggressor_sign", "trade_id", "grossValue",
-        "signed_gross_value", "RPI", "is_rpi", "archive_row",
+        "signed_gross_value", "homeNotional", "signed_home_notional",
+        "foreignNotional", "signed_foreign_notional", "RPI", "is_rpi",
+        "archive_row",
     }
     missing = required.difference(trades.columns)
     if missing:
