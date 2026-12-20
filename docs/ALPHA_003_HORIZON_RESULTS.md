@@ -31,6 +31,16 @@ The multi-bar execution implementation is tested independently. Each forecast co
 
 No family produced positive base-cost net returns in any cell.
 
+## Suite-wide multiple-testing audit
+
+The cell-level q-values above do not correct across the complete horizon
+grid. A single BH correction across all eight cells and five reported series
+covers 40 finite p-values: **0/40 survive q < 0.05**, and the minimum global
+q-value is **0.960**. The raw p-value of 0.030 for H21 at BTC August H10
+becomes q=0.960 across the full grid. H22's best global q-value is also 0.960.
+See the [ALPHA-002/003 global inference audit](ALPHA_002_003_GLOBAL_INFERENCE.md)
+for the complete table, provenance checks and reproduction command.
+
 ## H22 cell-level diagnostics
 
 H22 is shown separately because it has the strongest average IC among the new families.

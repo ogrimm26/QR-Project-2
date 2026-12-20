@@ -29,7 +29,7 @@ The archive-fetch command is an example for downloading a short sample. Check th
 
 ## Research suite
 
-The current executable suite covers H01–H04, H06–H07, H09–H12, H14–H17, H20 and H21–H23. H05, H08, H13, H18 and H19 are data-gated or feature-only and must not be described as completed return-prediction experiments.
+The current executable suite covers H01–H04, H06–H07, H09–H12, H14–H17, H20 and H21–H23. The ALPHA-002/003 suite-wide inference audit applies one BH correction across all asset-period-horizon cells, not only within individual runs; see [the global inference audit](docs/ALPHA_002_003_GLOBAL_INFERENCE.md). H05, H08, H13, H18 and H19 are data-gated or feature-only and must not be described as completed return-prediction experiments.
 
 | Study | Research question / measurement |
 |---|---|
