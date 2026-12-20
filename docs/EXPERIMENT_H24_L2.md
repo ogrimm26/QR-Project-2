@@ -64,8 +64,8 @@ lags as fixed time intervals when they are not.
 
 | Family | Information set |
 |---|---|
-| price_only | 1/5/10-bar mid returns, 10-bar realised volatility, spread and book age |
-| trade_flow | price_only plus signed volume, non-RPI/unknown-RPI signed volume, signed trade count, log volume and log trade count |
+| price_quote | 1/5/10-bar mid returns, 10-bar realised volatility, spread and book age |
+| trade_flow | price_quote plus signed volume, non-RPI/unknown-RPI signed volume, signed trade count, log volume and log trade count |
 | H24_depth_1 | trade_flow plus 1-level depth imbalance and microprice basis |
 | H24_depth_5 | trade_flow plus 5-level depth imbalance and microprice basis |
 | H24_depth_10 | trade_flow plus 10-level depth imbalance and microprice basis |
