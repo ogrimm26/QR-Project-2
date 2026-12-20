@@ -199,8 +199,6 @@ def aggregate_h02_artifacts(
         )
     predictive["global_bh_q_value"] = benjamini_hochberg(p_values)
     predictive["global_by_q_value"] = benjamini_yekutieli(p_values)
-    predictive["global_by_q_value"] = benjamini_yekutieli(p_values)
-    predictive["global_by_q_value"] = benjamini_yekutieli(p_values)
 
     economic = pd.concat(economic_frames, ignore_index=True)
     predictive_summary = (
@@ -215,6 +213,7 @@ def aggregate_h02_artifacts(
                 "global_by_q_value", lambda values: int((values < 0.05).sum())
             ),
             mean_global_q=("global_bh_q_value", "mean"),
+            mean_global_by_q=("global_by_q_value", "mean"),
         )
     )
     economic_summary = (
