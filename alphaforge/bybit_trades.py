@@ -455,6 +455,16 @@ def merge_bybit_trade_bars_with_book(
     if len(trade_symbols) != 1 or trade_symbols != book_symbols:
         raise ValueError("trade bars and order book must contain the same single symbol")
 
+    alignment_times = pd.to_numeric(
+        book_features["alignment_timestamp_ms"], errors="coerce"
+    ).to_numpy(dtype=float)
+    if not np.isfinite(alignment_times).all():
+        raise ValueError("book alignment timestamps must be finite")
+    if np.any(np.diff(alignment_times) < 0):
+        raise ValueError("book alignment timestamps must be monotonic in replay order")
+    if pd.Series(alignment_times).duplicated().any():
+        raise ValueError("book alignment timestamps must be unique after sampling")
+
     left = trade_bars.sort_values("timestamp_ms", kind="mergesort").copy()
     right = book_features.sort_values(
         "alignment_timestamp_ms", kind="mergesort"
