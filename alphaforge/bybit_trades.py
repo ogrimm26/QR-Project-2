@@ -466,7 +466,9 @@ def regularize_bybit_trade_bars(
         raise ValueError("bar_seconds must be positive")
     if trade_bars.empty:
         return pd.DataFrame()
-    required = {"timestamp_ms", "bar_end_timestamp_ms", "symbol", "trade_count"}
+    required = {
+        "timestamp_ms", "bar_end_timestamp_ms", "symbol", "trade_count", "bar_seconds"
+    }
     if missing := required.difference(trade_bars.columns):
         raise ValueError(f"trade bars missing columns: {sorted(missing)}")
     symbols = set(trade_bars["symbol"].dropna().astype(str))
