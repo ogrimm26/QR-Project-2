@@ -104,7 +104,7 @@ def _feature_families(depth_bands: tuple[int, ...]) -> dict[str, list[str]]:
         "unknown_rpi_signed_volume", "signed_trade_count",
         "log_volume", "log_trade_count",
     ]
-    families = {"price_only": price, "trade_flow": flow}
+    families = {"price_quote": price, "trade_flow": flow}
     for band in depth_bands:
         families[f"H24_depth_{band}"] = flow + [
             f"depth_imbalance_{band}", "microprice_basis_points",
@@ -282,7 +282,7 @@ def run_h24_l2_imbalance_suite(
         )
         price_comparisons = paired_oos_comparisons(
             subset,
-            baseline="price_only",
+            baseline="price_quote",
             horizon=horizon_bars,
             n_bootstrap=n_bootstrap,
             random_state=random_state,
@@ -349,7 +349,7 @@ def run_h24_l2_imbalance_suite(
         "fold_diagnostics": fold_diagnostics,
         "results": result_rows,
         "paired_comparisons_vs_trade_flow": paired_vs_flow,
-        "paired_comparisons_vs_price_only": paired_vs_price,
+        "paired_comparisons_vs_price_quote": paired_vs_price,
         "primary_inference_scope": (
             "Benjamini-Hochberg and Benjamini-Yekutieli cover the complete "
             "depth-band × horizon paired OOS comparison grid versus trade_flow "
