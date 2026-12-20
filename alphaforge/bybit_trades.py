@@ -260,6 +260,8 @@ def _normalise_trade_chunk(
     data["timestamp_us"] = timestamp_us_float.astype(np.int64)
     data["timestamp_ms"] = data["timestamp_us"] // 1_000
 
+    if data["symbol"].isna().any():
+        raise ValueError("trade symbol must be present")
     symbols = data["symbol"].astype(str).str.upper()
     if symbols.nunique() != 1:
         raise ValueError("one Bybit trade archive must contain exactly one symbol")
