@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from alphaforge.falsification import benjamini_hochberg
+from alphaforge.falsification import benjamini_hochberg, benjamini_yekutieli
 from alphaforge.research_registry import load_manifest
 
 
@@ -373,7 +373,7 @@ def list_runs(path: str | Path, *, limit: int | None = 100) -> list[dict[str, An
 
 
 def ledger_test_results(path: str | Path, *, limit: int | None = None) -> list[dict[str, Any]]:
-    """Recompute global and family BH adjustments over all stored p-value fields."""
+    """Recompute global and family BH/BY adjustments over stored p-value fields."""
     records = []
     trials = list_trials(path)
     trial_by_run = {
@@ -413,16 +413,22 @@ def ledger_test_results(path: str | Path, *, limit: int | None = None) -> list[d
                 "test_path": "/".join(location),
                 "p_value": p_value,
             })
-    adjusted = benjamini_hochberg([record["p_value"] for record in records])
-    for record, q_value in zip(records, adjusted):
+    p_values = [record["p_value"] for record in records]
+    adjusted = benjamini_hochberg(p_values)
+    dependence_adjusted = benjamini_yekutieli(p_values)
+    for record, q_value, by_q_value in zip(records, adjusted, dependence_adjusted):
         record["ledger_bh_q_value_global"] = float(q_value)
+        record["ledger_by_q_value_global"] = float(by_q_value)
     family_groups = {}
     for index, record in enumerate(records):
         family_groups.setdefault(record["family_id"], []).append(index)
     for indices in family_groups.values():
-        family_q = benjamini_hochberg([records[index]["p_value"] for index in indices])
-        for index, q_value in zip(indices, family_q):
+        family_p_values = [records[index]["p_value"] for index in indices]
+        family_q = benjamini_hochberg(family_p_values)
+        family_by_q = benjamini_yekutieli(family_p_values)
+        for index, q_value, by_q_value in zip(indices, family_q, family_by_q):
             records[index]["ledger_bh_q_value_family"] = float(q_value)
+            records[index]["ledger_by_q_value_family"] = float(by_q_value)
     return records
 
 
