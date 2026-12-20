@@ -30,7 +30,15 @@ Each cell produced approximately 10,080 event-time bars and 7,198 OOS observatio
 
 No BH-adjusted q-value is below 0.05. The block-bootstrap confidence intervals for all standalone IC estimates include zero. Positive IC signs are not stable enough to establish a repeatable effect: H21 is positive in three cells, H22 in all four but close to zero, and H23 in two.
 
-### Paired comparisons against the baseline
+### Suite-wide multiple-testing audit
+
+The q-values in the cell table above are local to their individual runs.
+Recomputing BH once across all four cells and all five reported series gives
+20 finite p-values, no globally significant comparison, and a minimum global
+q-value of 0.580. The full family-level summary and reproducible aggregator
+are documented in the [ALPHA-002/003 global inference audit](ALPHA_002_003_GLOBAL_INFERENCE.md).
+
+## Paired comparisons against the baseline
 
 - H21: no positive paired improvement is consistent across the four cells; every paired interval includes zero.
 - H22: no consistent paired improvement; it is significantly worse than baseline in ETH August.
