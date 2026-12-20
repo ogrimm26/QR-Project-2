@@ -97,6 +97,8 @@ def test_ledger_bh_adjustment_spans_registered_runs(tmp_path):
     assert len(list_runs(path, limit=None)) == 3
     q_values = sorted(item["ledger_bh_q_value_global"] for item in results)
     assert np.allclose(q_values, [0.03, 0.04, 0.04])
+    by_values = sorted(item["ledger_by_q_value_global"] for item in results)
+    assert np.allclose(by_values, [0.055, 0.07333333333333333, 0.07333333333333333])
 
 
 def test_ledger_serializes_numpy_scalar_metrics(tmp_path):
@@ -266,8 +268,12 @@ def test_ledger_bh_uses_exact_preregistered_trial_family(tmp_path):
     assert np.allclose(
         [item["ledger_bh_q_value_family"] for item in flow], [0.02, 0.04]
     )
+    assert np.allclose(
+        [item["ledger_by_q_value_family"] for item in flow], [0.03, 0.06]
+    )
     assert all(item["trial_id"] for item in results)
     assert all("ledger_bh_q_value_global" in item for item in results)
+    assert all("ledger_by_q_value_global" in item for item in results)
 
 
 def test_legacy_runs_are_explicitly_unregistered_in_multiplicity_view(tmp_path):
