@@ -61,6 +61,8 @@ def _validate_regular_panel(panel: pd.DataFrame) -> tuple[pd.DataFrame, int, str
     ).to_numpy(dtype=float)
     if not np.isfinite(timestamps).all():
         raise ValueError("decision timestamps must be finite")
+    if not np.equal(timestamps, np.floor(timestamps)).all():
+        raise ValueError("decision timestamps must be integer milliseconds")
     if np.any(np.diff(timestamps) != bar_seconds * 1000):
         raise ValueError("H24 input must be a complete regular bar-end grid")
     if frame["decision_timestamp_ms"].duplicated().any():
@@ -128,12 +130,18 @@ def run_h24_l2_imbalance_suite(
     purged by the forward-return horizon, and preprocessing is fitted inside
     each training fold by the Ridge pipeline.
     """
-    if not depth_bands or len(set(depth_bands)) != len(depth_bands):
-        raise ValueError("depth_bands must be non-empty and unique")
+    if (
+        not depth_bands or len(set(depth_bands)) != len(depth_bands)
+        or any(not isinstance(band, (int, np.integer)) for band in depth_bands)
+    ):
+        raise ValueError("depth_bands must be non-empty, unique integers")
     if any(band not in DEFAULT_DEPTH_BANDS for band in depth_bands):
         raise ValueError(f"depth_bands must be selected from {DEFAULT_DEPTH_BANDS}")
-    if not horizons_bars or len(set(horizons_bars)) != len(horizons_bars):
-        raise ValueError("horizons_bars must be non-empty and unique")
+    if (
+        not horizons_bars or len(set(horizons_bars)) != len(horizons_bars)
+        or any(not isinstance(horizon, (int, np.integer)) for horizon in horizons_bars)
+    ):
+        raise ValueError("horizons_bars must be non-empty, unique integers")
     if any(horizon < 1 for horizon in horizons_bars):
         raise ValueError("horizons_bars must be positive")
     if n_splits < 2 or min_train_bars < 20:
