@@ -1,19 +1,16 @@
 """Bybit linear/inverse public trade archive ingestion and bar aggregation."""
 from __future__ import annotations
 
-from collections.abc import Iterable
 from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 import gzip
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import re
 import time
 from typing import Any
-import zipfile
 
 import numpy as np
 import pandas as pd
@@ -280,13 +277,15 @@ def _normalise_trade_chunk(
     data["aggressor_sign"] = sides.map({"buy": 1, "sell": -1}).astype("int8")
 
     for column in ("size", "price"):
-        data[column] = pd.to_numeric(data[column], errors="coerce")
+        data[column] = pd.to_numeric(data[column], errors="coerce").astype(float)
         values = data[column].to_numpy(dtype=float)
         if not np.isfinite(values).all() or (values <= 0).any():
             raise ValueError(f"trade {column} values must be finite and positive")
 
+    if data["trdMatchID"].isna().any():
+        raise ValueError("trade match IDs must be present")
     data["trade_id"] = data["trdMatchID"].astype(str).str.strip()
-    if data["trade_id"].isna().any() or data["trade_id"].eq("").any():
+    if data["trade_id"].eq("").any():
         raise ValueError("trade match IDs must be present")
     data["archive_row"] = np.arange(row_offset, row_offset + len(data), dtype=np.int64)
 
@@ -377,7 +376,7 @@ def aggregate_bybit_trade_bars(
         raise ValueError("bar_seconds must be positive")
     required = {
         "timestamp_ms", "timestamp_us", "symbol", "side", "price",
-        "size", "signed_size", "aggressor_sign", "grossValue",
+        "size", "signed_size", "aggressor_sign", "trade_id", "grossValue",
         "signed_gross_value", "RPI", "is_rpi", "archive_row",
     }
     missing = required.difference(trades.columns)
