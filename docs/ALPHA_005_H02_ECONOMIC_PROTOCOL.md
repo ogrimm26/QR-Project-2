@@ -91,3 +91,11 @@ row-level global q-values and economic summary. Cell-local q-values are
 retained as diagnostics only; the global q-value is the relevant correction
 for ALPHA-005-wide statements. The correction still covers only the frozen
 ALPHA-005 grid, not unregistered researcher degrees of freedom.
+
+## Dependence sensitivity
+
+The H02 aggregator exports both global BH and BY q-values. BY is a
+conservative adjustment for arbitrary dependence among tests, conditional on
+valid marginal p-values. It should be reported alongside BH when comparing
+related model families, assets and horizons. Neither adjustment captures
+unregistered research decisions or repairs a misspecified null test.
