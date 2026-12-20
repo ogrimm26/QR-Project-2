@@ -193,8 +193,6 @@ def aggregate_flow_grid(
         )
     predictive["global_bh_q_value"] = benjamini_hochberg(p_values)
     predictive["global_by_q_value"] = benjamini_yekutieli(p_values)
-    predictive["global_by_q_value"] = benjamini_yekutieli(p_values)
-    predictive["global_by_q_value"] = benjamini_yekutieli(p_values)
 
     economic = pd.concat(economic_frames, ignore_index=True)
     predictive_summary = (
@@ -204,6 +202,9 @@ def aggregate_flow_grid(
             positive_ic_cells=("spearman_ic", lambda values: int((values > 0).sum())),
             best_global_q=("global_bh_q_value", "min"),
             mean_global_q=("global_bh_q_value", "mean"),
+            best_global_by_q=("global_by_q_value", "min"),
+            mean_global_by_q=("global_by_q_value", "mean"),
+            mean_global_by_q=("global_by_q_value", "mean"),
             globally_significant_cells=(
                 "global_bh_q_value", lambda values: int((values < 0.05).sum())
             ),
