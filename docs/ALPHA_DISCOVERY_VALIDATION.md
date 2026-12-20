@@ -95,6 +95,40 @@ promotion gates.
 | [FactorEngine](https://arxiv.org/abs/2603.16365) | Separates factor-logic revision from parameter tuning and records experience from failed attempts. | Keep logic changes and parameter variants as separate registered trial dimensions. |
 | [The Price Impact of Order Book Events](https://doi.org/10.1093/jjfinec/nbt003) | Order-flow imbalance and depth as a microstructure mechanism. | Keep H24's depth-normalised incremental-information comparison against trade-flow baselines; require real same-venue book data for empirical claims. |
 
+## H24 follow-up candidate: disjoint depth-shell alpha (proposed H25)
+
+The current Bybit pipeline emits cumulative top-1/5/10/20 quantity imbalance.
+That is not equivalent to measuring independent depth shells. A useful next
+experiment is to compute buy/sell *notional* within disjoint bands such as
+L1, L2-L5, L6-L10, L11-L50 and L51-L100, then normalize each band:
+
+\[
+I_{a:b,t} =
+\frac{\sum_{i=a}^{b} p^{bid}_{i,t}q^{bid}_{i,t}
+      -\sum_{i=a}^{b} p^{ask}_{i,t}q^{ask}_{i,t}}
+     {\sum_{i=a}^{b} p^{bid}_{i,t}q^{bid}_{i,t}
+      +\sum_{i=a}^{b} p^{ask}_{i,t}q^{ask}_{i,t}}
+\]
+
+This aligns the measurement more closely with Gupta and Kumar (2025), who use
+NSE order-book and trade-book data from 2014–2018 and report that deeper levels
+contribute to short-horizon price discovery after controlling for returns,
+volume and trade imbalance. Their market and sampling design are not the same
+as Bybit linear derivatives, so this is motivation for replication, not an
+assumption that the result transfers.
+
+**Proposed H25 validation contract:** add disjoint shell features using actual
+level prices and quantities; verify shell sums are disjoint and reconcile to
+cumulative totals; test each band under a synthetic planted-only-in-that-band
+signal; include zero-depth, truncated-book, crossed-book and stale/invalid
+snapshot cases; test prefix causality and future perturbation; compare each
+shell with L1, cumulative H24 features and same-venue trade-flow on identical
+timestamps and targets; apply one correction across the complete
+asset × shell × horizon × specification family. The current replayer can be
+configured for up to 500 levels, but its published features presently stop at
+cumulative top-20. H25 therefore requires an explicit feature-builder change
+and its own synthetic tests before any empirical claims.
+
 ## Relevant methodological papers
 
 - Bailey and López de Prado, [The Deflated Sharpe Ratio](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2460551): selection-aware Sharpe interpretation under multiple trials and non-normality.
@@ -102,6 +136,7 @@ promotion gates.
 - Arian et al. (2024), [Backtest overfitting in the machine learning era](https://doi.org/10.1016/j.knosys.2024.112477): controlled comparisons of OOS validation methods; use its synthetic controlled-experiment framing, not a universal claim that one splitter always dominates.
 - Cont, Kukanov and Stoikov (2014), [The Price Impact of Order Book Events](https://doi.org/10.1093/jjfinec/nbt003): empirical link between order-flow imbalance, price changes and market depth.
 - Tripathi, Dixit and Vipul (2021), [Information content of order imbalance in an order-driven market: Indian Evidence](https://doi.org/10.1016/j.frl.2020.101863): a useful Indian-market motivation; the reported horizon dependence should be treated as a hypothesis to replicate, not imported as a QR2 result.
+- Gupta and Kumar (2025), [Information Content of an Open Limit-Order Book: Indian Evidence](https://doi.org/10.37625/abr.28.1.34-64): uses NSE order-book and trade-book data, separates L1, L2–L5, L6–L10, L11–L50 and L51–L100 bands, and reports incremental short-horizon information from deeper levels. This motivates the proposed disjoint-shell H25 replication above; it is not evidence about Bybit.
 
 ## Claim discipline
 
