@@ -459,10 +459,11 @@ def merge_bybit_trade_bars_with_book(
 ) -> pd.DataFrame:
     """Causally attach the most recent Bybit L2 state to same-venue trade bars.
 
-    Matching uses book alignment_timestamp_ms (matching-engine time when
-    available, otherwise the message timestamp) and a backward as-of join.
-    Invalid book samples are retained so stale pre-gap depth cannot leak
-    forward through an update gap.
+    By default, bars are joined at bar_end_timestamp_ms because bar flow is
+    only known after the interval closes. Matching uses book alignment time
+    (matching-engine time when available, otherwise message time) and a
+    backward as-of join. Invalid book samples are retained so stale pre-gap
+    depth cannot leak forward through an update gap.
     """
     if tolerance_ms < 0:
         raise ValueError("tolerance_ms must be non-negative")
