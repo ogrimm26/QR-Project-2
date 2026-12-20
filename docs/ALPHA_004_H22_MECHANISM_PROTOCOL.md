@@ -49,10 +49,14 @@ stability is not a causal effect or an independent significance test.
 
 ## Evaluation
 
-Report pooled OOS Spearman IC, block-bootstrap intervals, circular-shift
-p-values and BH-adjusted q-values across all six families. Paired OOS IC
-differences are computed against both the price-only baseline and linear-flow
-baseline on matched timestamps and targets.
+Each cell report contains pooled OOS Spearman IC, block-bootstrap intervals,
+circular-shift p-values and cell-local BH values across its six families.
+Those cell-local values are descriptive only for the full eight-cell study.
+The complete ALPHA-004 family contains 48 cell × feature-family comparisons;
+run [the global inference aggregator](ALPHA_004_GLOBAL_INFERENCE.md) to
+recompute BH once across all 48 p-values. Paired OOS IC differences are
+computed against both the price-only baseline and linear-flow baseline on
+matched timestamps and targets.
 
 The economic screen separately reports gross/net returns, turnover, drawdown
 and cost drag under all three cost scenarios. A positive gross result is not
