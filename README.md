@@ -166,7 +166,7 @@ The ALPHA-002 replication across BTC/USDT and ETH/USDT in August and September f
 ALPHA-003 tests five- and ten-bar horizons with matching overlapping holding cohorts. Ten-bar cohorts reduce turnover but do not produce positive net returns. See the [horizon protocol](docs/ALPHA_003_HORIZON_PROTOCOL.md) and [horizon results](docs/ALPHA_003_HORIZON_RESULTS.md).
 
 
-ALPHA-004 isolates H22 buy/sell, volatility and tail interactions with fold-level coefficient diagnostics. The results do not establish a robust mechanism; see the [H22 ablation protocol](docs/ALPHA_004_H22_MECHANISM_PROTOCOL.md) and [results](docs/ALPHA_004_H22_MECHANISM_RESULTS.md).
+ALPHA-004 isolates H22 buy/sell, volatility and tail interactions with fold-level coefficient diagnostics. The results do not establish a robust mechanism. Its cell-level BH values are not a global correction across the eight-cell grid; use the [global inference audit](docs/ALPHA_004_GLOBAL_INFERENCE.md), [global results](docs/ALPHA_004_GLOBAL_INFERENCE_RESULTS.md), and aggregator. See the [H22 ablation protocol](docs/ALPHA_004_H22_MECHANISM_PROTOCOL.md) and [results](docs/ALPHA_004_H22_MECHANISM_RESULTS.md).
 
 
 ALPHA-005 evaluates the existing H02 trade-sign entropy programme with execution-aligned targets, matched economic screens against momentum and flow, and a global 96-test BH correction. No candidate passed; see the [H02 economic protocol](docs/ALPHA_005_H02_ECONOMIC_PROTOCOL.md) and [results](docs/ALPHA_005_H02_ECONOMIC_RESULTS.md).
