@@ -92,6 +92,28 @@ def test_symbolic_discovery_selects_on_train_and_returns_oos_predictions():
         item["inner_fold_count"] >= 1
         for item in report["selected_expressions"]
     )
+    budget = report["search_budget"]
+    assert report["grammar_version"] == "h11_finite_ohlcv_v1"
+    assert len(report["grammar_sha256"]) == 64
+    assert budget["grammar_sha256"] == report["grammar_sha256"]
+    assert budget["grammar_size"] == report["grammar_size"]
+    assert budget["grammar_size"] == len(report["grammar_manifest"])
+    assert budget["candidate_proposals"] == (
+        budget["grammar_size"] * budget["outer_folds_attempted"]
+    )
+    assert budget["candidate_fold_attempts"] == sum(
+        row["candidate_fold_attempts"] for row in report["candidate_audit"]
+    )
+    assert budget["valid_candidate_fold_scores"] == sum(
+        candidate["inner_fold_count"]
+        for row in report["candidate_audit"]
+        for candidate in row["candidate_scores"]
+    )
+    assert all(
+        row["scored_candidate_count"] + row["rejected_candidate_count"]
+        == report["grammar_size"]
+        for row in report["candidate_audit"]
+    )
     # This generator has no predictive relationship between past features
     # and future returns. Discovery should not turn selection into evidence.
     assert abs(report["oos_spearman_ic"]) < 0.30
@@ -147,6 +169,8 @@ def test_future_data_perturbation_cannot_change_first_oos_fold():
         original_report["selected_expressions"]
         == repeated_report["selected_expressions"]
     )
+    assert original_report["candidate_audit"] == repeated_report["candidate_audit"]
+    assert original_report["search_budget"] == repeated_report["search_budget"]
 
     columns = ["timestamp", "family", "expression", "prediction", "target"]
     original_first_fold = (
