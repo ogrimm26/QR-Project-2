@@ -91,6 +91,8 @@ def test_replay_applies_deltas_and_computes_l2_metrics():
     assert last["depth_imbalance_1"] == pytest.approx(5 / 9)
     assert last["book_update_id"] == 102
     assert last["matching_engine_timestamp_ms"] == 1199
+    assert last["alignment_timestamp_ms"] == 1199
+    assert last["alignment_clock"] == "matching_engine"
 
 
 def test_update_gap_invalidates_book_until_next_snapshot():
