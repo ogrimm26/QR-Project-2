@@ -200,3 +200,23 @@ Non-consecutive dates are rejected rather than silently filling a long
 unobserved gap with synthetic zero-trade bars. Build separate panels for
 disjoint date ranges. The generated panel can then be passed to
 `scripts/run_h25_depth_shells.py`; see [the H25 protocol](EXPERIMENT_H25_DEPTH_SHELLS.md).
+
+For downloaded date ranges, archive paths can be discovered automatically
+from the download directories instead of repeating every path:
+
+```bash
+python scripts/build_bybit_microstructure_from_dirs.py \
+  --trade-dir data/raw/bybit_trades/linear/BTCUSDT \
+  --book-dir data/raw/bybit_orderbook/linear/BTCUSDT \
+  --symbol BTCUSDT \
+  --start-date 2026-08-01 --end-date 2026-08-14 \
+  --book-depth auto \
+  --bar-seconds 1 --book-sample-ms 1000 \
+  --depth-levels 100 --tolerance-ms 1000
+```
+
+The directory-driven path matches exact symbol/date filename patterns,
+selects the deepest available book archive per date by default, and fails
+closed if either archive is missing for any requested date. It never silently
+builds a shorter or discontinuous sample. Use `--book-depth 500` to require
+500-level archives on every requested date.
