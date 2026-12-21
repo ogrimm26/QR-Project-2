@@ -731,6 +731,10 @@ if h25_multi_uploads:
                         n_splits=h25_multi_folds,
                         min_train_bars=int(h25_multi_min_train),
                     )
+                    for provenance, upload in zip(
+                        h25_multi_report["data_provenance"], h25_multi_ordered
+                    ):
+                        provenance["input_filename"] = upload.name
                     h25_multi_predictions = pd.read_csv(
                         f"{output_dir}/oos_predictions.csv"
                     )
