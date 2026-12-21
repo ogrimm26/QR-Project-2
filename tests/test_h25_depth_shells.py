@@ -57,3 +57,40 @@ def test_h25_rejects_duplicate_sample_keys_and_missing_columns():
         build_h25_depth_shell_features(pd.concat([book, book], ignore_index=True))
     with pytest.raises(ValueError, match="missing columns"):
         build_h25_depth_shell_features(pd.DataFrame({"symbol": ["BTCUSDT"]}))
+
+
+
+def test_h25_shell_features_are_prefix_causal():
+    events = [
+        _deep_snapshot(ts=1000 + index * 1000)
+        for index in range(8)
+    ]
+    original_book, _ = replay_bybit_orderbook(
+        events, depth_levels=100, sample_every_ms=1
+    )
+    altered_events = [
+        _deep_snapshot(ts=1000 + index * 1000)
+        for index in range(8)
+    ]
+    for event in altered_events[5:]:
+        event["data"]["b"][50][1] = "999999"
+        event["data"]["a"][50][1] = "1"
+    altered_book, _ = replay_bybit_orderbook(
+        altered_events, depth_levels=100, sample_every_ms=1
+    )
+    original = build_h25_depth_shell_features(original_book)
+    altered = build_h25_depth_shell_features(altered_book)
+    columns = [column for column in original if "depth_shell_" in column]
+    pd.testing.assert_frame_equal(
+        original.loc[:4, columns],
+        altered.loc[:4, columns],
+    )
+
+
+def test_h25_shell_feature_builder_rejects_nonfinite_timestamp():
+    book, _ = replay_bybit_orderbook(
+        [_deep_snapshot()], depth_levels=100, sample_every_ms=1
+    )
+    book.loc[0, "alignment_timestamp_ms"] = np.inf
+    with pytest.raises(ValueError, match="timestamps must be finite"):
+        build_h25_depth_shell_features(book)
