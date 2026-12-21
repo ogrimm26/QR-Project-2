@@ -2,6 +2,7 @@
 from io import BytesIO
 import hashlib
 import json
+import tempfile
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -35,6 +36,7 @@ from alphaforge.h18_message_pressure import build_message_pressure_features
 from alphaforge.h19_world_order_flow import build_world_order_flow_features
 from alphaforge.h21_flow_regime import build_flow_regime_features, run_flow_regime_suite
 from alphaforge.h25_depth_shell_suite import run_h25_depth_shell_suite
+from alphaforge.h25_runner import run_h25_multi_symbol
 from alphaforge.public_data import fetch_fred_series, fetch_yahoo_history, metadata_json
 from alphaforge.macro_features import build_macro_market_panel
 from alphaforge.macro_experiment import run_macro_financial_experiment
@@ -665,6 +667,166 @@ if h25_upload is not None:
     except (ValueError, KeyError, TypeError) as exc:
         st.error(f"H25 panel or experiment is invalid: {exc}")
 
+
+st.markdown("## H25 · Multi-symbol confirmation")
+st.caption(
+    "Upload one processed panel per symbol. The runner applies one joint BH/BY "
+    "correction across the complete uploaded symbol × shell × horizon family."
+)
+h25_multi_uploads = st.file_uploader(
+    "H25 multi-symbol panels (.csv or .parquet)",
+    type=["csv", "parquet"],
+    accept_multiple_files=True,
+    key="h25_multi_symbol_panels",
+)
+h25_multi_input_hash = None
+if h25_multi_uploads:
+    h25_multi_ordered = sorted(h25_multi_uploads, key=lambda item: item.name)
+    h25_multi_input_hash = hashlib.sha256(b"".join(
+        upload.name.encode() + upload.getvalue()
+        for upload in h25_multi_ordered
+    )).hexdigest()
+    if len(h25_multi_ordered) < 2:
+        st.warning("Upload at least two distinct single-symbol panels.")
+    h25_multi_left, h25_multi_middle, h25_multi_right = st.columns(3)
+    h25_multi_horizons = h25_multi_left.multiselect(
+        "Global forward horizons (bars)", [1, 5, 10], default=[1, 5, 10],
+        key="h25_multi_horizons",
+    )
+    h25_multi_folds = h25_multi_middle.selectbox(
+        "Global walk-forward folds", [3, 4, 5], index=2,
+        key="h25_multi_folds",
+    )
+    h25_multi_min_train = h25_multi_right.number_input(
+        "Global minimum training bars", min_value=20, max_value=100000,
+        value=500, step=50, key="h25_multi_min_train",
+    )
+    if st.button(
+        "Run joint H25 multi-symbol inference",
+        type="primary",
+        disabled=len(h25_multi_ordered) < 2 or not h25_multi_horizons,
+        key="run_h25_multi_symbol_suite",
+    ):
+        try:
+            with (
+                st.spinner(
+                    "Running each symbol panel and correcting the joint comparison family..."
+                ),
+                tempfile.TemporaryDirectory() as temp_dir,
+            ):
+                panel_paths = []
+                for index, upload in enumerate(h25_multi_ordered):
+                    suffix = (
+                        ".parquet"
+                        if upload.name.lower().endswith(".parquet")
+                        else ".csv"
+                    )
+                    panel_path = f"{temp_dir}/panel_{index}{suffix}"
+                    with open(panel_path, "wb") as handle:
+                        handle.write(upload.getvalue())
+                    panel_paths.append(panel_path)
+                output_dir = f"{temp_dir}/artifacts"
+                h25_multi_report = run_h25_multi_symbol(
+                    panel_paths,
+                    output_dir,
+                    horizons_bars=tuple(h25_multi_horizons),
+                    n_splits=h25_multi_folds,
+                    min_train_bars=int(h25_multi_min_train),
+                )
+                for provenance, upload in zip(
+                    h25_multi_report["data_provenance"], h25_multi_ordered
+                ):
+                    provenance["input_filename"] = upload.name
+                h25_multi_predictions = pd.read_csv(
+                    f"{output_dir}/oos_predictions.csv"
+                )
+                h25_multi_primary = pd.read_csv(
+                    f"{output_dir}/global_primary_comparisons.csv"
+                )
+                h25_multi_models = pd.read_csv(
+                    f"{output_dir}/global_model_summary.csv"
+                )
+                h25_multi_secondary = pd.read_csv(
+                    f"{output_dir}/paired_comparisons_vs_price_quote.csv"
+                )
+            st.session_state["h25_multi_report"] = h25_multi_report
+            st.session_state["h25_multi_predictions"] = h25_multi_predictions
+            st.session_state["h25_multi_primary"] = h25_multi_primary
+            st.session_state["h25_multi_models"] = h25_multi_models
+            st.session_state["h25_multi_secondary"] = h25_multi_secondary
+            st.session_state["h25_multi_input_hash"] = h25_multi_input_hash
+        except (ValueError, KeyError, TypeError, OSError, ImportError) as exc:
+            st.error(f"H25 multi-symbol panels or experiment are invalid: {exc}")
+
+if (
+    "h25_multi_report" in st.session_state
+    and st.session_state.get("h25_multi_input_hash") == h25_multi_input_hash
+):
+    h25_multi_report = st.session_state["h25_multi_report"]
+    h25_multi_primary = st.session_state["h25_multi_primary"]
+    h25_multi_models = st.session_state["h25_multi_models"]
+    h25_multi_metrics = st.columns(4)
+    h25_multi_metrics[0].metric("Symbols", h25_multi_report["symbol_count"])
+    h25_multi_metrics[1].metric(
+        "Global primary family", h25_multi_report["primary_comparison_count"]
+    )
+    h25_multi_metrics[2].metric(
+        "BH-significant", h25_multi_report["primary_global_bh_significant"]
+    )
+    h25_multi_metrics[3].metric(
+        "BY-significant", h25_multi_report["primary_global_by_significant"]
+    )
+    st.plotly_chart(
+        px.bar(
+            h25_multi_primary,
+            x="delta_spearman_ic",
+            y="challenger",
+            color="symbol",
+            facet_col="horizon_bars",
+            barmode="group",
+            orientation="h",
+            title="H25 · Incremental OOS IC after global multi-symbol correction",
+            labels={
+                "challenger": "Disjoint depth shell",
+                "delta_spearman_ic": "Incremental Spearman IC",
+                "horizon_bars": "Horizon (bars)",
+                "symbol": "Symbol",
+            },
+            hover_data=["global_bh_q_value", "global_by_q_value"],
+        ).add_vline(x=0, line_dash="dash", opacity=0.6),
+        use_container_width=True,
+    )
+    with st.expander("Global model summaries, primary tests and provenance"):
+        st.dataframe(h25_multi_primary, use_container_width=True, hide_index=True)
+        st.dataframe(h25_multi_models, use_container_width=True, hide_index=True)
+        st.dataframe(
+            pd.DataFrame(h25_multi_report["symbol_summaries"]),
+            use_container_width=True,
+            hide_index=True,
+        )
+    st.download_button(
+        "Download joint H25 OOS predictions",
+        st.session_state["h25_multi_predictions"].to_csv(index=False),
+        file_name="h25_multisymbol_oos_predictions.csv",
+        mime="text/csv",
+    )
+    st.download_button(
+        "Download global H25 primary comparisons",
+        h25_multi_primary.to_csv(index=False),
+        file_name="h25_multisymbol_global_comparisons.csv",
+        mime="text/csv",
+    )
+    st.download_button(
+        "Download global H25 report",
+        json.dumps(h25_multi_report, indent=2, default=str),
+        file_name="h25_multisymbol_report.json",
+        mime="application/json",
+    )
+    st.warning(
+        "Global BH/BY correction covers only the uploaded symbols and declared "
+        "shell × horizon family. It does not include unuploaded symbols, prior "
+        "search trials or alternate specifications, and is not profitability evidence."
+    )
 
 st.markdown("## Cross-asset transfer (H12)")
 st.caption("Upload two or more aligned daily OHLCV files. Compare target-only training with pooled and nearest-donor transfer; donor selection is training-fold only.")

@@ -129,3 +129,11 @@ covers only the panels and specifications supplied to this invocation. Any
 additional symbols, horizons, feature/model variants or repeated searches
 must be included in a larger registered family; running the command again
 does not erase prior research trials.
+
+
+The Streamlit dashboard exposes the same joint workflow under **H25 ·
+Multi-symbol confirmation**. Upload one processed CSV/Parquet panel per symbol,
+freeze horizons and walk-forward settings, then inspect the joint shell
+comparisons and download predictions, comparison tables and provenance.
+The dashboard uses temporary working files; uploaded source files are not
+modified.
