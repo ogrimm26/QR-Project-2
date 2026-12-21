@@ -121,7 +121,13 @@ def test_multiday_builder_joins_consecutive_archives_and_writes_manifest(
         dataset, "load_bybit_orderbook_archive",
         lambda path, depth_levels, sample_every_ms: (
             book_data[path],
-            {"status": "completed", "symbol": "BTCUSDT", "valid_sampled_rows": 2},
+            {
+                "status": "completed",
+                "symbol": "BTCUSDT",
+                "valid_sampled_rows": 2,
+                "data_timestamp_min_ms": int(book_data[path]["alignment_timestamp_ms"].min()),
+                "data_timestamp_max_ms": int(book_data[path]["alignment_timestamp_ms"].max()),
+            },
         ),
     )
     def fake_to_parquet(self, path, index=False):
