@@ -102,3 +102,30 @@ standard displayed book excludes RPI liquidity; RPI trades are retained as a
 separate flow category where supplied. One-second sampling does not resolve
 sub-second queue dynamics. The study is a predictive diagnostic, not a
 capacity estimate or calibrated market-impact model.
+
+
+## Multi-symbol inference
+
+Run one panel per distinct symbol with the joint runner:
+
+```bash
+python scripts/run_h25_multisymbol.py \
+  --panel data/processed/bybit/BTCUSDT_1s_microstructure.parquet \
+  --panel data/processed/bybit/ETHUSDT_1s_microstructure.parquet \
+  --output-dir artifacts/h25_multisymbol \
+  --horizons 1,5,10 --splits 5 --min-train-bars 500
+```
+
+The runner refuses duplicate symbols, fewer than two panels, and any
+incomplete symbol run. It applies one global BH and BY correction across all
+five shell-versus-trade-flow comparisons for every supplied symbol and
+requested horizon. It also applies a separate global correction across all
+symbol × model-family × horizon shift-test p-values. Per-panel q-values are
+retained as diagnostics, not substituted for the joint q-values.
+
+The report records each panel's filename, SHA-256, size, row count and time
+range, plus the full run configuration and exact family scope. The correction
+covers only the panels and specifications supplied to this invocation. Any
+additional symbols, horizons, feature/model variants or repeated searches
+must be included in a larger registered family; running the command again
+does not erase prior research trials.
