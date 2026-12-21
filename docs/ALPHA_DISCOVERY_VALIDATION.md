@@ -162,3 +162,31 @@ contracts. It does not show that the data feed is representative, the candidate
 is novel, the feature is economically incremental, the cost model is calibrated,
 or a strategy is profitable. QR2 should keep each of those claims separately
 evidenced and reproducible.
+
+
+## H25 execution contract
+
+Build a same-venue panel with at least 100 L2 levels so all five shells are
+observable:
+
+```bash
+python scripts/build_bybit_microstructure_panel.py \
+  --trade-archive PATH_TO_TRADES.zip \
+  --book-archive PATH_TO_ORDERBOOK.zip \
+  --bar-seconds 1 --book-sample-ms 1000 --depth-levels 100 \
+  --output-dir data/processed/bybit
+```
+
+The output contains the disjoint shell imbalance columns alongside the
+existing trade-flow and cumulative-depth measurements. H25's Python entry
+point is `alphaforge.h25_depth_shell_suite.run_h25_depth_shell_suite`.
+Use the same frozen panel, horizon list, split configuration and random seed
+for every shell comparison. The current multiplicity correction covers the
+five shells × requested horizons within one symbol/panel; do not interpret
+per-symbol q-values as global multi-symbol control.
+
+Synthetic H25 recovery is a positive control only. A real-data result must
+also survive feed-gap and stale-book filters, alternate sample frequencies,
+subperiod analysis, placebo horizons, cost stress and an untouched later
+chronological holdout. The baseline comparison is predictive, not a trade
+simulation.
