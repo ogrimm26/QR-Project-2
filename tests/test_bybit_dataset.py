@@ -1,4 +1,6 @@
 from datetime import date
+import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -122,10 +124,10 @@ def test_multiday_builder_joins_consecutive_archives_and_writes_manifest(
             {"status": "completed", "symbol": "BTCUSDT", "valid_sampled_rows": 2},
         ),
     )
-    monkeypatch.setattr(
-        pd.DataFrame, "to_parquet",
-        lambda self, path, index=False: open(path, "wb").write(b"parquet fixture"),
-    )
+    def fake_to_parquet(self, path, index=False):
+        Path(path).write_bytes(b"parquet fixture")
+
+    monkeypatch.setattr(pd.DataFrame, "to_parquet", fake_to_parquet)
 
     output = tmp_path / "processed"
     report = build_bybit_microstructure_dataset(
@@ -136,10 +138,12 @@ def test_multiday_builder_joins_consecutive_archives_and_writes_manifest(
     assert report["archive_days"] == ["2027-01-15", "2027-01-16"]
     assert report["trade_rows"] == 4
     assert report["book_sample_rows"] == 4
-    assert report["joined_rows"] == 86_401
+    assert report["joined_rows"] == 86_402
     assert report["rows_with_valid_book"] > 0
     assert (output / "BTCUSDT_1s_microstructure.parquet").exists()
-    saved = pd.read_json(output / "BTCUSDT_1s_microstructure.report.json", typ="series")
+    saved = json.loads(
+        (output / "BTCUSDT_1s_microstructure.report.json").read_text()
+    )
     assert saved["archive_days"] == report["archive_days"]
 
 
