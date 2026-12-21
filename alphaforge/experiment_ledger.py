@@ -372,6 +372,50 @@ def list_runs(path: str | Path, *, limit: int | None = 100) -> list[dict[str, An
 
 
 
+
+def trial_search_summary(path: str | Path) -> dict[str, Any]:
+    """Summarize the complete preregistered search history, including failures."""
+    trials = list_trials(path)
+    runs = list_runs(path, limit=None)
+    linked_run_ids = {
+        event["run_id"] for trial in trials for event in trial["events"]
+        if event["run_id"] is not None
+    }
+    by_family: dict[str, dict[str, Any]] = {}
+    event_counts: dict[str, int] = {}
+    for trial in trials:
+        family = by_family.setdefault(
+            trial["family_id"],
+            {"family_id": trial["family_id"], "trial_count": 0,
+             "latest_event_counts": {}, "hypotheses": set()},
+        )
+        family["trial_count"] += 1
+        family["hypotheses"].add(trial["hypothesis_id"])
+        latest = trial["latest_event"]
+        family["latest_event_counts"][latest] = family["latest_event_counts"].get(latest, 0) + 1
+        for event in trial["events"]:
+            event_counts[event["event_type"]] = event_counts.get(event["event_type"], 0) + 1
+
+    families = []
+    for family in sorted(by_family.values(), key=lambda row: row["family_id"]):
+        family["hypotheses"] = sorted(family["hypotheses"])
+        families.append(family)
+    return {
+        "trial_count": len(trials),
+        "run_count": len(runs),
+        "linked_run_count": len(linked_run_ids),
+        "unregistered_run_count": sum(run["run_id"] not in linked_run_ids for run in runs),
+        "family_count": len(families),
+        "event_counts": dict(sorted(event_counts.items())),
+        "families": families,
+        "warning": (
+            "This summary counts registered attempts and linked runs. It cannot "
+            "recover experiments that were never entered into the ledger."
+        ),
+    }
+
+
+
 def ledger_test_results(path: str | Path, *, limit: int | None = None) -> list[dict[str, Any]]:
     """Recompute global and family BH/BY adjustments over stored p-value fields."""
     records = []
