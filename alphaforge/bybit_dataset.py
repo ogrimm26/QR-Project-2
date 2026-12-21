@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import hashlib
 import json
 from pathlib import Path
+from itertools import pairwise
 from collections.abc import Sequence
 
 import pandas as pd
@@ -46,7 +47,7 @@ def _validate_consecutive_dates(days: Sequence[date]) -> list[date]:
         raise ValueError("at least one daily archive pair is required")
     if len(set(ordered)) != len(ordered):
         raise ValueError("daily archive dates must be unique")
-    for previous, current in zip(ordered, ordered[1:]):
+    for previous, current in pairwise(ordered):
         if current != previous + timedelta(days=1):
             raise ValueError(
                 "daily archives must cover consecutive UTC dates; "
