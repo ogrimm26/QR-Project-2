@@ -260,5 +260,5 @@ def run_h25_multi_symbol(
         "w", encoding="utf-8"
     ) as handle:
         json.dump(report, handle, indent=2, sort_keys=True, allow_nan=False)
-        handle.write("\\n")
+        handle.write("\n")
     return report
