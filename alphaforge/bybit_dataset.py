@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import hashlib
 import json
 from pathlib import Path
+import re
 from itertools import pairwise
 from collections.abc import Sequence
 
@@ -55,6 +56,77 @@ def _validate_consecutive_dates(days: Sequence[date]) -> list[date]:
             )
     return ordered
 
+
+def discover_bybit_archive_pairs(
+    trade_dir: str | Path,
+    book_dir: str | Path,
+    *,
+    symbol: str,
+    start_date: str,
+    end_date: str,
+    book_depth: int | str = "auto",
+) -> tuple[list[Path], list[Path]]:
+    """Discover exact daily trade/book pairs; fail on missing UTC dates.
+
+    Trade files use SYMBOLYYYY-MM-DD.csv.gz; book files use
+    YYYY-MM-DD_SYMBOL_ob200|500.data.zip. Auto selects deepest per date.
+    """
+    if not isinstance(symbol, str) or not re.fullmatch(r"[A-Z0-9-]+", symbol):
+        raise ValueError("symbol must be uppercase alphanumeric or hyphenated")
+    if book_depth != "auto" and book_depth not in {200, 500, "200", "500"}:
+        raise ValueError("book_depth must be 'auto', 200 or 500")
+    start = date.fromisoformat(start_date)
+    end = date.fromisoformat(end_date)
+    if start > end:
+        raise ValueError("start_date must not be after end_date")
+
+    trade_root, book_root = Path(trade_dir), Path(book_dir)
+    trade_pattern = re.compile(
+        rf"^{re.escape(symbol)}(?P<day>\d{{4}}-\d{{2}}-\d{{2}})\.csv\.gz$"
+    )
+    book_pattern = re.compile(
+        rf"^(?P<day>\d{{4}}-\d{{2}}-\d{{2}})_{re.escape(symbol)}_ob"
+        r"(?P<depth>200|500)\.data\.zip$"
+    )
+    trade_by_day: dict[str, Path] = {}
+    for path in trade_root.iterdir() if trade_root.exists() else ():
+        match = trade_pattern.fullmatch(path.name)
+        if match:
+            day_key = match.group("day")
+            if day_key in trade_by_day:
+                raise ValueError(f"duplicate trade archives for {day_key}")
+            trade_by_day[day_key] = path
+
+    books_by_day: dict[str, list[tuple[int, Path]]] = {}
+    for path in book_root.iterdir() if book_root.exists() else ():
+        match = book_pattern.fullmatch(path.name)
+        if match:
+            books_by_day.setdefault(match.group("day"), []).append(
+                (int(match.group("depth")), path)
+            )
+
+    selected_trades: list[Path] = []
+    selected_books: list[Path] = []
+    missing: list[str] = []
+    day = start
+    while day <= end:
+        key = day.isoformat()
+        trade_path = trade_by_day.get(key)
+        candidates = books_by_day.get(key, [])
+        if book_depth != "auto":
+            candidates = [item for item in candidates if item[0] == int(book_depth)]
+        if trade_path is None or not candidates:
+            missing.append(
+                f"{key} (trade={'missing' if trade_path is None else 'ok'}, "
+                f"book={'missing' if not candidates else 'ok'})"
+            )
+        else:
+            selected_trades.append(trade_path)
+            selected_books.append(max(candidates, key=lambda item: item[0])[1])
+        day += timedelta(days=1)
+    if missing:
+        raise ValueError("incomplete archive coverage: " + "; ".join(missing))
+    return selected_trades, selected_books
 
 def build_bybit_microstructure_dataset(
     trade_archives: Sequence[str | Path],

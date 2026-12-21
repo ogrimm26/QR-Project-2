@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from alphaforge.bybit_orderbook import load_bybit_orderbook_archive
-from alphaforge.h25_depth_shells import build_h25_depth_shell_features
+from alphaforge.h25_depth_shells import DEPTH_SHELLS, build_h25_depth_shell_features
 from alphaforge.bybit_trades import (
     aggregate_bybit_trade_bars,
     load_bybit_trade_archive,
@@ -60,8 +60,8 @@ def main() -> None:
             f"trade/book symbol mismatch: {symbol} vs {book_report.get('symbol')}"
         )
     shell_columns = [
-        column for column in shell_features
-        if column.startswith("depth_shell_") and column.endswith("_imbalance")
+        f"depth_shell_{lower}_{upper}_imbalance"
+        for lower, upper in DEPTH_SHELLS
     ]
     # Replace replay-provided shell imbalance columns with the validated
     # feature-builder output; retaining both would create suffixed columns.
