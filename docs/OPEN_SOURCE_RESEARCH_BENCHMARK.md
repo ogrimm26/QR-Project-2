@@ -42,3 +42,28 @@ These diagnostics complement chronological walk-forward tests and the append-onl
 - Build event-interval-aware purged CV and CPCV path reconstruction after the label schema is standardised.
 - Add a programme-level family registry and a robust family-wise test (e.g. Reality Check/SPA) for genuinely comparable candidate return streams.
 - Upgrade the execution laboratory to portfolio-level constraints, borrow/funding, latency and instrument-specific cost calibration before interpreting net returns as deployable.
+
+
+## 7. Alpha-generation research reviewed (21 December 2026)
+
+The newer candidate-generation literature is relevant to QR2's H11 symbolic
+discovery branch, but should not be confused with empirical validation.
+
+- **AlphaCFG** ([repository](https://github.com/HanYang544/AlphaCFG), [paper](https://arxiv.org/abs/2601.22119), 2026) uses finite context-free grammars, syntactic and semantic constraints, bounded expression construction, grammar-guided MCTS and tree-similarity-aware candidate pools. The repository's MIT licence was inspected. QR2 should first borrow the explicit grammar metadata, complexity limits, structural deduplication and diversity tests; a neural MCTS dependency is not justified until the current finite grammar is exhausted.
+- **AlphaSeek** ([paper](https://arxiv.org/abs/2608.13913), 2026) frames factor discovery as an iterative trajectory with mutation/crossover and redundancy-aware factor selection. Use its lineage and diversity ideas, while keeping candidate evaluation isolated from the discovery loop.
+- **FactorEngine** ([paper](https://arxiv.org/abs/2603.16365), 2026) distinguishes revisions to factor logic from parameter optimisation and uses feedback from previous attempts. QR2 should represent these as separate preregistered trial dimensions and preserve failed variants.
+- **AutoAlpha** ([repository](https://github.com/bigsuperFishfish/AutoAlpha), [paper](https://arxiv.org/abs/2002.08245)) is a useful evolutionary/quality-diversity baseline. Compare candidate generators at equal search budgets and under an identical frozen evaluation contract.
+- **Microsoft RD-Agent / R&D-Agent-Quant** ([repository](https://github.com/microsoft/RD-Agent), [paper](https://arxiv.org/abs/2505.15155)) motivates a research → implementation → evaluation → feedback cycle. QR2's append-only registry and fixed evaluation protocol should constrain the loop; an agent must not change its own holdout or erase unsuccessful trials.
+
+The implementation plan and required synthetic contracts are in
+[Alpha generation and discovery validation](ALPHA_DISCOVERY_VALIDATION.md).
+
+### Integration boundary
+
+Candidate generation should be modular and replaceable. Finite grammar enumeration
+is the reference implementation; grammar-guided search, evolutionary search and
+LLM-generated proposals are challengers. Every generator must emit the same
+candidate schema (expression, grammar/version, feature lineage, complexity,
+seed, search-budget accounting and canonical hash) and feed the same selection,
+evaluation, inference and cost gates. Search methods are compared on equal budgets,
+not on the largest number of unregistered attempts.

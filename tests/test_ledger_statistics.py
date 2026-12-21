@@ -399,3 +399,64 @@ def test_ic_sensitivity_rejects_blocks_shorter_than_horizon():
             np.arange(30), np.arange(30),
             block_lengths=[4, 8], horizon=5, n_bootstrap=100,
         )
+
+
+
+def test_trial_search_summary_counts_failed_abandoned_and_unregistered_runs(tmp_path):
+    from alphaforge.experiment_ledger import (
+        preregister_trial,
+        record_trial_event,
+        register_run,
+        trial_search_summary,
+    )
+
+    path = tmp_path / "search.sqlite"
+    trial_a = preregister_trial(
+        path, "H25", "H25-SHELLS", {"shell": "1-1"},
+        rationale="Test best-level shell.", primary_metric="spearman_ic",
+        preregistered_at="2026-12-20T10:00:00+00:00",
+    )
+    record_trial_event(path, trial_a["trial_id"], "started",
+                       occurred_at="2026-12-20T10:01:00+00:00")
+    register_run(path, {"hypothesis_id": "H25", "shell": "1-1"},
+                 {"spearman_ic": 0.01},
+                 created_at="2026-12-20T10:02:00+00:00",
+                 trial_id=trial_a["trial_id"])
+
+    trial_b = preregister_trial(
+        path, "H25", "H25-SHELLS", {"shell": "51-100"},
+        rationale="Test deep shell.", primary_metric="spearman_ic",
+        preregistered_at="2026-12-20T10:03:00+00:00",
+    )
+    record_trial_event(path, trial_b["trial_id"], "started",
+                       occurred_at="2026-12-20T10:04:00+00:00")
+    record_trial_event(path, trial_b["trial_id"], "failed",
+                       details={"reason": "insufficient depth coverage"},
+                       occurred_at="2026-12-20T10:05:00+00:00")
+
+    trial_c = preregister_trial(
+        path, "H25", "H25-SHELLS", {"shell": "11-50"},
+        rationale="Test middle-depth shell.", primary_metric="spearman_ic",
+        preregistered_at="2026-12-20T10:06:00+00:00",
+    )
+    record_trial_event(path, trial_c["trial_id"], "abandoned",
+                       details={"reason": "data window unavailable"},
+                       occurred_at="2026-12-20T10:07:00+00:00")
+
+    register_run(path, {"hypothesis_id": "H25", "shell": "unregistered"},
+                 {"p_value": 0.8},
+                 created_at="2026-12-20T10:08:00+00:00")
+    summary = trial_search_summary(path)
+    assert summary["trial_count"] == 3
+    assert summary["run_count"] == 2
+    assert summary["linked_run_count"] == 1
+    assert summary["unregistered_run_count"] == 1
+    assert summary["family_count"] == 1
+    family = summary["families"][0]
+    assert family["trial_count"] == 3
+    assert family["latest_event_counts"] == {
+        "run_registered": 1, "failed": 1, "abandoned": 1,
+    }
+    assert summary["event_counts"]["preregistered"] == 3
+    assert summary["event_counts"]["started"] == 2
+    assert "never entered" in summary["warning"]

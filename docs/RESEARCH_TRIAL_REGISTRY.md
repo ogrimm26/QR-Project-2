@@ -42,6 +42,16 @@ The dashboard retains historical runs that have no matching preregistration,
 but labels them `exploratory_unregistered`. They remain visible in the global
 ledger view and are not misrepresented as members of a pre-registered family.
 
+## Search-history summary
+
+The Python API `alphaforge.experiment_ledger.trial_search_summary(path)`
+provides an all-history summary independent of the most-recent-runs dashboard
+view. It reports registered trial counts by family, latest lifecycle states,
+all event counts, linked run counts and historical runs without a registered
+trial. Failed, abandoned and excluded trials remain part of the attempt count.
+This is an audit summary, not a way to recover experiments that were never
+entered into the ledger.
+
 ## Multiplicity
 
 The ledger recomputes:

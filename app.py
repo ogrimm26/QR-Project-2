@@ -34,6 +34,7 @@ from alphaforge.h17_liquidity_commonality import run_liquidity_commonality_exper
 from alphaforge.h18_message_pressure import build_message_pressure_features
 from alphaforge.h19_world_order_flow import build_world_order_flow_features
 from alphaforge.h21_flow_regime import build_flow_regime_features, run_flow_regime_suite
+from alphaforge.h25_depth_shell_suite import run_h25_depth_shell_suite
 from alphaforge.public_data import fetch_fred_series, fetch_yahoo_history, metadata_json
 from alphaforge.macro_features import build_macro_market_panel
 from alphaforge.macro_experiment import run_macro_financial_experiment
@@ -532,6 +533,138 @@ if daily_uploaded is not None:
                 file_name="alphaforge_daily_oos_predictions.csv", mime="text/csv")
     except Exception as exc:  # noqa: BLE001 - surface malformed uploads in the dashboard
         st.error(f"Daily experiment failed: {exc}")
+
+st.divider()
+st.markdown("## H25 · Disjoint L2 depth-shell discovery")
+st.caption(
+    "Upload the processed Bybit microstructure panel. Each shell is tested against "
+    "price/quote and same-venue trade-flow baselines using matched purged walk-forward folds."
+)
+h25_upload = st.file_uploader(
+    "H25 processed panel (.csv or .parquet)",
+    type=["csv", "parquet"],
+    key="h25_depth_shell_panel",
+)
+h25_input_hash = None
+if h25_upload is not None:
+    try:
+        h25_panel = read_uploaded_frame(h25_upload.getvalue(), h25_upload.name)
+        h25_input_hash = hashlib.sha256(h25_upload.getvalue()).hexdigest()
+        h25_left, h25_middle, h25_right = st.columns(3)
+        h25_horizons = h25_left.multiselect(
+            "Forward horizons (bars)", [1, 5, 10], default=[1, 5, 10],
+            key="h25_horizons",
+        )
+        h25_folds = h25_middle.selectbox(
+            "Walk-forward folds", [3, 4, 5], index=2, key="h25_folds",
+        )
+        h25_min_train = h25_right.number_input(
+            "Minimum training bars", min_value=20, max_value=100000,
+            value=500, step=50, key="h25_min_train",
+        )
+        if st.button(
+            "Run H25 depth-shell suite",
+            type="primary",
+            disabled=not h25_horizons,
+            key="run_h25_depth_shell_suite",
+        ):
+            with st.spinner("Running matched purged walk-forward shell comparisons..."):
+                h25_predictions, h25_report = run_h25_depth_shell_suite(
+                    h25_panel,
+                    horizons_bars=tuple(h25_horizons),
+                    n_splits=h25_folds,
+                    min_train_bars=int(h25_min_train),
+                )
+            st.session_state["h25_predictions"] = h25_predictions
+            st.session_state["h25_report"] = h25_report
+            st.session_state["h25_input_hash"] = h25_input_hash
+        if (
+            "h25_report" in st.session_state
+            and st.session_state.get("h25_input_hash") == h25_input_hash
+        ):
+            h25_report = st.session_state["h25_report"]
+            h25_predictions = st.session_state["h25_predictions"]
+            if h25_report.get("status") != "completed":
+                st.warning(h25_report)
+            else:
+                h25_results = pd.DataFrame(h25_report["results"])
+                h25_comparisons = pd.DataFrame(
+                    h25_report["paired_comparisons_vs_trade_flow"]
+                )
+                h25_shell_comparisons = h25_comparisons.loc[
+                    h25_comparisons["challenger"].str.startswith("H25_shell_")
+                ].copy()
+                h25_metric_cols = st.columns(4)
+                h25_metric_cols[0].metric("Symbol", h25_report["symbol"])
+                h25_metric_cols[1].metric("Model × horizon rows", h25_report["result_count"])
+                h25_metric_cols[2].metric("Primary comparisons", h25_report["primary_comparison_count"])
+                h25_metric_cols[3].metric(
+                    "BY-significant comparisons",
+                    h25_report["primary_global_by_significant"],
+                )
+                st.plotly_chart(
+                    px.bar(
+                        h25_results,
+                        x="family",
+                        y="spearman_ic",
+                        color="horizon_bars",
+                        barmode="group",
+                        title="H25 · pooled OOS Spearman IC by feature family",
+                        labels={
+                            "family": "Feature family",
+                            "spearman_ic": "Spearman IC",
+                            "horizon_bars": "Horizon (bars)",
+                        },
+                    ).add_hline(y=0, line_dash="dash", opacity=0.6),
+                    use_container_width=True,
+                )
+                if not h25_shell_comparisons.empty:
+                    st.plotly_chart(
+                        px.bar(
+                            h25_shell_comparisons,
+                            x="delta_spearman_ic",
+                            y="challenger",
+                            color="horizon_bars",
+                            barmode="group",
+                            orientation="h",
+                            title="Incremental OOS IC versus same-venue trade flow",
+                            labels={
+                                "challenger": "Depth shell",
+                                "delta_spearman_ic": "Incremental Spearman IC",
+                                "horizon_bars": "Horizon (bars)",
+                            },
+                            hover_data=["global_bh_q_value", "global_by_q_value"],
+                        ).add_vline(x=0, line_dash="dash", opacity=0.6),
+                        use_container_width=True,
+                    )
+                with st.expander("Full H25 results and fold diagnostics"):
+                    st.dataframe(h25_results, use_container_width=True, hide_index=True)
+                    st.dataframe(h25_shell_comparisons, use_container_width=True, hide_index=True)
+                    st.dataframe(
+                        pd.DataFrame(h25_report["fold_diagnostics"]),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                st.download_button(
+                    "Download H25 OOS predictions",
+                    h25_predictions.to_csv(index=False),
+                    file_name="h25_depth_shell_oos_predictions.csv",
+                    mime="text/csv",
+                )
+                st.download_button(
+                    "Download H25 report",
+                    json.dumps(h25_report, indent=2, default=str),
+                    file_name="h25_depth_shell_report.json",
+                    mime="application/json",
+                )
+                st.warning(
+                    "Research diagnostic only. BH/BY correction is scoped to this "
+                    "single symbol/panel and the declared shell × horizon family. "
+                    "It is not evidence of profitability, capacity or execution quality."
+                )
+    except (ValueError, KeyError, TypeError) as exc:
+        st.error(f"H25 panel or experiment is invalid: {exc}")
+
 
 st.markdown("## Cross-asset transfer (H12)")
 st.caption("Upload two or more aligned daily OHLCV files. Compare target-only training with pooled and nearest-donor transfer; donor selection is training-fold only.")

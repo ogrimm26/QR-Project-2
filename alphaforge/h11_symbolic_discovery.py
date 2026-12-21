@@ -1,6 +1,9 @@
 """H11: complexity-regularised symbolic alpha discovery on daily OHLCV."""
 from __future__ import annotations
 
+import hashlib
+import json
+
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
@@ -69,12 +72,55 @@ def run_symbolic_discovery(
     frame = daily_features(bars)
     frame["target"] = forward_return(frame["close"], horizon)
     library = _expression_library(frame)
+    grammar_version = "h11_finite_ohlcv_v1"
+    grammar_manifest = [
+        {"expression": name, "complexity": complexity}
+        for name, (_signal, complexity) in sorted(library.items())
+    ]
+    grammar_sha256 = hashlib.sha256(
+        json.dumps(
+            grammar_manifest, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+    ).hexdigest()
+
+    predictions = []
+    selections = []
+    candidate_audit = []
+    inner_fold_counts = []
+    candidate_fold_attempts = 0
+    valid_candidate_fold_scores = 0
+
+    def current_search_budget() -> dict:
+        return {
+            "grammar_version": grammar_version,
+            "grammar_sha256": grammar_sha256,
+            "grammar_size": len(library),
+            "outer_folds_attempted": len(inner_fold_counts),
+            "outer_folds_with_selection": len(selections),
+            "inner_fold_counts": list(inner_fold_counts),
+            "candidate_proposals": len(library) * len(inner_fold_counts),
+            "candidate_fold_attempts": candidate_fold_attempts,
+            "valid_candidate_fold_scores": valid_candidate_fold_scores,
+            "selection_decisions": len(selections),
+            "complexity_penalty": float(complexity_penalty),
+            "horizon": int(horizon),
+            "outer_splits": int(n_splits),
+            "minimum_training_observations": int(min_train),
+        }
+
     n = len(frame)
     test_size = max(20, n // (n_splits + 2))
     if n - n_splits * test_size <= min_train + horizon:
-        return pd.DataFrame(), {"status": "insufficient_data", "observations": n}
-    predictions = []
-    selections = []
+        return pd.DataFrame(), {
+            "status": "insufficient_data",
+            "observations": n,
+            "grammar_version": grammar_version,
+            "grammar_size": len(library),
+            "grammar_manifest": grammar_manifest,
+            "grammar_sha256": grammar_sha256,
+            "search_budget": current_search_budget(),
+            "candidate_audit": candidate_audit,
+        }
     for fold, (train_idx, test_idx) in enumerate(
         purged_walk_forward_splits(n, n_splits, test_size, embargo=horizon), 1
     ):
@@ -84,10 +130,32 @@ def run_symbolic_discovery(
         inner_folds = list(purged_walk_forward_splits(
             len(train), n_splits=3, test_size=inner_test_size, embargo=horizon
         ))
+        inner_fold_counts.append({"fold": int(fold), "count": len(inner_folds)})
+        fold_attempts = len(library) * len(inner_folds)
+        candidate_fold_attempts += fold_attempts
         if not inner_folds:
+            candidate_audit.append({
+                "fold": int(fold),
+                "candidate_count": len(library),
+                "inner_fold_count": 0,
+                "candidate_fold_attempts": 0,
+                "scored_candidate_count": 0,
+                "rejected_candidate_count": len(library),
+                "candidate_scores": [],
+                "rejected_candidates": [
+                    {
+                        "expression": name,
+                        "complexity": complexity,
+                        "reason": "no_inner_validation_folds",
+                    }
+                    for name, (_signal, complexity) in sorted(library.items())
+                ],
+            })
             continue
         scores = []
         inner_signs = {}
+        fold_candidate_scores = []
+        rejected_candidates = []
         for name, (signal, complexity) in library.items():
             fold_ics = []
             for inner_train_idx, inner_valid_idx in inner_folds:
@@ -109,12 +177,41 @@ def run_symbolic_discovery(
                 if np.isfinite(ic_value):
                     fold_ics.append(float(ic_value))
             if not fold_ics:
+                rejected_candidates.append({
+                    "expression": name,
+                    "complexity": int(complexity),
+                    "reason": "no_valid_inner_oos_ic",
+                })
                 continue
             mean_abs_ic = float(np.mean(np.abs(fold_ics)))
+            mean_signed_ic = float(np.mean(fold_ics))
             score = mean_abs_ic - complexity_penalty * complexity
-            scores.append((score, name, complexity, float(np.mean(fold_ics))))
+            scores.append((score, name, complexity, mean_signed_ic))
             inner_signs[name] = fold_ics
-        scores.sort(reverse=True)
+            valid_candidate_fold_scores += len(fold_ics)
+            fold_candidate_scores.append({
+                "expression": name,
+                "complexity": int(complexity),
+                "mean_abs_ic": mean_abs_ic,
+                "mean_signed_ic": mean_signed_ic,
+                "score": float(score),
+                "inner_fold_count": len(fold_ics),
+            })
+        fold_candidate_scores.sort(
+            key=lambda item: (-item["score"], item["expression"])
+        )
+        rejected_candidates.sort(key=lambda item: item["expression"])
+        candidate_audit.append({
+            "fold": int(fold),
+            "candidate_count": len(library),
+            "inner_fold_count": len(inner_folds),
+            "candidate_fold_attempts": fold_attempts,
+            "scored_candidate_count": len(fold_candidate_scores),
+            "rejected_candidate_count": len(rejected_candidates),
+            "candidate_scores": fold_candidate_scores,
+            "rejected_candidates": rejected_candidates,
+        })
+        scores.sort(key=lambda item: (-item[0], item[1]))
         if not scores or not np.isfinite(scores[0][0]):
             continue
         score, name, complexity, mean_inner_ic = scores[0]
@@ -162,7 +259,16 @@ def run_symbolic_discovery(
         })
     result = pd.DataFrame(predictions)
     if result.empty:
-        return result, {"status": "insufficient_data", "observations": n}
+        return result, {
+            "status": "insufficient_data",
+            "observations": n,
+            "grammar_version": grammar_version,
+            "grammar_size": len(library),
+            "grammar_manifest": grammar_manifest,
+            "grammar_sha256": grammar_sha256,
+            "search_budget": current_search_budget(),
+            "candidate_audit": candidate_audit,
+        }
     results = summarize_oos_predictions(
         result, horizon=horizon, n_bootstrap=300,
         n_permutations=499, random_state=19,
@@ -181,6 +287,15 @@ def run_symbolic_discovery(
         "results": results,
         "paired_comparisons_vs_baseline": paired,
         "selected_expressions": selections,
+        "grammar_version": grammar_version,
+        "grammar_manifest": grammar_manifest,
+        "grammar_sha256": grammar_sha256,
         "grammar_size": len(library),
-        "warning": "Finite grammar with nested purged inner selection; broader search-budget accounting and untouched final holdout are still required.",
+        "candidate_audit": candidate_audit,
+        "search_budget": current_search_budget(),
+        "warning": (
+            "Within-run candidate and inner-fold search is fingerprinted and "
+            "audited; repository-wide trial-family accounting and an untouched "
+            "final chronological holdout are still required."
+        ),
     }
