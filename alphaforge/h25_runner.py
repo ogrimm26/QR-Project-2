@@ -11,6 +11,7 @@ import pandas as pd
 
 from alphaforge.falsification import benjamini_hochberg, benjamini_yekutieli
 from alphaforge.h25_depth_shell_suite import run_h25_depth_shell_suite
+from alphaforge.h25_depth_shells import DEPTH_SHELLS
 
 
 def _sha256(path: Path) -> str:
@@ -230,6 +231,7 @@ def run_h25_multi_symbol(
         "hypothesis": "H25",
         "symbols": sorted(seen_symbols),
         "symbol_count": len(seen_symbols),
+        "shells": [list(shell) for shell in DEPTH_SHELLS],
         "horizons_bars": sorted(int(value) for value in horizons_bars),
         "configuration": {
             "n_splits": n_splits,
