@@ -82,11 +82,11 @@ def discover_bybit_archive_pairs(
 
     trade_root, book_root = Path(trade_dir), Path(book_dir)
     trade_pattern = re.compile(
-        rf"^{re.escape(symbol)}(?P<day>\\d{{4}}-\\d{{2}}-\\d{{2}})\\.csv\\.gz$"
+        rf"^{re.escape(symbol)}(?P<day>\d{{4}}-\d{{2}}-\d{{2}})\.csv\.gz$"
     )
     book_pattern = re.compile(
-        rf"^(?P<day>\\d{{4}}-\\d{{2}}-\\d{{2}})_{re.escape(symbol)}_ob"
-        r"(?P<depth>200|500)\\.data\\.zip$"
+        rf"^(?P<day>\d{{4}}-\d{{2}}-\d{{2}})_{re.escape(symbol)}_ob"
+        r"(?P<depth>200|500)\.data\.zip$"
     )
     trade_by_day: dict[str, Path] = {}
     for path in trade_root.iterdir() if trade_root.exists() else ():
