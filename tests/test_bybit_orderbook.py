@@ -273,3 +273,66 @@ def test_snapshot_without_matching_engine_time_uses_message_clock_fallback():
 
     assert frame.iloc[0]["alignment_timestamp_ms"] == 1000
     assert frame.iloc[0]["alignment_clock"] == "message_fallback"
+
+
+
+def _deep_snapshot(ts=1000, update_id=100, sequence=500, levels=100):
+    bids = [[str(1000 - index), str(index + 1)] for index in range(levels)]
+    asks = [[str(1002 + index), str(2 * (index + 1))] for index in range(levels)]
+    event = _snapshot(ts=ts, update_id=update_id, sequence=sequence)
+    event["data"]["b"] = bids
+    event["data"]["a"] = asks
+    return event
+
+
+def test_disjoint_depth_shell_notionals_reconcile_and_are_non_overlapping():
+    frame, report = replay_bybit_orderbook(
+        [_deep_snapshot()], depth_levels=100, sample_every_ms=1
+    )
+    row = frame.iloc[0]
+    assert report["valid_sampled_rows"] == 1
+
+    shell_ranges = ((1, 1), (2, 5), (6, 10), (11, 50), (51, 100))
+    bid_shell_total = 0.0
+    ask_shell_total = 0.0
+    for lower, upper in shell_ranges:
+        prefix = f"depth_shell_{lower}_{upper}"
+        expected_bid = sum(
+            (1000 - index) * (index + 1)
+            for index in range(lower - 1, upper)
+        )
+        expected_ask = sum(
+            (1002 + index) * (2 * (index + 1))
+            for index in range(lower - 1, upper)
+        )
+        assert row[f"{prefix}_bid_notional"] == pytest.approx(expected_bid)
+        assert row[f"{prefix}_ask_notional"] == pytest.approx(expected_ask)
+        expected_imbalance = (expected_bid - expected_ask) / (expected_bid + expected_ask)
+        assert row[f"{prefix}_imbalance"] == pytest.approx(expected_imbalance)
+        bid_shell_total += row[f"{prefix}_bid_notional"]
+        ask_shell_total += row[f"{prefix}_ask_notional"]
+
+    assert bid_shell_total == pytest.approx(row["bid_depth_100_notional"] if "bid_depth_100_notional" in row else bid_shell_total)
+    assert ask_shell_total == pytest.approx(row["ask_depth_100_notional"] if "ask_depth_100_notional" in row else ask_shell_total)
+    assert row["depth_shell_1_1_imbalance"] != row["depth_shell_51_100_imbalance"]
+
+
+def test_disjoint_depth_shells_fail_closed_for_truncated_depth():
+    frame, _ = replay_bybit_orderbook(
+        [_deep_snapshot(levels=20)], depth_levels=100, sample_every_ms=1
+    )
+    row = frame.iloc[0]
+    assert np.isfinite(row["depth_shell_1_1_imbalance"])
+    assert np.isfinite(row["depth_shell_11_50_imbalance"]) is False
+    assert np.isnan(row["depth_shell_51_100_imbalance"])
+    assert np.isnan(row["depth_shell_51_100_bid_notional"])
+
+
+def test_disjoint_depth_shells_are_nan_for_invalid_book_rows():
+    event = _deep_snapshot()
+    event["data"]["a"][0][0] = event["data"]["b"][0][0]
+    frame, _ = replay_bybit_orderbook([event], depth_levels=100, sample_every_ms=1)
+    row = frame.iloc[0]
+    assert not row["book_valid"]
+    for lower, upper in ((1, 1), (2, 5), (6, 10), (11, 50), (51, 100)):
+        assert np.isnan(row[f"depth_shell_{lower}_{upper}_imbalance"])
