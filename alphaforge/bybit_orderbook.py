@@ -25,6 +25,7 @@ _ARCHIVE_PATTERN = re.compile(
     r"^(?P<date>\d{4}-\d{2}-\d{2})_(?P<symbol>[A-Z0-9-]+)_ob(?P<depth>200|500)\.data\.zip$"
 )
 _DEPTH_BANDS = (1, 5, 10, 20)
+_DEPTH_SHELLS = ((1, 1), (2, 5), (6, 10), (11, 50), (51, 100))
 
 
 class _DirectoryLinks(HTMLParser):
@@ -346,6 +347,29 @@ def _book_metrics(
             (bid_depth - ask_depth) / total_depth
             if total_depth > 0 else float("nan")
         )
+
+    # Disjoint, price-weighted depth shells. A shell is emitted only when
+    # both sides contain its full rank range; partial shells are not imputed.
+    for lower, upper in _DEPTH_SHELLS:
+        name = f"depth_shell_{lower}_{upper}"
+        if upper > depth_levels:
+            continue
+        bid_shell = bid_prices[lower - 1:upper]
+        ask_shell = ask_prices[lower - 1:upper]
+        if len(bid_shell) != upper - lower + 1 or len(ask_shell) != upper - lower + 1:
+            bid_notional = ask_notional = float("nan")
+            imbalance = float("nan")
+        else:
+            bid_notional = sum(price * bids[price] for price in bid_shell)
+            ask_notional = sum(price * asks[price] for price in ask_shell)
+            total_notional = bid_notional + ask_notional
+            imbalance = (
+                (bid_notional - ask_notional) / total_notional
+                if total_notional > 0 else float("nan")
+            )
+        result[f"{name}_bid_notional"] = bid_notional
+        result[f"{name}_ask_notional"] = ask_notional
+        result[f"{name}_imbalance"] = imbalance
     return result
 
 
@@ -425,6 +449,12 @@ def replay_bybit_orderbook(
                     row[f"bid_depth_{band}"] = np.nan
                     row[f"ask_depth_{band}"] = np.nan
                     row[f"depth_imbalance_{band}"] = np.nan
+            for lower, upper in _DEPTH_SHELLS:
+                if upper <= depth_levels:
+                    name = f"depth_shell_{lower}_{upper}"
+                    row[f"{name}_bid_notional"] = np.nan
+                    row[f"{name}_ask_notional"] = np.nan
+                    row[f"{name}_imbalance"] = np.nan
         rows.append(row)
         counts["sampled_rows"] += 1
 
