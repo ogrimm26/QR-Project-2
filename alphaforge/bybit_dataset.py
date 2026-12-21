@@ -155,17 +155,20 @@ def build_bybit_microstructure_dataset(
         "book_timestamp_ms", kind="mergesort"
     ).reset_index(drop=True)
 
-    joined = merge_bybit_trade_bars_with_book(
-        regular_trade_bars,
-        book_features,
-        tolerance_ms=tolerance_ms,
-    )
-    if joined.empty:
-        raise ValueError("no trade bars could be joined to the order-book samples")
     shell_columns = [
         column for column in shell_features
         if column.startswith("depth_shell_") and column.endswith("_imbalance")
     ]
+    # The raw replay also carries shell imbalances. Drop those copies so the
+    # validated feature-builder output is joined without suffix collisions.
+    book_for_join = book_features.drop(columns=shell_columns, errors="ignore")
+    joined = merge_bybit_trade_bars_with_book(
+        regular_trade_bars,
+        book_for_join,
+        tolerance_ms=tolerance_ms,
+    )
+    if joined.empty:
+        raise ValueError("no trade bars could be joined to the order-book samples")
     joined = joined.merge(
         shell_features[["symbol", "book_timestamp_ms", *shell_columns]],
         on=["symbol", "book_timestamp_ms"],
