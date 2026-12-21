@@ -64,7 +64,7 @@ def run_h25_from_file(
         "input_filename": source.name,
         "sha256": _sha256(source),
         "file_size_bytes": source.stat().st_size,
-        "panel_rows": int(len(panel)),
+        "panel_rows": len(panel),
         "timestamp_min_ms": int(timestamps.min()),
         "timestamp_max_ms": int(timestamps.max()),
         "horizons_bars": list(horizons_bars),
