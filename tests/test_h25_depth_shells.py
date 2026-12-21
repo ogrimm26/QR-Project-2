@@ -249,3 +249,29 @@ def test_h25_rejects_fractional_decision_timestamps_and_irregular_grids():
     irregular.loc[30, "decision_timestamp_ms"] += 500
     with pytest.raises(ValueError, match="regular bar-end grid"):
         run_h25_depth_shell_suite(irregular, horizons_bars=(1,))
+
+def test_h25_oos_eligibility_does_not_depend_on_future_book_validity():
+    panel = _research_panel(n=900)
+    n_splits = 3
+    test_size = max(1, len(panel) // (n_splits + 2))
+    first_test = len(panel) - n_splits * test_size
+    decision_index = first_test + 4
+    future_index = decision_index + 1
+    altered = panel.copy()
+    altered.loc[future_index, "book_valid"] = False
+    config = {
+        "horizons_bars": (1,), "n_splits": n_splits,
+        "min_train_bars": 100, "n_bootstrap": 100,
+        "n_permutations": 59,
+    }
+    original_predictions, _ = run_h25_depth_shell_suite(panel, **config)
+    altered_predictions, _ = run_h25_depth_shell_suite(altered, **config)
+    timestamp = int(panel.loc[decision_index, "decision_timestamp_ms"])
+    original_rows = original_predictions.loc[
+        original_predictions["timestamp"] == timestamp
+    ].sort_values("family").reset_index(drop=True)
+    altered_rows = altered_predictions.loc[
+        altered_predictions["timestamp"] == timestamp
+    ].sort_values("family").reset_index(drop=True)
+    assert len(original_rows) == len(DEPTH_SHELLS) + 2
+    pd.testing.assert_frame_equal(original_rows, altered_rows)
