@@ -1,0 +1,148 @@
+from datetime import date
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import alphaforge.bybit_dataset as dataset
+from alphaforge.bybit_dataset import (
+    _single_utc_day,
+    _validate_consecutive_dates,
+    build_bybit_microstructure_dataset,
+)
+from alphaforge.h25_depth_shells import DEPTH_SHELLS
+
+
+def test_single_utc_day_requires_finite_timestamps_from_one_day():
+    values = pd.Series([1_800_000_000_000, 1_800_000_001_000])
+    assert _single_utc_day(values, unit="ms").isoformat() == "2027-01-15"
+
+    spanning = pd.Series([1_800_000_000_000, 1_800_086_400_000])
+    with pytest.raises(ValueError, match="exactly one UTC date"):
+        _single_utc_day(spanning, unit="ms")
+    with pytest.raises(ValueError, match="finite"):
+        _single_utc_day(pd.Series([1_800_000_000_000, np.nan]), unit="ms")
+
+
+def test_archive_dates_must_be_unique_and_consecutive():
+    assert _validate_consecutive_dates([
+        date(2027, 1, 16), date(2027, 1, 15),
+    ]) == [date(2027, 1, 15), date(2027, 1, 16)]
+    with pytest.raises(ValueError, match="unique"):
+        _validate_consecutive_dates([date(2027, 1, 15)] * 2)
+    with pytest.raises(ValueError, match="consecutive"):
+        _validate_consecutive_dates([
+            date(2027, 1, 15), date(2027, 1, 17),
+        ])
+
+
+def _fake_trades(day_ms, trade_id):
+    rows = []
+    for index, offset in enumerate((1000, 2000)):
+        price = 100.0 + index
+        size = 1.0
+        timestamp_ms = day_ms + offset
+        rows.append({
+            "timestamp_us": timestamp_ms * 1000,
+            "timestamp_ms": timestamp_ms,
+            "timestamp_utc": pd.to_datetime(timestamp_ms, unit="ms", utc=True),
+            "symbol": "BTCUSDT",
+            "side": "Buy",
+            "price": price,
+            "size": size,
+            "signed_size": size,
+            "aggressor_sign": 1,
+            "trade_id": f"{trade_id}-{index}",
+            "grossValue": price * size,
+            "signed_gross_value": price * size,
+            "homeNotional": size,
+            "signed_home_notional": size,
+            "foreignNotional": price * size,
+            "signed_foreign_notional": price * size,
+            "RPI": 0,
+            "is_rpi": False,
+            "archive_row": index,
+        })
+    return pd.DataFrame(rows)
+
+
+def _fake_book(day_ms):
+    rows = []
+    for offset in (1000, 2000):
+        row = {
+            "alignment_timestamp_ms": day_ms + offset,
+            "symbol": "BTCUSDT",
+            "book_valid": True,
+            "mid_price": 100.5,
+            "spread_bps": 1.0,
+            "microprice_basis_points": 0.1,
+            "book_age_ms": 0,
+        }
+        for lower, upper in DEPTH_SHELLS:
+            name = f"depth_shell_{lower}_{upper}"
+            row[f"{name}_bid_notional"] = float(upper - lower + 1)
+            row[f"{name}_ask_notional"] = float(upper - lower)
+            row[f"{name}_imbalance"] = 0.1
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def test_multiday_builder_joins_consecutive_archives_and_writes_manifest(
+    tmp_path, monkeypatch,
+):
+    day_one = 1_800_000_000_000
+    day_two = day_one + 86_400_000
+    trade_paths = [
+        tmp_path / "BTCUSDT2027-01-15.csv.gz",
+        tmp_path / "BTCUSDT2027-01-16.csv.gz",
+    ]
+    book_paths = [
+        tmp_path / "2027-01-15_BTCUSDT_ob500.data.zip",
+        tmp_path / "2027-01-16_BTCUSDT_ob500.data.zip",
+    ]
+    for path in [*trade_paths, *book_paths]:
+        path.write_bytes(b"fixture archive")
+
+    trade_data = {
+        trade_paths[0]: _fake_trades(day_one, "day-one"),
+        trade_paths[1]: _fake_trades(day_two, "day-two"),
+    }
+    book_data = {
+        book_paths[0]: _fake_book(day_one),
+        book_paths[1]: _fake_book(day_two),
+    }
+    monkeypatch.setattr(
+        dataset, "load_bybit_trade_archive",
+        lambda path, expected_symbol=None: trade_data[path],
+    )
+    monkeypatch.setattr(
+        dataset, "load_bybit_orderbook_archive",
+        lambda path, depth_levels, sample_every_ms: (
+            book_data[path],
+            {"status": "completed", "symbol": "BTCUSDT", "valid_sampled_rows": 2},
+        ),
+    )
+    monkeypatch.setattr(
+        pd.DataFrame, "to_parquet",
+        lambda self, path, index=False: open(path, "wb").write(b"parquet fixture"),
+    )
+
+    output = tmp_path / "processed"
+    report = build_bybit_microstructure_dataset(
+        trade_paths, book_paths, output_dir=output, tolerance_ms=1000,
+    )
+
+    assert report["status"] == "completed"
+    assert report["archive_days"] == ["2027-01-15", "2027-01-16"]
+    assert report["trade_rows"] == 4
+    assert report["book_sample_rows"] == 4
+    assert report["joined_rows"] == 86_401
+    assert report["rows_with_valid_book"] > 0
+    assert (output / "BTCUSDT_1s_microstructure.parquet").exists()
+    saved = pd.read_json(output / "BTCUSDT_1s_microstructure.report.json", typ="series")
+    assert saved["archive_days"] == report["archive_days"]
+
+
+def test_multiday_builder_rejects_mismatched_archive_pair_count():
+    with pytest.raises(ValueError, match="same non-zero number"):
+        build_bybit_microstructure_dataset(["trade.csv.gz"], [])
