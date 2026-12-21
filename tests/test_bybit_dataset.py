@@ -165,3 +165,61 @@ def test_multiday_builder_joins_consecutive_archives_and_writes_manifest(
 def test_multiday_builder_rejects_mismatched_archive_pair_count():
     with pytest.raises(ValueError, match="same non-zero number"):
         build_bybit_microstructure_dataset(["trade.csv.gz"], [])
+
+def test_discover_archive_pairs_selects_deepest_and_sorts_by_date(tmp_path):
+    from alphaforge.bybit_dataset import discover_bybit_archive_pairs
+
+    trade_dir = tmp_path / "trades"
+    book_dir = tmp_path / "books"
+    trade_dir.mkdir()
+    book_dir.mkdir()
+    for name in (
+        "BTCUSDT2027-01-16.csv.gz",
+        "BTCUSDT2027-01-15.csv.gz",
+        "ETHUSDT2027-01-15.csv.gz",
+        "BTCUSDT2027-01-15.csv",
+    ):
+        (trade_dir / name).write_bytes(b"fixture")
+    for name in (
+        "2027-01-15_BTCUSDT_ob200.data.zip",
+        "2027-01-15_BTCUSDT_ob500.data.zip",
+        "2027-01-16_BTCUSDT_ob200.data.zip",
+        "2027-01-16_ETHUSDT_ob500.data.zip",
+    ):
+        (book_dir / name).write_bytes(b"fixture")
+
+    trades, books = discover_bybit_archive_pairs(
+        trade_dir, book_dir, symbol="BTCUSDT",
+        start_date="2027-01-15", end_date="2027-01-16",
+    )
+
+    assert [path.name for path in trades] == [
+        "BTCUSDT2027-01-15.csv.gz", "BTCUSDT2027-01-16.csv.gz",
+    ]
+    assert [path.name for path in books] == [
+        "2027-01-15_BTCUSDT_ob500.data.zip",
+        "2027-01-16_BTCUSDT_ob200.data.zip",
+    ]
+
+
+def test_discover_archive_pairs_fails_closed_on_missing_date_or_depth(tmp_path):
+    from alphaforge.bybit_dataset import discover_bybit_archive_pairs
+
+    trade_dir = tmp_path / "trades"
+    book_dir = tmp_path / "books"
+    trade_dir.mkdir()
+    book_dir.mkdir()
+    (trade_dir / "BTCUSDT2027-01-15.csv.gz").write_bytes(b"fixture")
+    (book_dir / "2027-01-15_BTCUSDT_ob200.data.zip").write_bytes(b"fixture")
+
+    with pytest.raises(ValueError, match="incomplete archive coverage"):
+        discover_bybit_archive_pairs(
+            trade_dir, book_dir, symbol="BTCUSDT",
+            start_date="2027-01-15", end_date="2027-01-16",
+        )
+    with pytest.raises(ValueError, match="incomplete archive coverage"):
+        discover_bybit_archive_pairs(
+            trade_dir, book_dir, symbol="BTCUSDT",
+            start_date="2027-01-15", end_date="2027-01-15",
+            book_depth=500,
+        )
