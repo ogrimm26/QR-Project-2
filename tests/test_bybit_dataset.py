@@ -130,7 +130,10 @@ def test_multiday_builder_joins_consecutive_archives_and_writes_manifest(
             },
         ),
     )
+    captured = {}
+
     def fake_to_parquet(self, path, index=False):
+        captured["panel"] = self.copy()
         Path(path).write_bytes(b"parquet fixture")
 
     monkeypatch.setattr(pd.DataFrame, "to_parquet", fake_to_parquet)
@@ -147,6 +150,12 @@ def test_multiday_builder_joins_consecutive_archives_and_writes_manifest(
     assert report["joined_rows"] == 86_402
     assert report["rows_with_valid_book"] > 0
     assert (output / "BTCUSDT_1s_microstructure.parquet").exists()
+    shell_columns = [
+        f"depth_shell_{lower}_{upper}_imbalance"
+        for lower, upper in DEPTH_SHELLS
+    ]
+    assert set(shell_columns).issubset(captured["panel"].columns)
+    assert not any(column.endswith(("_x", "_y")) for column in captured["panel"])
     saved = json.loads(
         (output / "BTCUSDT_1s_microstructure.report.json").read_text()
     )
