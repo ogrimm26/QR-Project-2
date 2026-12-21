@@ -107,7 +107,13 @@ def build_bybit_microstructure_dataset(
             raise ValueError(f"order-book archive contains no samples: {book_path}")
         if str(book_report.get("symbol")) != symbol:
             raise ValueError("trade and order-book archives must use the same symbol")
-        book_day = _single_utc_day(book["alignment_timestamp_ms"], unit="ms")
+        book_day = _single_utc_day(
+            pd.Series([
+                book_report.get("data_timestamp_min_ms"),
+                book_report.get("data_timestamp_max_ms"),
+            ]),
+            unit="ms",
+        )
         if book_day != trade_day:
             raise ValueError(
                 f"trade/book UTC date mismatch: {trade_day} versus {book_day}"
