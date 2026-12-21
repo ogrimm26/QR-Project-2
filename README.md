@@ -31,7 +31,7 @@ The archive-fetch command is an example for downloading a short sample. Check th
 
 ## Research suite
 
-The current executable suite covers H01–H04, H06–H07, H09–H12, H14–H17, H20 and H21–H24. H24 adds a prototype L2 imbalance evaluation suite. Historical Bybit L2 and same-venue linear/inverse trade ingestion are now available, along with a backward-only trade/book panel builder; see [the Bybit L2 data guide](docs/BYBIT_L2_DATA.md). This adds genuine displayed-depth measurements and a synthetic-tested H24 harness, but H24 has not yet been run on real archives and H05/H08/H13 remain unvalidated. The ALPHA-002/003 suite-wide inference audit applies one BH correction across all asset-period-horizon cells, not only within individual runs; see [the global inference audit](docs/ALPHA_002_003_GLOBAL_INFERENCE.md). H05, H08, H13, H18 and H19 are data-gated or feature-only and must not be described as completed return-prediction experiments.
+The current executable suite covers H01–H04, H06–H07, H09–H12, H14–H17, H20 and H21–H25. H24 tests cumulative L2 imbalance; H25 tests five disjoint price-weighted depth shells against matched same-venue trade-flow and quote baselines. Historical Bybit L2 and same-venue linear/inverse trade ingestion are available, together with a backward-only trade/book panel builder; see [the Bybit L2 data guide](docs/BYBIT_L2_DATA.md). H24 and H25 have synthetic-tested harnesses, but neither has an established real-archive result. H05/H08/H13 remain unvalidated. The ALPHA-002/003 suite-wide inference audit applies one BH correction across all asset-period-horizon cells, not only within individual runs; see [the global inference audit](docs/ALPHA_002_003_GLOBAL_INFERENCE.md). H05, H08, H13, H18 and H19 are data-gated or feature-only and must not be described as completed return-prediction experiments.
 
 | Study | Research question / measurement |
 |---|---|
@@ -50,6 +50,8 @@ The current executable suite covers H01–H04, H06–H07, H09–H12, H14–H17, 
 | H16 | Intraday activity and price-response surprises relative to prior same-UTC-time-of-day sessions. |
 | H17 | Common cross-asset liquidity stress using daily Amihud proxies; a low-frequency risk proxy, not a direct order-book measure. |
 | H20 | Incremental macro-financial information from point-in-time ALFRED features versus a market-only baseline on identical walk-forward dates. |
+| H24 | Incremental information in cumulative same-venue L2 depth imbalance beyond lagged quotes and executed trade flow. |
+| H25 | Incremental information in five disjoint price-weighted L2 depth shells beyond lagged quotes and same-venue trade flow. |
 
 The full hypothesis catalogue and data requirements are described in the individual experiment protocols and the [scientific audit](docs/SCIENTIFIC_AUDIT.md). The new [H21–H23 flow-regime suite](docs/EXPERIMENT_H21_H23.md) tests tail-conditioned flow, buy/sell asymmetry and lagged transmission; its [research basis](docs/H21_H23_RESEARCH_BASIS.md) records the literature and open-source adaptations.
 
