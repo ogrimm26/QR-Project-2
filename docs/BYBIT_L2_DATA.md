@@ -170,3 +170,33 @@ quantity by price. It does not reveal individual order IDs, queue priority,
 hidden liquidity or participant identity. A 200/500-level snapshot also does
 not reveal depth outside the published range. The data therefore supports
 visible-depth measurement, not full market-by-order reconstruction.
+
+
+## Multi-day continuous panel construction
+
+The single-day builder is useful for inspecting one archive pair. For a
+multi-day H25 run, use the dataset builder with one trade archive and its
+matching order-book archive per UTC date:
+
+```bash
+python scripts/build_bybit_microstructure_dataset.py \
+  --trade-archive data/raw/bybit_trades/linear/BTCUSDT/BTCUSDT2026-08-01.csv.gz \
+  --book-archive data/raw/bybit_orderbook/linear/BTCUSDT/2026-08-01_BTCUSDT_ob500.data.zip \
+  --trade-archive data/raw/bybit_trades/linear/BTCUSDT/BTCUSDT2026-08-02.csv.gz \
+  --book-archive data/raw/bybit_orderbook/linear/BTCUSDT/2026-08-02_BTCUSDT_ob500.data.zip \
+  --bar-seconds 1 --book-sample-ms 1000 --depth-levels 100 --tolerance-ms 1000
+```
+
+Repeat the two flags in matching date order. The builder validates that each
+trade/book pair belongs to the same UTC date and symbol, that dates are unique
+and consecutive, and that the requested book depth covers all H25 shells. It
+combines raw trades before bar aggregation, regularizes the complete
+multi-day decision-time grid, replays each day's order book independently
+from its daily snapshot, and performs one backward as-of join over the
+combined book samples. It writes a Parquet panel and a JSON provenance report
+with per-day source hashes, replay diagnostics, coverage and join statistics.
+
+Non-consecutive dates are rejected rather than silently filling a long
+unobserved gap with synthetic zero-trade bars. Build separate panels for
+disjoint date ranges. The generated panel can then be passed to
+`scripts/run_h25_depth_shells.py`; see [the H25 protocol](EXPERIMENT_H25_DEPTH_SHELLS.md).
