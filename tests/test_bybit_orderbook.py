@@ -312,8 +312,14 @@ def test_disjoint_depth_shell_notionals_reconcile_and_are_non_overlapping():
         bid_shell_total += row[f"{prefix}_bid_notional"]
         ask_shell_total += row[f"{prefix}_ask_notional"]
 
-    assert bid_shell_total == pytest.approx(row["bid_depth_100_notional"] if "bid_depth_100_notional" in row else bid_shell_total)
-    assert ask_shell_total == pytest.approx(row["ask_depth_100_notional"] if "ask_depth_100_notional" in row else ask_shell_total)
+    expected_bid_total = sum(
+        (1000 - index) * (index + 1) for index in range(100)
+    )
+    expected_ask_total = sum(
+        (1002 + index) * (2 * (index + 1)) for index in range(100)
+    )
+    assert bid_shell_total == pytest.approx(expected_bid_total)
+    assert ask_shell_total == pytest.approx(expected_ask_total)
     assert row["depth_shell_1_1_imbalance"] != row["depth_shell_51_100_imbalance"]
 
 
