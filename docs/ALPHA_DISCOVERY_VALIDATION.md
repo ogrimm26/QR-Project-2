@@ -97,54 +97,31 @@ promotion gates.
 
 ## H25 implementation status
 
-The Bybit replay now computes five disjoint, price-weighted depth shells:
-L1, L2-L5, L6-L10, L11-L50 and L51-L100. Each shell reports bid notional,
-ask notional and normalized imbalance. A shell is marked missing unless both
-sides contain the complete rank interval; it is never silently computed from
-a truncated book. The new `alphaforge.h25_depth_shells` feature builder keeps
-invalid samples on the timestamp axis while setting their alpha features to
-missing. Tests cover exact shell arithmetic, non-overlap/reconciliation,
-truncated coverage, invalid books, duplicate timestamps and required schema.
+H25 is implemented as a disjoint price-weighted depth-shell experiment. It
+measures L1, L2–L5, L6–L10, L11–L50 and L51–L100 separately, requiring complete
+rank coverage on both sides of the book. The suite compares each shell against
+matched price/quote and same-venue trade-flow baselines on purged expanding
+walk-forward folds. It reports paired comparisons and BH/BY corrections for
+the five shell × requested-horizon primary comparisons within a single
+symbol/panel.
 
-This is a measurement/feature stage, not yet a complete H25 alpha experiment.
-The next step is to add matched purged walk-forward comparisons against H24
-cumulative depth and same-venue trade flow, then register the full
-asset × shell × horizon × specification family before looking at confirmatory
-results.
+The reproducible runner is `scripts/run_h25_depth_shells.py`; its protocol is
+[H25 disjoint depth-shell information](EXPERIMENT_H25_DEPTH_SHELLS.md). It
+accepts CSV or Parquet panels and persists timestamped OOS predictions,
+model summaries, paired-comparison tables, fold diagnostics, configuration
+and input SHA-256 provenance.
 
-## H24 follow-up candidate: disjoint depth-shell alpha (proposed H25)
+Synthetic tests cover exact shell arithmetic, disjointness, truncated
+coverage, invalid books, timestamp integrity, prefix causality, planted
+incremental-signal recovery, null behaviour, future perturbation invariance
+and artifact writing. This establishes software behaviour only. No real
+Bybit H25 archive result or profitable strategy is established.
 
-The current Bybit pipeline emits cumulative top-1/5/10/20 quantity imbalance.
-That is not equivalent to measuring independent depth shells. A useful next
-experiment is to compute buy/sell *notional* within disjoint bands such as
-L1, L2-L5, L6-L10, L11-L50 and L51-L100, then normalize each band:
-
-\[
-I_{a:b,t} =
-\frac{\sum_{i=a}^{b} p^{bid}_{i,t}q^{bid}_{i,t}
-      -\sum_{i=a}^{b} p^{ask}_{i,t}q^{ask}_{i,t}}
-     {\sum_{i=a}^{b} p^{bid}_{i,t}q^{bid}_{i,t}
-      +\sum_{i=a}^{b} p^{ask}_{i,t}q^{ask}_{i,t}}
-\]
-
-This aligns the measurement more closely with Gupta and Kumar (2025), who use
-NSE order-book and trade-book data from 2014–2018 and report that deeper levels
-contribute to short-horizon price discovery after controlling for returns,
-volume and trade imbalance. Their market and sampling design are not the same
-as Bybit linear derivatives, so this is motivation for replication, not an
-assumption that the result transfers.
-
-**Proposed H25 validation contract:** add disjoint shell features using actual
-level prices and quantities; verify shell sums are disjoint and reconcile to
-cumulative totals; test each band under a synthetic planted-only-in-that-band
-signal; include zero-depth, truncated-book, crossed-book and stale/invalid
-snapshot cases; test prefix causality and future perturbation; compare each
-shell with L1, cumulative H24 features and same-venue trade-flow on identical
-timestamps and targets; apply one correction across the complete
-asset × shell × horizon × specification family. The current replayer can be
-configured for up to 500 levels, but its published features presently stop at
-cumulative top-20. H25 therefore requires an explicit feature-builder change
-and its own synthetic tests before any empirical claims.
+Before confirmatory interpretation, freeze the full symbol × shell × horizon
+× specification family, correct jointly across that family, replicate on
+additional symbols, reserve a later untouched holdout, and evaluate frozen
+predictions under explicit execution costs. Per-symbol/panel q-values are not
+cross-symbol evidence.
 
 ## Relevant methodological papers
 
