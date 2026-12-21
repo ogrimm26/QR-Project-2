@@ -329,7 +329,7 @@ def test_disjoint_depth_shells_fail_closed_for_truncated_depth():
     )
     row = frame.iloc[0]
     assert np.isfinite(row["depth_shell_1_1_imbalance"])
-    assert np.isfinite(row["depth_shell_11_50_imbalance"]) is False
+    assert not np.isfinite(row["depth_shell_11_50_imbalance"])
     assert np.isnan(row["depth_shell_51_100_imbalance"])
     assert np.isnan(row["depth_shell_51_100_bid_notional"])
 
