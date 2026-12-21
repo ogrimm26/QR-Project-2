@@ -59,9 +59,16 @@ def main() -> None:
         raise ValueError(
             f"trade/book symbol mismatch: {symbol} vs {book_report.get('symbol')}"
         )
+    shell_columns = [
+        column for column in shell_features
+        if column.startswith("depth_shell_") and column.endswith("_imbalance")
+    ]
+    # Replace replay-provided shell imbalance columns with the validated
+    # feature-builder output; retaining both would create suffixed columns.
+    book_for_join = book_features.drop(columns=shell_columns, errors="ignore")
     joined = merge_bybit_trade_bars_with_book(
         regular_trade_bars,
-        book_features,
+        book_for_join,
         tolerance_ms=args.tolerance_ms,
     )
     if joined.empty:
@@ -72,10 +79,6 @@ def main() -> None:
     shell_features = build_h25_depth_shell_features(book_features).rename(
         columns={"decision_timestamp_ms": "book_timestamp_ms"}
     )
-    shell_columns = [
-        column for column in shell_features
-        if column.startswith("depth_shell_") and column.endswith("_imbalance")
-    ]
     joined = joined.merge(
         shell_features[["symbol", "book_timestamp_ms", *shell_columns]],
         on=["symbol", "book_timestamp_ms"],
