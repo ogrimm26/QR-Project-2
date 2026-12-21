@@ -91,6 +91,7 @@ def test_h25_shell_feature_builder_rejects_nonfinite_timestamp():
     book, _ = replay_bybit_orderbook(
         [_deep_snapshot()], depth_levels=100, sample_every_ms=1
     )
+    book["alignment_timestamp_ms"] = book["alignment_timestamp_ms"].astype(float)
     book.loc[0, "alignment_timestamp_ms"] = np.inf
     with pytest.raises(ValueError, match="timestamps must be finite"):
         build_h25_depth_shell_features(book)
