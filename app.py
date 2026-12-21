@@ -708,45 +708,47 @@ if h25_multi_uploads:
         key="run_h25_multi_symbol_suite",
     ):
         try:
-            with st.spinner(
-                "Running each symbol panel and correcting the joint comparison family..."
+            with (
+                st.spinner(
+                    "Running each symbol panel and correcting the joint comparison family..."
+                ),
+                tempfile.TemporaryDirectory() as temp_dir,
             ):
-                with tempfile.TemporaryDirectory() as temp_dir:
-                    panel_paths = []
-                    for index, upload in enumerate(h25_multi_ordered):
-                        suffix = (
-                            ".parquet"
-                            if upload.name.lower().endswith(".parquet")
-                            else ".csv"
-                        )
-                        panel_path = f"{temp_dir}/panel_{index}{suffix}"
-                        with open(panel_path, "wb") as handle:
-                            handle.write(upload.getvalue())
-                        panel_paths.append(panel_path)
-                    output_dir = f"{temp_dir}/artifacts"
-                    h25_multi_report = run_h25_multi_symbol(
-                        panel_paths,
-                        output_dir,
-                        horizons_bars=tuple(h25_multi_horizons),
-                        n_splits=h25_multi_folds,
-                        min_train_bars=int(h25_multi_min_train),
+                panel_paths = []
+                for index, upload in enumerate(h25_multi_ordered):
+                    suffix = (
+                        ".parquet"
+                        if upload.name.lower().endswith(".parquet")
+                        else ".csv"
                     )
-                    for provenance, upload in zip(
-                        h25_multi_report["data_provenance"], h25_multi_ordered
-                    ):
-                        provenance["input_filename"] = upload.name
-                    h25_multi_predictions = pd.read_csv(
-                        f"{output_dir}/oos_predictions.csv"
-                    )
-                    h25_multi_primary = pd.read_csv(
-                        f"{output_dir}/global_primary_comparisons.csv"
-                    )
-                    h25_multi_models = pd.read_csv(
-                        f"{output_dir}/global_model_summary.csv"
-                    )
-                    h25_multi_secondary = pd.read_csv(
-                        f"{output_dir}/paired_comparisons_vs_price_quote.csv"
-                    )
+                    panel_path = f"{temp_dir}/panel_{index}{suffix}"
+                    with open(panel_path, "wb") as handle:
+                        handle.write(upload.getvalue())
+                    panel_paths.append(panel_path)
+                output_dir = f"{temp_dir}/artifacts"
+                h25_multi_report = run_h25_multi_symbol(
+                    panel_paths,
+                    output_dir,
+                    horizons_bars=tuple(h25_multi_horizons),
+                    n_splits=h25_multi_folds,
+                    min_train_bars=int(h25_multi_min_train),
+                )
+                for provenance, upload in zip(
+                    h25_multi_report["data_provenance"], h25_multi_ordered
+                ):
+                    provenance["input_filename"] = upload.name
+                h25_multi_predictions = pd.read_csv(
+                    f"{output_dir}/oos_predictions.csv"
+                )
+                h25_multi_primary = pd.read_csv(
+                    f"{output_dir}/global_primary_comparisons.csv"
+                )
+                h25_multi_models = pd.read_csv(
+                    f"{output_dir}/global_model_summary.csv"
+                )
+                h25_multi_secondary = pd.read_csv(
+                    f"{output_dir}/paired_comparisons_vs_price_quote.csv"
+                )
             st.session_state["h25_multi_report"] = h25_multi_report
             st.session_state["h25_multi_predictions"] = h25_multi_predictions
             st.session_state["h25_multi_primary"] = h25_multi_primary
