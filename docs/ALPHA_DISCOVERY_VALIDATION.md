@@ -95,6 +95,23 @@ promotion gates.
 | [FactorEngine](https://arxiv.org/abs/2603.16365) | Separates factor-logic revision from parameter tuning and records experience from failed attempts. | Keep logic changes and parameter variants as separate registered trial dimensions. |
 | [The Price Impact of Order Book Events](https://doi.org/10.1093/jjfinec/nbt003) | Order-flow imbalance and depth as a microstructure mechanism. | Keep H24's depth-normalised incremental-information comparison against trade-flow baselines; require real same-venue book data for empirical claims. |
 
+## H25 implementation status
+
+The Bybit replay now computes five disjoint, price-weighted depth shells:
+L1, L2-L5, L6-L10, L11-L50 and L51-L100. Each shell reports bid notional,
+ask notional and normalized imbalance. A shell is marked missing unless both
+sides contain the complete rank interval; it is never silently computed from
+a truncated book. The new `alphaforge.h25_depth_shells` feature builder keeps
+invalid samples on the timestamp axis while setting their alpha features to
+missing. Tests cover exact shell arithmetic, non-overlap/reconciliation,
+truncated coverage, invalid books, duplicate timestamps and required schema.
+
+This is a measurement/feature stage, not yet a complete H25 alpha experiment.
+The next step is to add matched purged walk-forward comparisons against H24
+cumulative depth and same-venue trade flow, then register the full
+asset × shell × horizon × specification family before looking at confirmatory
+results.
+
 ## H24 follow-up candidate: disjoint depth-shell alpha (proposed H25)
 
 The current Bybit pipeline emits cumulative top-1/5/10/20 quantity imbalance.
