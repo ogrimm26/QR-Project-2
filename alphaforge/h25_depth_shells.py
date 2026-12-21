@@ -25,8 +25,11 @@ def build_h25_depth_shell_features(book: pd.DataFrame) -> pd.DataFrame:
 
     frame = book.copy()
     timestamp = pd.to_numeric(frame["alignment_timestamp_ms"], errors="coerce")
-    if timestamp.isna().any() or not np.isfinite(timestamp.to_numpy()).all():
+    timestamp_values = timestamp.to_numpy(dtype=float)
+    if timestamp.isna().any() or not np.isfinite(timestamp_values).all():
         raise ValueError("H25 alignment timestamps must be finite")
+    if not np.equal(timestamp_values, np.floor(timestamp_values)).all():
+        raise ValueError("H25 alignment timestamps must be integer milliseconds")
     frame["decision_timestamp_ms"] = timestamp.astype(np.int64)
     frame = frame.sort_values(
         ["symbol", "decision_timestamp_ms"], kind="mergesort"
