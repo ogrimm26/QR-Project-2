@@ -231,6 +231,13 @@ def run_h25_multi_symbol(
         "symbols": sorted(seen_symbols),
         "symbol_count": len(seen_symbols),
         "horizons_bars": sorted(int(value) for value in horizons_bars),
+        "configuration": {
+            "n_splits": n_splits,
+            "min_train_bars": min_train_bars,
+            "n_bootstrap": n_bootstrap,
+            "n_permutations": n_permutations,
+            "random_state": random_state,
+        },
         "primary_comparison_count": len(primary_rows),
         "primary_global_bh_significant": int((primary_bh < 0.05).sum()),
         "primary_global_by_significant": int((primary_by < 0.05).sum()),
