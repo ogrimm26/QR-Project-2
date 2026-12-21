@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from alphaforge.bybit_orderbook import load_bybit_orderbook_archive
+from alphaforge.h25_depth_shells import build_h25_depth_shell_features
 from alphaforge.bybit_trades import (
     aggregate_bybit_trade_bars,
     load_bybit_trade_archive,
@@ -31,7 +32,10 @@ def main() -> None:
     parser.add_argument("--book-archive", required=True)
     parser.add_argument("--bar-seconds", type=int, default=1)
     parser.add_argument("--book-sample-ms", type=int, default=1000)
-    parser.add_argument("--depth-levels", type=int, default=20)
+    parser.add_argument(
+        "--depth-levels", type=int, default=100,
+        help="L2 levels to replay; use at least 100 for the complete H25 shell set",
+    )
     parser.add_argument("--tolerance-ms", type=int, default=1000)
     parser.add_argument("--output-dir", default="data/processed/bybit")
     args = parser.parse_args()
@@ -62,6 +66,22 @@ def main() -> None:
     )
     if joined.empty:
         raise ValueError("no trade bars could be joined to the order-book samples")
+
+    # Attach disjoint shell measurements to the exact book sample selected by
+    # the causal backward as-of join. Do not independently as-of join them.
+    shell_features = build_h25_depth_shell_features(book_features).rename(
+        columns={"decision_timestamp_ms": "book_timestamp_ms"}
+    )
+    shell_columns = [
+        column for column in shell_features
+        if column.startswith("depth_shell_") and column.endswith("_imbalance")
+    ]
+    joined = joined.merge(
+        shell_features[["symbol", "book_timestamp_ms", *shell_columns]],
+        on=["symbol", "book_timestamp_ms"],
+        how="left",
+        validate="many_to_one",
+    )
 
     destination = Path(args.output_dir)
     destination.mkdir(parents=True, exist_ok=True)
