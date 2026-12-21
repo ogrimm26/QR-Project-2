@@ -23,7 +23,10 @@ def load_h25_panel(path: str | Path) -> pd.DataFrame:
     source = Path(path)
     suffix = source.suffix.lower()
     if suffix == ".csv":
-        panel = pd.read_csv(source)
+        try:
+            panel = pd.read_csv(source)
+        except pd.errors.EmptyDataError as exc:
+            raise ValueError("H25 input panel is empty") from exc
     elif suffix in {".parquet", ".pq"}:
         panel = pd.read_parquet(source)
     else:
