@@ -246,6 +246,6 @@ def test_h25_rejects_fractional_decision_timestamps_and_irregular_grids():
         run_h25_depth_shell_suite(fractional, horizons_bars=(1,))
 
     irregular = panel.copy()
-    irregular.loc[30, "decision_timestamp_ms"] += 1000
+    irregular.loc[30, "decision_timestamp_ms"] += 500
     with pytest.raises(ValueError, match="regular bar-end grid"):
         run_h25_depth_shell_suite(irregular, horizons_bars=(1,))
