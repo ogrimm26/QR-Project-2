@@ -137,15 +137,10 @@ def run_h25_depth_shell_suite(
         future_mid = pd.to_numeric(features["mid_price"], errors="coerce").shift(-horizon)
         current_mid = pd.to_numeric(features["mid_price"], errors="coerce")
         target = np.log(future_mid / current_mid)
-        valid_path = (
-            features["book_valid"].astype(int)
-            .rolling(horizon + 1, min_periods=horizon + 1)
-            .sum().shift(-horizon).eq(horizon + 1)
-        )
-        target_valid = (
-            valid_path.to_numpy(dtype=bool)
-            & np.isfinite(target.to_numpy(dtype=float))
-        )
+        # A forward label may use the future mid-price, but sample eligibility
+        # must not depend on future book-validity flags. That would condition
+        # the OOS sample on information unavailable at the decision timestamp.
+        target_valid = np.isfinite(target.to_numpy(dtype=float))
         folds = list(purged_walk_forward_splits(
             len(features), n_splits=n_splits, embargo=horizon
         ))
