@@ -267,3 +267,23 @@ def test_h24_future_perturbation_cannot_change_first_oos_fold():
         .reset_index(drop=True)
     )
     pd.testing.assert_frame_equal(original_first_fold, altered_first_fold)
+
+
+
+def test_h24_rejects_fractional_millisecond_timestamps_before_casting():
+    panel = _synthetic_panel()
+    panel["decision_timestamp_ms"] = (
+        panel["decision_timestamp_ms"].astype(float) + 0.25
+    )
+
+    with pytest.raises(ValueError, match="integer milliseconds"):
+        build_l2_imbalance_features(panel)
+
+
+@pytest.mark.parametrize("bad_symbol", [None, "", "   "])
+def test_h24_rejects_missing_or_blank_symbol_rows(bad_symbol):
+    panel = _synthetic_panel()
+    panel.loc[0, "symbol"] = bad_symbol
+
+    with pytest.raises(ValueError, match="exactly one non-null symbol"):
+        build_l2_imbalance_features(panel)
