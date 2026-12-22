@@ -96,7 +96,9 @@ def audit_bybit_microstructure_panel(
 
     valid_book = frame["book_valid"].fillna(False).astype(bool)
     book_age = pd.to_numeric(frame["book_age_ms"], errors="coerce")
-    valid_ages = book_age.loc[valid_book & np.isfinite(book_age)]
+    finite_book_age = pd.Series(np.isfinite(book_age.to_numpy(dtype=float)), index=book_age.index)
+    valid_age_missing = valid_book & ~finite_book_age
+    valid_ages = book_age.loc[valid_book & finite_book_age]
     shell_columns = [
         f"depth_shell_{lower}_{upper}_imbalance"
         for lower, upper in DEPTH_SHELLS
@@ -140,6 +142,10 @@ def audit_bybit_microstructure_panel(
         warnings.append(f"{duplicate_count} duplicate decision timestamps")
     if not regular:
         warnings.append("decision timestamps are not a complete regular bar grid")
+    if valid_age_missing.any():
+        warnings.append(
+            f"{int(valid_age_missing.sum())} valid-book rows have missing or non-finite book age"
+        )
     if not bool(valid_book.any()):
         warnings.append("no valid order-book observations")
     elif float(valid_book.mean()) < 0.95:
@@ -149,7 +155,7 @@ def audit_bybit_microstructure_panel(
     if expected_tolerance_ms is not None:
         if expected_tolerance_ms < 0:
             raise ValueError("expected_tolerance_ms must be non-negative")
-        stale = valid_book & (book_age > expected_tolerance_ms)
+        stale = valid_book & finite_book_age & (book_age > expected_tolerance_ms)
         if stale.any():
             warnings.append(
                 f"{int(stale.sum())} valid-book rows exceed the "
@@ -171,6 +177,7 @@ def audit_bybit_microstructure_panel(
         "regular_bar_grid": regular and duplicate_count == 0,
         "duplicate_timestamp_rows": duplicate_count,
         "valid_book_rows": int(valid_book.sum()),
+        "valid_book_rows_missing_or_nonfinite_age": int(valid_age_missing.sum()),
         "valid_book_fraction": float(valid_book.mean()),
         "median_valid_book_age_ms": float(valid_ages.median()) if not valid_ages.empty else None,
         "p99_valid_book_age_ms": float(valid_ages.quantile(0.99)) if not valid_ages.empty else None,
