@@ -10,6 +10,7 @@ import plotly.express as px
 import requests
 from alphaforge.hypotheses import HYPOTHESES
 from alphaforge.h24_l2_imbalance import run_h24_l2_imbalance_suite
+from alphaforge.bybit_panel_audit import audit_bybit_microstructure_panel
 from alphaforge.research_registry import register_manifest, validate_manifest
 from alphaforge.experiment_ledger import (
     configuration_hash, ledger_test_results, list_runs, list_trials,
@@ -1750,6 +1751,31 @@ else:
         f"Loaded **{h24_symbol}** · {len(h24_panel):,} rows · "
         f"SHA-256 {h24_panel_hash[:16]}…"
     )
+    try:
+        h24_audit = audit_bybit_microstructure_panel(h24_panel)
+        audit_col1, audit_col2, audit_col3, audit_col4 = st.columns(4)
+        audit_col1.metric("Regular bar grid", "Ready" if h24_audit["h25_grid_ready"] else "Invalid")
+        audit_col2.metric("Valid book share", f"{h24_audit['valid_book_fraction']:.1%}")
+        audit_col3.metric("Five-shell completeness", f"{h24_audit['complete_five_shell_fraction']:.1%}")
+        audit_col4.metric("Duplicate timestamps", f"{h24_audit['duplicate_timestamp_rows']:,}")
+        if h24_audit["warnings"]:
+            for warning in h24_audit["warnings"]:
+                st.warning(warning)
+        with st.expander("Panel quality audit details"):
+            st.json({
+                key: value for key, value in h24_audit.items()
+                if key not in {"daily_coverage", "source"}
+            })
+            daily_coverage = pd.DataFrame(h24_audit["daily_coverage"])
+            st.dataframe(daily_coverage, use_container_width=True, hide_index=True)
+            st.download_button(
+                "Download daily panel coverage",
+                daily_coverage.to_csv(index=False),
+                file_name=f"h24_{h24_symbol}_daily_coverage.csv",
+                mime="text/csv",
+            )
+    except (ValueError, KeyError, TypeError) as exc:
+        st.warning(f"Panel quality audit could not be completed: {exc}")
 
     h24_col1, h24_col2, h24_col3 = st.columns(3)
     with h24_col1:
