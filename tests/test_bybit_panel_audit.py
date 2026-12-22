@@ -107,3 +107,16 @@ def test_panel_audit_file_writes_provenance_and_daily_report(tmp_path):
     assert (output / "bybit_panel_audit.json").exists()
     daily = pd.read_csv(output / "bybit_daily_coverage.csv")
     assert daily.loc[0, "rows_in_observed_panel"] == 4
+
+
+def test_panel_audit_flags_missing_age_on_declared_valid_book():
+    panel = _panel()
+    panel.loc[1, "book_age_ms"] = np.nan
+    panel.loc[2, "book_age_ms"] = np.inf
+
+    report = audit_bybit_microstructure_panel(panel, expected_tolerance_ms=1000)
+
+    assert report["valid_book_rows_missing_or_nonfinite_age"] == 2
+    assert report["median_valid_book_age_ms"] == pytest.approx(251.5)
+    assert any("2 valid-book rows have missing or non-finite book age" in warning
+               for warning in report["warnings"])
