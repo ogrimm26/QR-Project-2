@@ -150,7 +150,7 @@ def audit_bybit_microstructure_panel(
         day_shell = group["_shell_complete"]
         daily.append({
             "utc_date": day,
-            "rows_in_observed_panel": int(len(group)),
+            "rows_in_observed_panel": len(group),
             "fraction_of_full_utc_day_represented": (
                 float(len(group) / expected_per_day) if expected_per_day else None
             ),
@@ -195,7 +195,7 @@ def audit_bybit_microstructure_panel(
         "status": "completed",
         "symbol": next(iter(symbols)),
         "bar_seconds": bar_seconds,
-        "panel_rows": int(len(frame)),
+        "panel_rows": len(frame),
         "timestamp_min_ms": int(times[0]),
         "timestamp_max_ms": int(times[-1]),
         "timestamp_min_utc": utc_times.iloc[0].isoformat(),
