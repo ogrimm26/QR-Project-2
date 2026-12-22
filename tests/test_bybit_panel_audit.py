@@ -120,3 +120,28 @@ def test_panel_audit_flags_missing_age_on_declared_valid_book():
     assert report["median_valid_book_age_ms"] == pytest.approx(251.5)
     assert any("2 valid-book rows have missing or non-finite book age" in warning
                for warning in report["warnings"])
+
+
+
+def test_panel_audit_parses_string_booleans_without_truthiness_errors():
+    panel = _panel()
+    panel["book_valid"] = ["True", "False", "True", "True"]
+    panel["trade_bar_observed"] = ["True", "False", "True", "True"]
+
+    report = audit_bybit_microstructure_panel(panel)
+
+    assert report["valid_book_rows"] == 3
+    assert report["valid_book_fraction"] == pytest.approx(0.75)
+    assert report["daily_coverage"][0]["trade_observed_rows"] == 3
+
+
+def test_panel_audit_rejects_unknown_boolean_tokens_and_blank_symbols():
+    panel = _panel()
+    panel["book_valid"] = ["True", "sometimes", "True", "True"]
+    with pytest.raises(ValueError, match="book_valid must contain boolean values"):
+        audit_bybit_microstructure_panel(panel)
+
+    panel = _panel()
+    panel.loc[0, "symbol"] = "   "
+    with pytest.raises(ValueError, match="exactly one non-null symbol"):
+        audit_bybit_microstructure_panel(panel)
