@@ -36,15 +36,22 @@ def _validate_regular_panel(panel: pd.DataFrame) -> tuple[pd.DataFrame, int, str
     decision_times = pd.to_numeric(
         frame["decision_timestamp_ms"], errors="coerce"
     )
-    if decision_times.isna().any() or not np.isfinite(decision_times.to_numpy()).all():
+    timestamp_values = decision_times.to_numpy(dtype=float)
+    if decision_times.isna().any() or not np.isfinite(timestamp_values).all():
         raise ValueError("decision timestamps must be finite")
+    if not np.equal(timestamp_values, np.floor(timestamp_values)).all():
+        raise ValueError("decision timestamps must be integer milliseconds")
     frame["decision_timestamp_ms"] = decision_times.astype(np.int64)
     frame = frame.sort_values(
         "decision_timestamp_ms", kind="mergesort"
     ).reset_index(drop=True)
-    symbols = set(frame["symbol"].dropna().astype(str))
-    if len(symbols) != 1:
-        raise ValueError("H24 run requires exactly one symbol")
+    symbols = set(frame["symbol"].dropna().astype(str).str.strip())
+    if (
+        len(symbols) != 1
+        or frame["symbol"].isna().any()
+        or frame["symbol"].astype(str).str.strip().eq("").any()
+    ):
+        raise ValueError("H24 run requires exactly one non-null symbol")
     bar_values = pd.to_numeric(frame["bar_seconds"], errors="coerce")
     if (
         bar_values.isna().any()
