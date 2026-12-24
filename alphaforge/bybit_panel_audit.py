@@ -19,6 +19,26 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _coerce_boolean_column(values: pd.Series, *, name: str) -> pd.Series:
+    """Parse explicit boolean representations; never treat non-empty strings as True."""
+    def parse(value: object) -> bool:
+        if pd.isna(value):
+            return False
+        if isinstance(value, (bool, np.bool_)):
+            return bool(value)
+        if isinstance(value, (int, float, np.integer, np.floating)) and value in (0, 1):
+            return bool(value)
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in {"true", "1", "yes"}:
+                return True
+            if normalized in {"false", "0", "no", ""}:
+                return False
+        raise ValueError(f"{name} must contain boolean values")
+
+    return values.map(parse).astype(bool)
+
+
 def load_microstructure_panel(path: str | Path) -> pd.DataFrame:
     """Load a CSV or Parquet panel without silently accepting other formats."""
     source = Path(path)
@@ -64,9 +84,15 @@ def audit_bybit_microstructure_panel(
         raise ValueError("microstructure panel is empty")
 
     frame = panel.copy()
-    symbols = set(frame["symbol"].dropna().astype(str))
-    if len(symbols) != 1 or frame["symbol"].isna().any():
+    normalized_symbols = frame["symbol"].astype("string").str.strip()
+    symbols = set(normalized_symbols.dropna().tolist())
+    if (
+        len(symbols) != 1
+        or normalized_symbols.isna().any()
+        or normalized_symbols.eq("").any()
+    ):
         raise ValueError("panel must contain exactly one non-null symbol")
+    frame["symbol"] = normalized_symbols
     bar_values = pd.to_numeric(frame["bar_seconds"], errors="coerce")
     if (
         bar_values.isna().any()
@@ -94,7 +120,7 @@ def audit_bybit_microstructure_panel(
     observed_span_rows = int((times[-1] - times[0]) // step_ms + 1)
     missing_grid_rows = max(0, observed_span_rows - len(frame)) if duplicate_count == 0 else None
 
-    valid_book = frame["book_valid"].fillna(False).astype(bool)
+    valid_book = _coerce_boolean_column(frame["book_valid"], name="book_valid")
     book_age = pd.to_numeric(frame["book_age_ms"], errors="coerce")
     finite_book_age = pd.Series(np.isfinite(book_age.to_numpy(dtype=float)), index=book_age.index)
     valid_age_missing = valid_book & ~finite_book_age
@@ -112,7 +138,9 @@ def audit_bybit_microstructure_panel(
     frame["_book_valid"] = valid_book.to_numpy()
     frame["_book_age_ms"] = book_age.to_numpy(dtype=float)
     frame["_shell_complete"] = shell_complete
-    frame["_trade_observed"] = frame["trade_bar_observed"].fillna(False).astype(bool)
+    frame["_trade_observed"] = _coerce_boolean_column(
+        frame["trade_bar_observed"], name="trade_bar_observed"
+    )
 
     daily = []
     expected_per_day = 86_400 // bar_seconds if 86_400 % bar_seconds == 0 else None
@@ -122,7 +150,7 @@ def audit_bybit_microstructure_panel(
         day_shell = group["_shell_complete"]
         daily.append({
             "utc_date": day,
-            "rows_in_observed_panel": int(len(group)),
+            "rows_in_observed_panel": len(group),
             "fraction_of_full_utc_day_represented": (
                 float(len(group) / expected_per_day) if expected_per_day else None
             ),
@@ -167,7 +195,7 @@ def audit_bybit_microstructure_panel(
         "status": "completed",
         "symbol": next(iter(symbols)),
         "bar_seconds": bar_seconds,
-        "panel_rows": int(len(frame)),
+        "panel_rows": len(frame),
         "timestamp_min_ms": int(times[0]),
         "timestamp_max_ms": int(times[-1]),
         "timestamp_min_utc": utc_times.iloc[0].isoformat(),
